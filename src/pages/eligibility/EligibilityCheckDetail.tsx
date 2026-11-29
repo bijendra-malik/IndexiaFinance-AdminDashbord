@@ -183,6 +183,99 @@ const EligibilityCheckDetail = () => {
   const otherChecks = history.filter((row) => row.id !== check?.id);
   const maxCap = check?.caps.reduce((max, cap) => Math.max(max, cap.value), 0) ?? 0;
 
+  /*
+  Har product ek hi tarah calculate nahi hota: term / commercial apni income aur
+  FOIR par chalte hain, project loan sirf cost − promoter funds aur DSCR par,
+  gold sirf value × LTV par. Jo field record me hai hi nahi use "₹0" dikhana
+  galat tasveer deta tha — isliye steps product-wise bante hain.
+  */
+  const hasIncomeModel =
+    (check?.monthlyIncome ?? 0) > 0 ||
+    (check?.existingEmi ?? 0) > 0 ||
+    (check?.maxEmi ?? 0) > 0 ||
+    (check?.foirIncome ?? 0) > 0;
+
+  const capHints: Record<string, string> = {
+    cost: "Project cost minus promoter contribution",
+    asset: "Property value × sanctioned LTV",
+    dscr: "Sized from the rent / cash flow at a 1.25× DSCR",
+    foir: "Income × FOIR, less the EMIs already running",
+  };
+
+  const calculationSteps: { label: string; value: string; hint?: string }[] = [];
+  if (check) {
+    if (hasIncomeModel) {
+      calculationSteps.push({
+        label: "Monthly income",
+        value: formatRupees(check.monthlyIncome),
+        hint:
+          check.annualIncome > 0
+            ? `Annual ${formatRupees(check.annualIncome)}`
+            : "Income declared in the calculator",
+      });
+      if (check.property && check.property.rentCounted > 0) {
+        calculationSteps.push({
+          label: "Rental income (75%)",
+          value: `+${formatRupees(check.property.rentCounted)}`,
+          hint: `Rent ${formatRupees(check.property.monthlyRent)} ka 75%`,
+        });
+      }
+      if (check.existingEmi > 0) {
+        calculationSteps.push({
+          label: "Existing EMI",
+          value: formatRupees(check.existingEmi),
+          hint: "Loans already running",
+        });
+      }
+      if (check.monthlyIncome > 0) {
+        calculationSteps.push({
+          label: "Income after EMI",
+          value: formatRupees(check.netIncome),
+          hint: "Take-home left for a new EMI",
+        });
+      }
+      if (check.foirPercent !== null) {
+        calculationSteps.push({
+          label: "FOIR applied",
+          value: `${check.foirPercent}%`,
+          hint: `On ${formatRupees(check.foirIncome)} counted income`,
+        });
+      }
+      if (check.maxEmi > 0) {
+        calculationSteps.push({
+          label: "Max EMI allowed",
+          value: formatRupees(check.maxEmi),
+          hint: "FOIR income × FOIR %",
+        });
+      }
+      if (check.emiHeadroom > 0) {
+        calculationSteps.push({
+          label: "EMI headroom",
+          value: formatRupees(check.emiHeadroom),
+          hint: "Max EMI − existing EMI",
+        });
+      }
+    } else {
+      /* Income-based model nahi hai — caps hi poora calculation hain. */
+      for (const cap of check.caps) {
+        calculationSteps.push({
+          label: cap.label,
+          value: formatRupees(cap.value),
+          hint: capHints[cap.key],
+        });
+      }
+    }
+
+    calculationSteps.push({
+      label: hasIncomeModel ? "Loan sanctioned capacity" : "Indicative amount",
+      value: formatRupees(check.maxLoanAmount),
+      hint:
+        check.tenureMonths && check.roi !== null
+          ? `${check.tenureMonths} months @ ${check.roi}% p.a.`
+          : "After all caps",
+    });
+  }
+
   return (
     <AdminLayout>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -366,16 +459,25 @@ const EligibilityCheckDetail = () => {
 
             <Section title="Applicant snapshot" subtitle="What the applicant entered">
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-                <Field label="Age" value={check.age !== null ? `${check.age} yrs` : "—"} />
-                <Field
-                  label="Credit score"
-                  value={check.creditScore > 0 ? String(Math.round(check.creditScore)) : "—"}
-                  hint={check.creditScore >= 750 ? "Strong" : check.creditScore > 0 ? "Below 750" : undefined}
-                />
-                <Field label="Occupation" value={check.occupation || "—"} />
-                <Field label="Family" value={check.family || "—"} />
-                <Field label="Employment" value={check.annualIncome > 0 ? "Business" : "Salaried / self"} />
-                <Field label="Product code" value={check.product || "—"} />
+                {check.age !== null && <Field label="Age" value={`${check.age} yrs`} />}
+                {check.creditScore > 0 && (
+                  <Field
+                    label="Credit score"
+                    value={String(Math.round(check.creditScore))}
+                    hint={check.creditScore >= 750 ? "Strong" : "Below 750"}
+                  />
+                )}
+                {/*
+                Project / commercial calculator occupation poochte hi nahi — backend
+                default "Salaried" store karta hai, isliye form ka field na dikhe.
+                */}
+                {check.family !== "project" && check.occupation && (
+                  <Field label="Occupation" value={check.occupation} />
+                )}
+                {check.monthlyIncome > 0 && (
+                  <Field label="Monthly income" value={formatRupees(check.monthlyIncome)} />
+                )}
+                {check.product && <Field label="Product code" value={check.product} />}
               </dl>
             </Section>
           </div>
@@ -385,61 +487,14 @@ const EligibilityCheckDetail = () => {
             <div className="space-y-4 lg:col-span-2">
               <Section
                 title="How the amount was calculated"
-                subtitle="Income → FOIR → EMI headroom → amount caps"
+                subtitle={
+                  hasIncomeModel
+                    ? "Income → FOIR → EMI headroom → amount caps"
+                    : "Every cap on the amount, smallest one decides"
+                }
               >
                 <ol className="grid gap-2.5 sm:grid-cols-2">
-                  {[
-                    {
-                      label: "Monthly income",
-                      value: formatRupees(check.monthlyIncome),
-                      hint:
-                        check.annualIncome > 0
-                          ? `Annual ${formatRupees(check.annualIncome)}`
-                          : "Income declared in the calculator",
-                    },
-                    ...(check.property && check.property.rentCounted > 0
-                      ? [
-                          {
-                            label: "Rental income (75%)",
-                            value: `+${formatRupees(check.property.rentCounted)}`,
-                            hint: `Rent ${formatRupees(check.property.monthlyRent)} ka 75%`,
-                          },
-                        ]
-                      : []),
-                    {
-                      label: "Existing EMI",
-                      value: formatRupees(check.existingEmi),
-                      hint: "Loans already running",
-                    },
-                    {
-                      label: "Income after EMI",
-                      value: formatRupees(check.netIncome),
-                      hint: "Take-home left for a new EMI",
-                    },
-                    {
-                      label: "FOIR applied",
-                      value: check.foirPercent !== null ? `${check.foirPercent}%` : "—",
-                      hint: `On ${formatRupees(check.foirIncome)} counted income`,
-                    },
-                    {
-                      label: "Max EMI allowed",
-                      value: formatRupees(check.maxEmi),
-                      hint: "FOIR income × FOIR %",
-                    },
-                    {
-                      label: "EMI headroom",
-                      value: formatRupees(check.emiHeadroom),
-                      hint: "Max EMI − existing EMI",
-                    },
-                    {
-                      label: "Loan sanctioned capacity",
-                      value: formatRupees(check.maxLoanAmount),
-                      hint:
-                        check.tenureMonths && check.roi !== null
-                          ? `${check.tenureMonths} months @ ${check.roi}% p.a.`
-                          : "After all caps",
-                    },
-                  ].map((row, index) => (
+                  {calculationSteps.map((row, index) => (
                     <li
                       key={row.label}
                       className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5"
@@ -470,7 +525,7 @@ const EligibilityCheckDetail = () => {
                 )}
               </Section>
 
-              {check.caps.length > 0 && (
+              {hasIncomeModel && check.caps.length > 0 && (
                 <Section
                   title="Amount caps"
                   subtitle="Sabse chhoti cap hi final amount banati hai"
