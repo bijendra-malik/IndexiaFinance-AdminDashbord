@@ -68,7 +68,6 @@ const ROLE_THEME = {
     gradient: "linear-gradient(135deg, rgb(6,106,156) 0%, rgb(17,146,138) 58%, rgb(38,174,144) 100%)",
     accent: "rgb(6,106,156)",
     soft: "rgba(6,106,156,0.1)",
-    hairline: "rgba(250,204,21,0.85)",
   },
   admin: {
     label: "Admin view",
@@ -76,7 +75,6 @@ const ROLE_THEME = {
     gradient: "linear-gradient(135deg, rgb(49,46,129) 0%, rgb(67,56,202) 52%, rgb(14,165,233) 100%)",
     accent: "rgb(67,56,202)",
     soft: "rgba(67,56,202,0.1)",
-    hairline: "rgba(125,211,252,0.9)",
   },
 } as const;
 
@@ -708,10 +706,10 @@ const AdminDashboard = () => {
               </span>
             </div>
 
-            <h1 className="mt-3 text-[24px] font-bold leading-tight tracking-tight sm:text-[30px]">
+            <h1 className="mt-3 text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
               Welcome back, {admin?.name}
             </h1>
-            <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-white/80">{welcomeLine}</p>
+            <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-white/80">{welcomeLine}</p>
 
             <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-medium text-white/75">
               <span className="rounded-full bg-white/10 px-2 py-0.5 ring-1 ring-inset ring-white/20">
@@ -731,7 +729,7 @@ const AdminDashboard = () => {
             </div>
           </div>
 
-          <div className="flex shrink-0 flex-col items-stretch gap-2.5 lg:w-[15.5rem]">
+          <div className="flex shrink-0 flex-col items-stretch gap-2.5 lg:w-60">
             <button
               onClick={refresh}
               disabled={loading}

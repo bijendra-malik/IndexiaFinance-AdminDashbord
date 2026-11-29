@@ -24,7 +24,7 @@ export const Panel = ({
   className?: string;
 }) => (
   <section
-    className={`flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_28px_-24px_rgba(15,23,42,0.35)] ${className}`}
+    className={`flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm ${className}`}
   >
     <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
       <div className="min-w-0">
@@ -69,7 +69,7 @@ export const KpiCard = ({
   /** Share of the headline total, 0–100. */
   progress?: number;
 }) => (
-  <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_10px_30px_-20px_rgba(15,23,42,0.4)] sm:p-5">
+  <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md sm:p-5">
     {/* Halki roshni icon ke rang me — card ka pehchan bina shor ke. */}
     <span
       aria-hidden
@@ -105,17 +105,13 @@ export const KpiCard = ({
     )}
 
     {progress !== undefined && (
-      <div
-        className="relative mt-auto pt-3"
-        role="img"
-        aria-label={`${Math.round(progress)}% of all applications`}
-      >
+      <div className="relative mt-auto pt-3" aria-hidden>
         <div className="h-1 w-full overflow-hidden rounded-full bg-slate-100">
           <span
-            className="block h-full rounded-full transition-[width] duration-500"
+            className="block h-full rounded-full"
             style={{
               width: `${Math.min(100, Math.max(0, progress))}%`,
-              background: `linear-gradient(90deg, ${color}, ${color}b3)`,
+              background: color,
             }}
           />
         </div>
@@ -126,28 +122,18 @@ export const KpiCard = ({
 
 /**
  * Secondary "context" numbers — deliberately quieter than the KPI cards.
- * Ek hi card ke andar cells, beech me hairlines: tiles ke grid se zyada
- * "ek line ka summary" jaisa lagta hai.
+ * Cells ke beech ki hairline `gap-px` + background se aati hai, isliye 2, 3 ya
+ * 5 column — kisi bhi breakpoint par sahi jagah par rehti hai.
  */
 export const ContextStrip = ({
   items,
 }: {
   items: { label: string; value: string; title?: string }[];
 }) => (
-  <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
-      {items.map(({ label, value, title }, index) => (
-        <div
-          key={label}
-          className="min-w-0 px-4 py-3 transition-colors hover:bg-slate-50/80"
-          style={{
-            borderTop: index >= 2 ? "1px solid rgba(226,232,240,0.9)" : undefined,
-            boxShadow:
-              index % 2 === 1 || (index === 2 && items.length === 5)
-                ? "inset 1px 0 0 rgba(226,232,240,0.9)"
-                : undefined,
-          }}
-        >
+  <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+    <div className="grid grid-cols-2 gap-px bg-slate-100 sm:grid-cols-3 lg:grid-cols-5">
+      {items.map(({ label, value, title }) => (
+        <div key={label} className="min-w-0 bg-white px-4 py-3 transition-colors hover:bg-slate-50/80">
           <p className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
             {label}
           </p>
