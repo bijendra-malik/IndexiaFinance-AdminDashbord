@@ -41,6 +41,8 @@ export interface EligibilityCheck {
   monthlyIncome: number;
   /** Business loan ki saal ki income (yearly); monthly income isi se banti hai. */
   annualIncome: number;
+  /** Credit score jo applicant ne calculator me dala — FOIR band isi se banta hai. */
+  creditScore: number;
   /** Loan Against Property ka property detail; doosre products par null. */
   property: EligibilityProperty | null;
   existingEmi: number;
@@ -154,6 +156,7 @@ const toCheck = (value: unknown): EligibilityCheck => {
     productLabel: asText(item.productLabel) || "—",
     monthlyIncome: asNumber(item.monthlyIncome),
     annualIncome: asNumber(item.annualIncome),
+    creditScore: asNumber(item.creditScore),
     property: toProperty(item.property),
     existingEmi: asNumber(item.existingEmi),
     netIncome: asNumber(item.netIncome),
