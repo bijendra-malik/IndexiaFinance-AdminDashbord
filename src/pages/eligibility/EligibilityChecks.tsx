@@ -38,6 +38,58 @@ const BRAND = "linear-gradient(135deg, rgb(6,106,156), rgb(38,174,144))";
 const PAGE_SIZE = 20;
 
 /*
+LAP property: City ki asli value select ka label hai — Metropolitan / Large
+City / Smaller Town (LTV me 0 / 5 / 10% cut). Sirf purane records me A / B / C
+pada hai, isliye unko naam me badalte hain. Property type se base LTV banta
+hai — Other type 70% par chalta hai.
+*/
+const CITY_NAMES: Record<string, string> = {
+  a: "Metropolitan",
+  metropolitan: "Metropolitan",
+  b: "Large City",
+  "large city": "Large City",
+  c: "Smaller Town",
+  "smaller town": "Smaller Town",
+};
+
+/* Naye records naam hi rakhte hain; purane A / B / C yahan naam ban jaate hain. */
+const cityNameOf = (value: string) => CITY_NAMES[value.trim().toLowerCase()] || value.trim();
+
+const PROPERTY_LTV_BASE: Record<string, number> = {
+  Residential: 80,
+  Commercial: 70,
+  Industrial: 65,
+  Other: 70,
+};
+
+const CITY_LTV_CUT: Record<string, number> = {
+  Metropolitan: 0,
+  "Large City": 5,
+  "Smaller Town": 10,
+};
+
+const cityLabel = (value: string) => cityNameOf(value) || "—";
+
+const propertyLtvBasis = (property: { type: string; city: string }) => {
+  const type = property.type || "Residential";
+  const base = PROPERTY_LTV_BASE[type] ?? 70;
+  const cut = CITY_LTV_CUT[cityNameOf(property.city)] ?? 0;
+  return cut > 0 ? `${type} ${base}% − ${cut}% city cut` : `${type} ${base}%`;
+};
+
+/* Property cap = engine ka asset cap (market value × LTV − existing loan). */
+const propertyCapOf = (check: EligibilityCheck) => {
+  const property = check.property;
+  if (!property) return 0;
+  const asset = check.caps.find((cap) => cap.key === "asset");
+  if (asset) return asset.value;
+  return Math.max(
+    0,
+    Math.round(property.marketValue * ((property.ltvPercent ?? 0) / 100) - property.existingLoan)
+  );
+};
+
+/*
 Ek hi client ke saare checks — same mobile ya email = same client. Isse list
 me Ravi Kumar ki 15 rows ki jagah ek row aati hai, aur andar uske sab checks.
 */
@@ -1450,6 +1502,10 @@ const EligibilityChecks = () => {
                     {[
                       ["Age", selected.age !== null ? `${selected.age} yrs` : "—"],
                       ["Occupation", selected.occupation || "—"],
+                      [
+                        "Credit score",
+                        selected.creditScore > 0 ? String(Math.round(selected.creditScore)) : "—",
+                      ],
                     ].map(([label, value]) => (
                       <div key={label} className="flex justify-between gap-3">
                         <dt className="text-slate-400">{label}</dt>
@@ -1529,7 +1585,7 @@ const EligibilityChecks = () => {
                           City category
                         </dt>
                         <dd className="font-semibold text-slate-700">
-                          {selected.property.city ? `Category ${selected.property.city}` : "—"}
+                          {cityLabel(selected.property.city)}
                         </dd>
                       </div>
                       <div>
@@ -1576,6 +1632,9 @@ const EligibilityChecks = () => {
                             </dt>
                             <dd className="font-semibold text-slate-700">
                               {selected.property.ltvPercent}%
+                              <span className="block text-[10px] font-normal text-slate-400">
+                                {propertyLtvBasis(selected.property)}
+                              </span>
                             </dd>
                           </div>
                           <div>
@@ -1583,12 +1642,12 @@ const EligibilityChecks = () => {
                               Property cap
                             </dt>
                             <dd className="font-semibold text-slate-700">
-                              {formatRupees(
-                                Math.round(
-                                  selected.property.marketValue *
-                                    (selected.property.ltvPercent / 100)
-                                )
-                              )}
+                              {formatRupees(propertyCapOf(selected))}
+                              <span className="block text-[10px] font-normal text-slate-400">
+                                {selected.property.existingLoan > 0
+                                  ? "Net of the existing loan"
+                                  : "Market value × LTV"}
+                              </span>
                             </dd>
                           </div>
                         </>
