@@ -6,6 +6,8 @@ import {
 } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import StatusBadge from "../../components/common/StatusBadge";
+import { useAuth } from "../../context/AuthContext";
+import CustomerEligibility from "./CustomerEligibility";
 import {
   getApiErrorMessage, getCustomerOverview,
   type CustomerOverview, type CustomerOverviewGroup,
@@ -53,6 +55,8 @@ const Field = ({ label, children }: { label: string; children: string }) => (
  */
 const CustomerDetail = () => {
   const { id } = useParams<{ id: string }>();
+  /* Eligibility feed super-admin endpoint hai — baaki admins ko section nahi dikhta. */
+  const { isSuperAdmin } = useAuth();
   const [data, setData] = useState<{ key: string; value: CustomerOverview | null; error: string } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -273,6 +277,10 @@ const CustomerDetail = () => {
               loans.data.map(renderGroup)
             )}
           </section>
+
+          {isSuperAdmin && (
+            <CustomerEligibility mobile={customer.mobile} email={customer.email} />
+          )}
         </>
       )}
     </AdminLayout>
