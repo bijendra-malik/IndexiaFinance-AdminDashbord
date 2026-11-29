@@ -682,23 +682,38 @@ const AdminDashboard = () => {
     <AdminLayout>
       {/* ── Hero — role ke hisaab se rang ────────────────────────────────── */}
       <div
-        className="relative mb-5 overflow-hidden rounded-2xl px-5 py-5 text-white shadow-md ring-1 ring-inset ring-white/10 sm:px-6 sm:py-6"
+        className="relative mb-5 overflow-hidden rounded-3xl px-5 py-6 text-white shadow-lg shadow-slate-900/10 ring-1 ring-inset ring-white/10 sm:px-7 sm:py-7"
         style={{ background: theme.gradient }}
       >
-        <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
-        <span aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/3 h-48 w-48 rounded-full bg-white/5 blur-2xl" />
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <span aria-hidden="true" className="pointer-events-none absolute -right-20 -top-28 h-64 w-64 rounded-full bg-white/10 blur-2xl" />
+        <span aria-hidden="true" className="pointer-events-none absolute -bottom-28 left-1/4 h-56 w-56 rounded-full bg-white/5 blur-2xl" />
+        {/* Halka dot grid — gradient ko flat hone se bachata hai. */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.16]"
+          style={{
+            backgroundImage: "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.6) 1px, transparent 0)",
+            backgroundSize: "18px 18px",
+          }}
+        />
+
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-stretch lg:justify-between">
           <div className="min-w-0">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] ring-1 ring-inset ring-white/25">
-              <theme.icon size={11} /> {theme.label}
-            </span>
-            <h2 className="mt-3 text-2xl font-bold leading-tight tracking-tight sm:text-[28px]">
-              {DASHBOARD_SCOPE_META[dashboardScope].label}
-            </h2>
-            <p className="mt-1 max-w-2xl text-sm text-white/85">
-              Welcome back, {admin?.name}. {welcomeLine}
-            </p>
-            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] font-medium text-white/80">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] ring-1 ring-inset ring-white/25">
+                <theme.icon size={11} /> {theme.label}
+              </span>
+              <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-white/85 ring-1 ring-inset ring-white/20">
+                {DASHBOARD_SCOPE_META[dashboardScope].label}
+              </span>
+            </div>
+
+            <h1 className="mt-3 text-[24px] font-bold leading-tight tracking-tight sm:text-[30px]">
+              Welcome back, {admin?.name}
+            </h1>
+            <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-white/80">{welcomeLine}</p>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-medium text-white/75">
               <span className="rounded-full bg-white/10 px-2 py-0.5 ring-1 ring-inset ring-white/20">
                 {isSuperAdmin
                   ? "Full organisation access"
@@ -708,23 +723,42 @@ const AdminDashboard = () => {
               <span className="rounded-full bg-white/10 px-2 py-0.5 font-mono ring-1 ring-inset ring-white/20">
                 {dashboardPath}
               </span>
-              {stats && <span>Updated {formatDateTime(stats.generatedAt)}</span>}
+              {stats && (
+                <span className="inline-flex items-center gap-1">
+                  <Clock size={11} /> Updated {formatDateTime(stats.generatedAt)}
+                </span>
+              )}
             </div>
           </div>
-          <button
-            onClick={refresh}
-            disabled={loading}
-            className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl bg-white/15 px-3.5 py-2 text-sm font-semibold ring-1 ring-inset ring-white/30 backdrop-blur transition hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:opacity-60"
-          >
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-            Refresh
-          </button>
+
+          <div className="flex shrink-0 flex-col items-stretch gap-2.5 lg:w-[15.5rem]">
+            <button
+              onClick={refresh}
+              disabled={loading}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2 text-sm font-semibold ring-1 ring-inset ring-white/30 backdrop-blur transition hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:opacity-60"
+            >
+              <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+              Refresh
+            </button>
+
+            {stats && (
+              <div className="rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-inset ring-white/20 backdrop-blur-sm">
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/70">
+                  Applications
+                </p>
+                <p className="mt-0.5 text-2xl font-bold leading-tight tabular-nums">
+                  {stats.totalApplications.toLocaleString("en-IN")}
+                </p>
+                <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-white/15 pt-2 text-[11px] text-white/75">
+                  <span>Sanctioned</span>
+                  <span className="font-semibold tabular-nums text-white">
+                    {formatCompactCurrency(stats.approvedAmount)}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-        <span
-          aria-hidden
-          className="relative mt-5 block h-[3px] w-full max-w-[11rem] rounded-full"
-          style={{ background: theme.hairline, opacity: 0.75 }}
-        />
       </div>
 
       {blockingError && !stats ? (
@@ -808,6 +842,7 @@ const AdminDashboard = () => {
               icon={FileText}
               color="rgb(0, 102, 153)"
               tint="rgba(0, 102, 153, 0.08)"
+              progress={100}
             />
             <KpiCard
               label="Pending Review"
@@ -816,6 +851,7 @@ const AdminDashboard = () => {
               icon={Clock}
               color="#b45309"
               tint="#fffbeb"
+              progress={percentOf(stats.pending, stats.totalApplications)}
             />
             <KpiCard
               label="Approved"
@@ -824,6 +860,7 @@ const AdminDashboard = () => {
               icon={CheckCircle2}
               color="#047857"
               tint="#ecfdf5"
+              progress={percentOf(stats.approved, stats.totalApplications)}
             />
             <KpiCard
               label="Rejected"
@@ -832,6 +869,7 @@ const AdminDashboard = () => {
               icon={XCircle}
               color="#be123c"
               tint="#fff1f2"
+              progress={percentOf(stats.rejected, stats.totalApplications)}
             />
           </div>
 

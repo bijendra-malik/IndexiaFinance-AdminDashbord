@@ -1,14 +1,27 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import {
-  BadgeCheck, CalendarClock, ChevronLeft, ChevronRight, ClipboardList, Inbox, Loader2, Mail,
-  Phone, RefreshCw, Search, Trash2, Users, Wallet, X, XCircle,
+  BadgeCheck,
+  CalendarClock,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Inbox,
+  Loader2,
+  RefreshCw,
+  Search,
+  Trash2,
+  Users,
+  Wallet,
+  X,
+  XCircle,
 } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
+import { useAuth } from "../../context/AuthContext";
 import { getApiErrorMessage } from "../../utils/apiError";
 import {
   deleteEligibilityCheck,
   formatRupees,
-  getEligibilityCheck,
   getEligibilityCheckStats,
   getEligibilityChecks,
   type EligibilityCheck,
@@ -18,6 +31,17 @@ import {
   type EligibleFilter,
 } from "../../api/eligibilityChecks";
 import { KpiCard, Panel } from "../dashboard/components/DashboardCards";
+import TeamWorkBoard from "./TeamWorkBoard";
+import {
+  BRAND,
+  checkPath,
+  clientPath,
+  count,
+  dateTime,
+  groupChecksByClient,
+  initialsOf,
+  percentOf,
+} from "./eligibilityUtils";
 
 /*
 ==========================================
@@ -28,118 +52,16 @@ Website ke /eligibility-calculator se aaya har check yahan aata hai: kisne
 ya nahi. Numbers us check ke snapshot hain (rate card baad me badle to purana
 record waisa hi rehta hai).
 
-Page dashboard ke shared cards (KpiCard/Panel) hi use karta hai, taaki baaki
-dashboard ke saath ek jaisa dikhe: upar headline numbers, beech me eligibility
-rate + product mix, neeche filters aur checks table.
+Row par click ab popup nahi kholta — poora record apne page par khulta hai
+(`/eligibility-checks/:id`), aur client row us insaan ke saare checks ke page
+par jaati hai. Isse link share ho sakta hai aur browser back bhi kaam karta hai.
+
+Team work board bhi yahin hai: dashboard par ye eligibility page se door tha,
+jabki sawaal ek hi hai — kis admin ne kya kiya aur kaun idle hai.
 ==========================================
 */
 
-const BRAND = "linear-gradient(135deg, rgb(6,106,156), rgb(38,174,144))";
 const PAGE_SIZE = 20;
-
-/*
-LAP property: City ki asli value select ka label hai — Metropolitan / Large
-City / Smaller Town (LTV me 0 / 5 / 10% cut). Sirf purane records me A / B / C
-pada hai, isliye unko naam me badalte hain. Property type se base LTV banta
-hai — Other type 70% par chalta hai.
-*/
-const CITY_NAMES: Record<string, string> = {
-  a: "Metropolitan",
-  metropolitan: "Metropolitan",
-  b: "Large City",
-  "large city": "Large City",
-  c: "Smaller Town",
-  "smaller town": "Smaller Town",
-};
-
-/* Naye records naam hi rakhte hain; purane A / B / C yahan naam ban jaate hain. */
-const cityNameOf = (value: string) => CITY_NAMES[value.trim().toLowerCase()] || value.trim();
-
-const PROPERTY_LTV_BASE: Record<string, number> = {
-  Residential: 80,
-  Commercial: 70,
-  Industrial: 65,
-  Other: 70,
-};
-
-const CITY_LTV_CUT: Record<string, number> = {
-  Metropolitan: 0,
-  "Large City": 5,
-  "Smaller Town": 10,
-};
-
-const cityLabel = (value: string) => cityNameOf(value) || "—";
-
-const propertyLtvBasis = (property: { type: string; city: string }) => {
-  const type = property.type || "Residential";
-  const base = PROPERTY_LTV_BASE[type] ?? 70;
-  const cut = CITY_LTV_CUT[cityNameOf(property.city)] ?? 0;
-  return cut > 0 ? `${type} ${base}% − ${cut}% city cut` : `${type} ${base}%`;
-};
-
-/* Property cap = engine ka asset cap (market value × LTV − existing loan). */
-const propertyCapOf = (check: EligibilityCheck) => {
-  const property = check.property;
-  if (!property) return 0;
-  const asset = check.caps.find((cap) => cap.key === "asset");
-  if (asset) return asset.value;
-  return Math.max(
-    0,
-    Math.round(property.marketValue * ((property.ltvPercent ?? 0) / 100) - property.existingLoan)
-  );
-};
-
-/*
-Ek hi client ke saare checks — same mobile ya email = same client. Isse list
-me Ravi Kumar ki 15 rows ki jagah ek row aati hai, aur andar uske sab checks.
-*/
-type ClientGroup = {
-  key: string;
-  name: string;
-  mobile: string;
-  emails: string[];
-  checks: EligibilityCheck[];
-  eligible: number;
-  lastCheckAt: string | null;
-  products: string[];
-};
-
-const clientKeyOf = (check: EligibilityCheck) =>
-  check.mobile.trim() || check.email.trim().toLowerCase() || check.name.trim().toLowerCase();
-
-const groupChecksByClient = (checks: EligibilityCheck[]): ClientGroup[] => {
-  const groups = new Map<string, ClientGroup>();
-
-  for (const check of checks) {
-    const key = clientKeyOf(check);
-    if (!key) continue;
-
-    let group = groups.get(key);
-    if (!group) {
-      group = {
-        key,
-        name: check.name || "Unnamed",
-        mobile: check.mobile,
-        emails: [],
-        checks: [],
-        eligible: 0,
-        lastCheckAt: null,
-        products: [],
-      };
-      groups.set(key, group);
-    }
-
-    group.checks.push(check);
-    if (check.email && !group.emails.includes(check.email)) group.emails.push(check.email);
-    if (check.eligible) group.eligible += 1;
-    if (check.productLabel && !group.products.includes(check.productLabel)) {
-      group.products.push(check.productLabel);
-    }
-    if (!group.lastCheckAt && check.checkedAt) group.lastCheckAt = check.checkedAt;
-  }
-
-  return [...groups.values()];
-};
 
 const EMPTY_STATS: EligibilityCheckStats = {
   total: 0,
@@ -151,39 +73,6 @@ const EMPTY_STATS: EligibilityCheckStats = {
   avgNetIncome: 0,
   byProduct: [],
 };
-
-const count = (value: number) => value.toLocaleString("en-IN");
-
-const percentOf = (part: number, total: number) => (total > 0 ? (part / total) * 100 : 0);
-
-const dateTime = (value?: string | null) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-};
-
-const initialsOf = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("") || "?";
-
-/* Har rejected check ka ek rule hota hai — code ko padhne layak label me badlo. */
-const reasonCodeLabel = (code: string) =>
-  code
-    .toLowerCase()
-    .split("_")
-    .join(" ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 const Pricing = ({ check }: { check: EligibilityCheck }) => {
   if (check.roi === null) {
@@ -199,8 +88,7 @@ const Pricing = ({ check }: { check: EligibilityCheck }) => {
 
 /*
 Ek hi donut ring dono jagah: eligibility rate card aur product tile. Sirf
-size/colors badalte hain, geometry aur progress arc yahin rehti hai. Total 0
-par arc nahi banti, ring khaali dikhti hai — panel ka shape bana rehta hai.
+size/colors badalte hain, geometry aur progress arc yahin rehti hai.
 */
 const Ring = ({
   size,
@@ -304,8 +192,7 @@ const RateRing = ({ stats }: { stats: EligibilityCheckStats }) => {
 
 /**
  * Product-wise tiles — har product ka apna chhota ring (eligible share) aur
- * eligible/rejected counts. Ring ka base rose hai aur upar emerald arc, isliye
- * ek nazar me pata chalta hai kitne percent checks pass hue. Click = filter.
+ * eligible/rejected counts. Click = filter.
  */
 const ProductRing = ({ eligible, total }: { eligible: number; total: number }) => {
   const share = total > 0 ? eligible / total : 0;
@@ -400,6 +287,9 @@ const ProductMix = ({
 };
 
 const EligibilityChecks = () => {
+  const navigate = useNavigate();
+  const { workspacePath } = useAuth();
+
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [product, setProduct] = useState("all");
@@ -414,17 +304,11 @@ const EligibilityChecks = () => {
   const [clientChecks, setClientChecks] = useState<EligibilityCheck[]>([]);
   const [clientChecksLoading, setClientChecksLoading] = useState(false);
   const [clientPage, setClientPage] = useState(1);
-  const [selectedClientKey, setSelectedClientKey] = useState<string | null>(null);
 
   const [data, setData] = useState<EligibilityCheckList | null>(null);
   const [stats, setStats] = useState<EligibilityCheckStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [selected, setSelected] = useState<EligibilityCheck | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [applicantChecks, setApplicantChecks] = useState<EligibilityCheck[]>([]);
-  const [applicantChecksLoading, setApplicantChecksLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState("");
   /* Delete confirm modal — null hone par modal band. */
@@ -517,11 +401,8 @@ const EligibilityChecks = () => {
   const currentClientPage = Math.min(clientPage, clientTotalPages);
   const visibleClients = clients.slice(
     (currentClientPage - 1) * PAGE_SIZE,
-    currentClientPage * PAGE_SIZE,
+    currentClientPage * PAGE_SIZE
   );
-  const selectedClient = selectedClientKey
-    ? (clients.find((client) => client.key === selectedClientKey) ?? null)
-    : null;
 
   const resetPage = () => {
     setPage(1);
@@ -534,89 +415,11 @@ const EligibilityChecks = () => {
     setSearch(searchInput.trim());
   };
 
-  const refresh = () => {
-    setReloadKey((current) => current + 1);
-  };
+  const refresh = () => setReloadKey((current) => current + 1);
 
-  /*
-  Row ka data list me already hai, isliye drawer turant khulta hai; phir
-  GET /eligibility-checks/:id se fresh record aata hai (kisi aur admin ne
-  check update/delete kiya ho to purana na dikhe). Effect ka cancel flag
-  purani response ko naye drawer par overwrite hone se rokta hai.
-  */
-  useEffect(() => {
-    if (!selectedId) return undefined;
-
-    let cancelled = false;
-    setDetailLoading(true);
-
-    getEligibilityCheck(selectedId)
-      .then((fresh) => {
-        if (!cancelled) setSelected(fresh);
-      })
-      .catch(() => {
-        /* Detail fail ho to list row hi dikhado — drawer khaali na ho. */
-      })
-      .finally(() => {
-        if (!cancelled) setDetailLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedId]);
-
-  const openCheck = (check: EligibilityCheck) => {
-    setSelected(check);
-    setSelectedId(check.id);
-  };
-
-  const closeCheck = () => {
-    setSelectedId(null);
-    setSelected(null);
-    setDetailLoading(false);
-  };
-
-  /*
-  Same mobile/email wale saare checks — pata chale is client ne eligibility
-  calculator kitni baar hit kiya. Search endpoint mobile/email/name/checkNo
-  par match karta hai, isliye exact mobile ya email par filter karte hain.
-  */
-  useEffect(() => {
-    const mobile = selected?.mobile.trim() ?? "";
-    const email = selected?.email.trim().toLowerCase() ?? "";
-
-    if (!mobile && !email) {
-      setApplicantChecks([]);
-      setApplicantChecksLoading(false);
-      return undefined;
-    }
-
-    let cancelled = false;
-    setApplicantChecksLoading(true);
-
-    getEligibilityChecks({ search: mobile || email, limit: 100 })
-      .then((list) => {
-        if (cancelled) return;
-        setApplicantChecks(
-          list.checks.filter(
-            (check) =>
-              (mobile && check.mobile.trim() === mobile) ||
-              (email && check.email.trim().toLowerCase() === email),
-          ),
-        );
-      })
-      .catch(() => {
-        if (!cancelled) setApplicantChecks([]);
-      })
-      .finally(() => {
-        if (!cancelled) setApplicantChecksLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [selected?.mobile, selected?.email]);
+  /* Row click = poora record, apne page par. */
+  const openCheck = (check: EligibilityCheck) => navigate(checkPath(workspacePath, check.id));
+  const openClient = (key: string) => navigate(clientPath(workspacePath, key));
 
   const requestDelete = (check: EligibilityCheck) => setPendingDelete(check);
 
@@ -635,7 +438,6 @@ const EligibilityChecks = () => {
     try {
       await deleteEligibilityCheck(check.id);
       setPendingDelete(null);
-      closeCheck();
       setNotice(`${label} deleted.`);
 
       /* Page ki aakhri row delete hui to pichhle page par aa jao. */
@@ -718,7 +520,8 @@ const EligibilityChecks = () => {
           <div>
             <h1 className="text-xl font-bold text-slate-900">Eligibility checks</h1>
             <p className="mt-0.5 text-sm text-slate-500">
-              Website calculator se aaye checks — kisne kiya, kis product ke liye aur eligible tha ya nahi.
+              Website calculator se aaye checks — kisne kiya, kis product ke liye aur eligible tha
+              ya nahi.
             </p>
           </div>
         </div>
@@ -768,10 +571,7 @@ const EligibilityChecks = () => {
 
       {/* Eligibility rate + product mix */}
       <div className="mb-4 grid gap-3 lg:grid-cols-3">
-        <Panel
-          title="Eligibility rate"
-          subtitle="Share of checks that came back eligible"
-        >
+        <Panel title="Eligibility rate" subtitle="Share of checks that came back eligible">
           <RateRing stats={summary} />
         </Panel>
 
@@ -941,8 +741,8 @@ const EligibilityChecks = () => {
                 : ""}
             </p>
           </div>
-          <span className="text-[11px] text-slate-400">
-            {view === "checks" ? "Latest first" : "Same mobile / email = one client"}
+          <span className="hidden text-[11px] text-slate-400 sm:block">
+            {view === "checks" ? "Click a row for the full page" : "Same mobile / email = one client"}
           </span>
         </div>
 
@@ -962,8 +762,8 @@ const EligibilityChecks = () => {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1000px] text-sm">
-                <thead className="sticky top-0 z-10">
-                  <tr className="border-b border-slate-100 bg-slate-50/90 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500 backdrop-blur">
+                <thead>
+                  <tr className="border-b border-slate-100 bg-slate-50/90 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500">
                     <th className="w-14 px-5 py-2.5">S.No.</th>
                     <th className="px-4 py-2.5">Client</th>
                     <th className="px-4 py-2.5">Contact</th>
@@ -978,7 +778,7 @@ const EligibilityChecks = () => {
                   {visibleClients.map((client, index) => (
                     <tr
                       key={client.key}
-                      onClick={() => setSelectedClientKey(client.key)}
+                      onClick={() => openClient(client.key)}
                       className="cursor-pointer align-top transition hover:bg-slate-50/70"
                     >
                       <td className="px-5 py-3 text-[11px] font-semibold text-slate-400">
@@ -1048,11 +848,11 @@ const EligibilityChecks = () => {
                           type="button"
                           onClick={(event) => {
                             event.stopPropagation();
-                            setSelectedClientKey(client.key);
+                            openClient(client.key);
                           }}
                           className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-[rgb(6,106,156)] hover:text-[rgb(6,106,156)]"
                         >
-                          View
+                          Open
                         </button>
                       </td>
                     </tr>
@@ -1084,8 +884,8 @@ const EligibilityChecks = () => {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1080px] text-sm">
-              <thead className="sticky top-0 z-10">
-                <tr className="border-b border-slate-100 bg-slate-50/90 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500 backdrop-blur">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/90 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500">
                   <th className="w-14 px-5 py-2.5">S.No.</th>
                   <th className="px-4 py-2.5">Applicant</th>
                   <th className="px-4 py-2.5">Contact</th>
@@ -1150,9 +950,7 @@ const EligibilityChecks = () => {
                       <p className="font-semibold text-slate-700">
                         {check.age !== null ? `${check.age} yrs` : "—"}
                       </p>
-                      <p className="text-slate-400">
-                        {check.occupation || "—"}
-                      </p>
+                      <p className="text-slate-400">{check.occupation || "—"}</p>
                     </td>
                     <td className="px-4 py-3">
                       <span className="inline-flex rounded-full bg-[rgba(6,106,156,0.08)] px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[rgb(6,106,156)]">
@@ -1286,560 +1084,12 @@ const EligibilityChecks = () => {
         )}
       </div>
 
-      {/* Client modal — same mobile/email ke saare checks */}
-      {selectedClient && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/40 p-4"
-          onClick={() => setSelectedClientKey(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Client ${selectedClient.name}`}
-            className="my-auto w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
-              <div className="flex items-start gap-3">
-                <span
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-sm font-bold text-white"
-                  style={{ background: BRAND }}
-                  aria-hidden
-                >
-                  {initialsOf(selectedClient.name)}
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                    Client · {selectedClient.checks.length} check
-                    {selectedClient.checks.length === 1 ? "" : "s"}
-                  </p>
-                  <h2 className="text-lg font-bold text-slate-900">
-                    {selectedClient.name || "Unnamed"}
-                  </h2>
-                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-                    <span className="inline-flex items-center gap-1">
-                      <Phone size={11} className="text-slate-400" />
-                      {selectedClient.mobile || "—"}
-                    </span>
-                    {selectedClient.emails.map((email) => (
-                      <span key={email} className="inline-flex items-center gap-1 break-all">
-                        <Mail size={11} className="text-slate-400" />
-                        {email}
-                      </span>
-                    ))}
-                  </p>
-                  <p className="mt-1 text-[11px] text-slate-400">
-                    {selectedClient.eligible} eligible · {selectedClient.checks.length - selectedClient.eligible}{" "}
-                    not eligible
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedClientKey(null)}
-                aria-label="Close client"
-                className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X size={16} />
-              </button>
-            </header>
+      {/* Team work — eligibility page ka doosra sawaal: kis admin ne kya kiya */}
+      <div className="mt-5">
+        <TeamWorkBoard />
+      </div>
 
-            <div className="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto">
-              {selectedClient.checks.map((check) => (
-                <button
-                  key={check.id}
-                  type="button"
-                  onClick={() => openCheck(check)}
-                  className="flex w-full items-start justify-between gap-3 px-5 py-3 text-left transition hover:bg-slate-50"
-                >
-                  <span className="min-w-0">
-                    <span className="block text-xs font-semibold text-slate-800">
-                      {check.productLabel}
-                      <span className="ml-1.5 font-normal text-slate-400">
-                        {check.checkNo || "—"}
-                      </span>
-                    </span>
-                    <span className="mt-0.5 block text-[11px] text-slate-400">
-                      {dateTime(check.checkedAt)} · {check.occupation || "—"} · EMI{" "}
-                      {formatRupees(check.existingEmi)}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span
-                      className={`block text-xs font-semibold ${
-                        check.eligible ? "text-slate-800" : "text-rose-600"
-                      }`}
-                    >
-                      {check.eligible ? formatRupees(check.maxLoanAmount) : "Not eligible"}
-                    </span>
-                    <span className="mt-0.5 block max-w-[11rem] text-[11px] text-slate-400">
-                      {check.eligible
-                        ? check.emi !== null
-                          ? `EMI ${formatRupees(check.emi)}/mo`
-                          : ""
-                        : check.reason || ""}
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            <footer className="flex items-center justify-between gap-2 border-t border-slate-100 px-5 py-3">
-              <p className="text-[11px] text-slate-400">
-                {selectedClient.checks.length} checks · {selectedClient.eligible} eligible
-              </p>
-              <button
-                type="button"
-                onClick={() => setSelectedClientKey(null)}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
-              >
-                Close
-              </button>
-            </footer>
-          </div>
-        </div>
-      )}
-
-      {/* View modal — centered, poora data */}
-      {selected && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/40 p-4"
-          onClick={closeCheck}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Eligibility check ${selected.checkNo || selected.name}`}
-            className="my-auto w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
-              <div className="flex items-start gap-3">
-                <span
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-sm font-bold text-white"
-                  style={{ background: BRAND }}
-                  aria-hidden
-                >
-                  {initialsOf(selected.name)}
-                </span>
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                    Eligibility check {selected.checkNo || "—"}
-                  </p>
-                  <h2 className="text-lg font-bold text-slate-900">{selected.name || "Unnamed"}</h2>
-                  <p className="flex items-center gap-1.5 text-xs text-slate-400">
-                    {dateTime(selected.checkedAt)} · {selected.source || "website"}
-                    {detailLoading && <Loader2 size={11} className="animate-spin" />}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={closeCheck}
-                className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50"
-                aria-label="Close"
-              >
-                <X size={15} />
-              </button>
-            </header>
-
-            <div className="max-h-[70vh] space-y-4 overflow-y-auto px-5 py-4">
-              <section
-                className={`rounded-xl border p-3 ${
-                  selected.eligible
-                    ? "border-emerald-200 bg-emerald-50/60"
-                    : "border-rose-200 bg-rose-50/60"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                    Result
-                  </p>
-                  {selected.eligible ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
-                      <BadgeCheck size={12} /> Eligible
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">
-                      <XCircle size={12} /> Not eligible
-                    </span>
-                  )}
-                </div>
-
-                <p className="mt-2 text-lg font-bold text-slate-900">
-                  {selected.eligible
-                    ? formatRupees(selected.maxLoanAmount)
-                    : selected.reason || "Not eligible for this product."}
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                  {selected.message ||
-                    (selected.eligible
-                      ? `Up to ${formatRupees(selected.maxLoanAmount)} for ${selected.tenureMonths} months at ${selected.roi}% p.a.`
-                      : "No message was stored for this check.")}
-                </p>
-
-                {selected.reasonCode && (
-                  <p className="mt-2 inline-flex rounded-md bg-white px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-rose-700 ring-1 ring-rose-200">
-                    {reasonCodeLabel(selected.reasonCode)}
-                  </p>
-                )}
-
-                {selected.suggestions.length > 0 && (
-                  <ul className="mt-2 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-slate-600">
-                    {selected.suggestions.map((suggestion) => (
-                      <li key={suggestion}>{suggestion}</li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <section>
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                    Applicant
-                  </p>
-                  <dl className="mt-1.5 space-y-1.5 text-xs">
-                    {[
-                      ["Age", selected.age !== null ? `${selected.age} yrs` : "—"],
-                      ["Occupation", selected.occupation || "—"],
-                      [
-                        "Credit score",
-                        selected.creditScore > 0 ? String(Math.round(selected.creditScore)) : "—",
-                      ],
-                    ].map(([label, value]) => (
-                      <div key={label} className="flex justify-between gap-3">
-                        <dt className="text-slate-400">{label}</dt>
-                        <dd className="text-right font-semibold text-slate-700">{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <div className="mt-2 space-y-1.5 text-xs">
-                    <a
-                      href={`tel:${selected.mobile}`}
-                      className="flex items-center gap-1.5 text-slate-700 hover:text-[rgb(6,106,156)]"
-                    >
-                      <Phone size={12} className="shrink-0 text-slate-400" />
-                      {selected.mobile || "—"}
-                    </a>
-                    <a
-                      href={`mailto:${selected.email}`}
-                      className="flex items-center gap-1.5 break-all text-slate-700 hover:text-[rgb(6,106,156)]"
-                    >
-                      <Mail size={12} className="shrink-0 text-slate-400" />
-                      {selected.email || "—"}
-                    </a>
-                  </div>
-                </section>
-
-                <section>
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                    Product
-                  </p>
-                  <dl className="mt-1.5 space-y-1.5 text-xs">
-                    {[
-                      ["Product", selected.productLabel],
-                      ["Code", selected.product || "—"],
-                      ["Category", selected.family || "—"],
-                      ["ROI", selected.roi !== null ? `${selected.roi}% p.a.` : "On request"],
-                      ["Tenure", selected.tenureMonths ? `${selected.tenureMonths} months` : "—"],
-                    ].map(([label, value]) => (
-                      <div key={label} className="flex justify-between gap-3">
-                        <dt className="text-slate-400">{label}</dt>
-                        <dd className="max-w-[60%] text-right font-semibold break-words text-slate-700">
-                          {value}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </section>
-
-                {selected.property && (
-                  <section className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                        Property
-                      </p>
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold ring-1 ${
-                          selected.property.usage === "Rented out"
-                            ? "text-emerald-700 ring-emerald-200"
-                            : "text-slate-600 ring-slate-200"
-                        }`}
-                      >
-                        Property usage · {selected.property.usage || "—"}
-                      </span>
-                    </div>
-                    <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3">
-                      <div>
-                        <dt className="text-[10px] uppercase tracking-wide text-slate-400">
-                          Property type
-                        </dt>
-                        <dd className="font-semibold text-slate-700">
-                          {selected.property.type === "Other"
-                            ? `Other — ${selected.property.typeOther || "—"}`
-                            : selected.property.type || "—"}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-[10px] uppercase tracking-wide text-slate-400">
-                          City category
-                        </dt>
-                        <dd className="font-semibold text-slate-700">
-                          {cityLabel(selected.property.city)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-[10px] uppercase tracking-wide text-slate-400">
-                          Market value
-                        </dt>
-                        <dd className="font-semibold text-slate-700">
-                          {formatRupees(selected.property.marketValue)}
-                        </dd>
-                      </div>
-                      {selected.property.usage === "Rented out" && (
-                        <>
-                          <div>
-                            <dt className="text-[10px] uppercase tracking-wide text-slate-400">
-                              Monthly rent
-                            </dt>
-                            <dd className="font-semibold text-slate-700">
-                              {formatRupees(selected.property.monthlyRent)}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-[10px] uppercase tracking-wide text-slate-400">
-                              Rent counted (75%)
-                            </dt>
-                            <dd className="font-semibold text-emerald-700">
-                              +{formatRupees(selected.property.rentCounted)}
-                            </dd>
-                          </div>
-                        </>
-                      )}
-                      <div>
-                        <dt className="text-[10px] uppercase tracking-wide text-slate-400">
-                          Existing loan on property
-                        </dt>
-                        <dd className="font-semibold text-slate-700">
-                          {formatRupees(selected.property.existingLoan)}
-                        </dd>
-                      </div>
-                      {selected.property.ltvPercent !== null && (
-                        <>
-                          <div>
-                            <dt className="text-[10px] uppercase tracking-wide text-slate-400">
-                              LTV applied
-                            </dt>
-                            <dd className="font-semibold text-slate-700">
-                              {selected.property.ltvPercent}%
-                              <span className="block text-[10px] font-normal text-slate-400">
-                                {propertyLtvBasis(selected.property)}
-                              </span>
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-[10px] uppercase tracking-wide text-slate-400">
-                              Property cap
-                            </dt>
-                            <dd className="font-semibold text-slate-700">
-                              {formatRupees(propertyCapOf(selected))}
-                              <span className="block text-[10px] font-normal text-slate-400">
-                                {selected.property.existingLoan > 0
-                                  ? "Net of the existing loan"
-                                  : "Market value × LTV"}
-                              </span>
-                            </dd>
-                          </div>
-                        </>
-                      )}
-                    </dl>
-                  </section>
-                )}
-
-                <section className="sm:col-span-2">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                    Calculation
-                  </p>
-                  <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-4">
-                    {[
-                      ...(selected.annualIncome > 0
-                        ? [["Annual income", formatRupees(selected.annualIncome)]]
-                        : []),
-                      ["Monthly income", formatRupees(selected.monthlyIncome)],
-                      ...(selected.property && selected.property.rentCounted > 0
-                        ? [["Rental income (75%)", `+${formatRupees(selected.property.rentCounted)}`]]
-                        : []),
-                      ...(selected.foirIncome > 0 &&
-                      Math.round(selected.foirIncome) !== Math.round(selected.monthlyIncome)
-                        ? [["FOIR income", formatRupees(selected.foirIncome)]]
-                        : []),
-                      ["Existing EMI", formatRupees(selected.existingEmi)],
-                      ...(selected.foirIncome > 0
-                        ? [["EMI headroom", formatRupees(selected.emiHeadroom)]]
-                        : []),
-                      ["Income after existing EMI", formatRupees(selected.netIncome)],
-                      ["FOIR", selected.foirPercent !== null ? `${selected.foirPercent}%` : "—"],
-                      ["Max EMI", formatRupees(selected.maxEmi)],
-                      ["Max loan", formatRupees(selected.maxLoanAmount)],
-                      ["Estimated EMI", selected.emi !== null ? formatRupees(selected.emi) : "—"],
-                      ["Binding cap", selected.binding || "—"],
-                    ].map(([label, value]) => (
-                      <div key={label}>
-                        <dt className="text-[10px] uppercase tracking-wide text-slate-400">
-                          {label}
-                        </dt>
-                        <dd className="font-semibold text-slate-700">{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  {selected.foirIncome > 0 && (
-                    <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
-                      Max EMI = FOIR income × {selected.foirPercent ?? 70}% · EMI headroom = Max EMI
-                      − existing EMI. LAP me rent ka 75% FOIR income me joda jata hai.
-                    </p>
-                  )}
-                </section>
-
-                {selected.caps.length > 0 && (
-                  <section className="sm:col-span-2">
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                      Caps used
-                    </p>
-                    <ul className="mt-1.5 grid gap-1.5 text-xs sm:grid-cols-2">
-                      {selected.caps.map((cap) => {
-                        const isBinding =
-                          selected.binding !== null && cap.label === selected.binding;
-                        return (
-                          <li
-                            key={`${cap.key}-${cap.label}`}
-                            className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${
-                              isBinding
-                                ? "border-amber-200 bg-amber-50/70"
-                                : "border-slate-200 bg-slate-50/60"
-                            }`}
-                          >
-                            <span className="min-w-0 text-slate-600">
-                              {cap.label}
-                              {isBinding && (
-                                <span className="ml-1.5 rounded bg-white px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-700 ring-1 ring-amber-200">
-                                  limit
-                                </span>
-                              )}
-                            </span>
-                            <span className="shrink-0 font-semibold tabular-nums text-slate-800">
-                              {formatRupees(cap.value)}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </section>
-                )}
-
-                <section className="sm:col-span-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                      Applicant activity
-                    </p>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                      {applicantChecksLoading
-                        ? "Loading…"
-                        : `${applicantChecks.length} check${applicantChecks.length === 1 ? "" : "s"}`}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
-                    Same mobile / email se kiye gaye sab checks — is client ne calculator kitni
-                    baar hit kiya.
-                  </p>
-
-                  {applicantChecksLoading ? (
-                    <p className="mt-2 text-xs text-slate-400">Loading applicant history…</p>
-                  ) : applicantChecks.length <= 1 ? (
-                    <p className="mt-2 rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-2 text-xs text-slate-500">
-                      Is mobile / email par sirf yahi check mila.
-                    </p>
-                  ) : (
-                    <ul className="mt-2 divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200">
-                      {applicantChecks.slice(0, 10).map((check) => {
-                        const isCurrent = check.id === selected.id;
-                        return (
-                          <li key={check.id}>
-                            <button
-                              type="button"
-                              onClick={() => openCheck(check)}
-                              className={`flex w-full items-center justify-between gap-3 px-2.5 py-2 text-left transition hover:bg-slate-50 ${
-                                isCurrent ? "bg-slate-50/80" : ""
-                              }`}
-                            >
-                              <span className="min-w-0">
-                                <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                                  <span className="truncate">{check.productLabel}</span>
-                                  {isCurrent && (
-                                    <span className="shrink-0 rounded bg-white px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[rgb(6,106,156)] ring-1 ring-slate-200">
-                                      this
-                                    </span>
-                                  )}
-                                </span>
-                                <span className="block text-[11px] text-slate-400">
-                                  {check.checkNo || "—"} · {dateTime(check.checkedAt)}
-                                </span>
-                              </span>
-                              <span
-                                className={`shrink-0 text-right text-xs font-semibold ${
-                                  check.eligible ? "text-slate-700" : "text-rose-600"
-                                }`}
-                              >
-                                {check.eligible ? formatRupees(check.maxLoanAmount) : "Not eligible"}
-                              </span>
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-
-                  {applicantChecks.length > 10 && (
-                    <p className="mt-1.5 text-[11px] text-slate-400">
-                      Latest 10 dikhaye — total {applicantChecks.length} checks.
-                    </p>
-                  )}
-                </section>
-
-                <section className="sm:col-span-2">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                    Record
-                  </p>
-                  <p className="mt-1.5 font-mono text-xs break-all text-slate-600">
-                    {selected.id || "—"}
-                  </p>
-                </section>
-              </div>
-            </div>
-
-            <footer className="flex items-center justify-between gap-2 border-t border-slate-100 px-5 py-3">
-              <p className="text-[11px] text-slate-400">Delete is permanent.</p>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={closeCheck}
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
-                >
-                  Close
-                </button>
-                <button
-                  type="button"
-                  onClick={() => requestDelete(selected)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
-                >
-                  <Trash2 size={13} /> Delete check
-                </button>
-              </div>
-            </footer>
-          </div>
-        </div>
-      )}
-
-      {/* Delete confirm — centered modal */}
+      {/* Delete confirm — record delete permanent hai, isliye ek confirmation */}
       {pendingDelete && (
         <div
           className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4"

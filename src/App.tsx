@@ -35,6 +35,8 @@ import FranchisePlans from "./pages/franchises/FranchisePlans";
 import ContactEnquiries from "./pages/contact/ContactEnquiries";
 import NotificationsPage from "./pages/notifications/NotificationsPage";
 import EligibilityChecks from "./pages/eligibility/EligibilityChecks";
+import EligibilityCheckDetail from "./pages/eligibility/EligibilityCheckDetail";
+import EligibilityClientDetail from "./pages/eligibility/EligibilityClientDetail";
 import { loanRouteName, loanSlugFromRouteParam, resolveLoanSlug } from "./constants/loanTypes";
 
 /**
@@ -191,6 +193,26 @@ function App() {
                 element={
                   <ProtectedRoute requireSuperAdmin>
                     <EligibilityChecks />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Ek check ka poora record — popup ki jagah apna page. */}
+              <Route
+                path="eligibility-checks/:checkId"
+                element={
+                  <ProtectedRoute requireSuperAdmin>
+                    <EligibilityCheckDetail />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Ek client (same mobile / email) ke saare checks. */}
+              <Route
+                path="eligibility-checks/client/:key"
+                element={
+                  <ProtectedRoute requireSuperAdmin>
+                    <EligibilityClientDetail />
                   </ProtectedRoute>
                 }
               />
@@ -364,6 +386,14 @@ function App() {
             <Route
               path="/eligibility-checks"
               element={<ScopedRedirect to="/eligibility-checks" />}
+            />
+            <Route
+              path="/eligibility-checks/:checkId"
+              element={<ScopedRedirect to="/eligibility-checks/:checkId" />}
+            />
+            <Route
+              path="/eligibility-checks/client/:key"
+              element={<ScopedRedirect to="/eligibility-checks/client/:key" />}
             />
             <Route path="/customers" element={<ScopedRedirect to="/customers" />} />
             <Route path="/customers/:id" element={<ScopedRedirect to="/customers/:id" />} />
