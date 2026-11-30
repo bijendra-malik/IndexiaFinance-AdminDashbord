@@ -367,14 +367,10 @@ export const CommercialPanel = ({ check }: { check: EligibilityCheck }) => {
     <Section title="Commercial property" subtitle="Asset value, LTV and rent behind the caps">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 sm:grid-cols-3">
         <Field label="Market value" value={formatRupees(commercial.propertyValue)} />
-        <Field
-          label="LTV applied"
-          value={`${commercial.ltvPercent}%`}
-          hint="Lenders work between 30% and 90%"
-        />
+        <Field label="LTV applied" value={`${commercial.ltvPercent}%`} hint="30% to 90% of value" />
         <Field
           label="Monthly rent"
-          value={commercial.monthlyRent > 0 ? formatRupees(commercial.monthlyRent) : "Not given"}
+          value={commercial.monthlyRent > 0 ? formatRupees(commercial.monthlyRent) : "—"}
           hint="Tested at a 1.25× DSCR"
         />
         {commercial.coApplicantIncome > 0 && (
@@ -385,12 +381,6 @@ export const CommercialPanel = ({ check }: { check: EligibilityCheck }) => {
           />
         )}
       </dl>
-
-      <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-400">
-        {commercial.monthlyRent > 0
-          ? "Loan = sabse chhoti cap: property value × LTV, rent ka 1.25× DSCR, ya income ka 70% FOIR."
-          : "Rent record me nahi hai — is check par sirf property value aur FOIR caps lage hain."}
-      </p>
     </Section>
   );
 };
