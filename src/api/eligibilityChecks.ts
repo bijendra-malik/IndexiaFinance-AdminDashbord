@@ -26,6 +26,15 @@ export interface EligibilityProperty {
   ltvPercent: number | null;
 }
 
+/** Commercial purchase ka property/rent snapshot (baaki products par null). */
+export interface EligibilityCommercial {
+  propertyValue: number;
+  /** Engine ne jo LTV lagaya (30–90% ke beech). */
+  ltvPercent: number;
+  monthlyRent: number;
+  coApplicantIncome: number;
+}
+
 export interface EligibilityCheck {
   id: string;
   checkNo: string;
@@ -45,6 +54,8 @@ export interface EligibilityCheck {
   creditScore: number;
   /** Loan Against Property ka property detail; doosre products par null. */
   property: EligibilityProperty | null;
+  /** Commercial Purchase ka property/rent snapshot; baaki products par null. */
+  commercial: EligibilityCommercial | null;
   existingEmi: number;
   netIncome: number;
   foirPercent: number | null;
@@ -142,6 +153,17 @@ const toProperty = (value: unknown): EligibilityProperty | null => {
   };
 };
 
+const toCommercial = (value: unknown): EligibilityCommercial | null => {
+  if (value === null || value === undefined || typeof value !== "object") return null;
+  const item = recordOf(value);
+  return {
+    propertyValue: asNumber(item.propertyValue),
+    ltvPercent: asNumber(item.ltvPercent),
+    monthlyRent: asNumber(item.monthlyRent),
+    coApplicantIncome: asNumber(item.coApplicantIncome),
+  };
+};
+
 const toCheck = (value: unknown): EligibilityCheck => {
   const item = recordOf(value);
   return {
@@ -158,6 +180,7 @@ const toCheck = (value: unknown): EligibilityCheck => {
     annualIncome: asNumber(item.annualIncome),
     creditScore: asNumber(item.creditScore),
     property: toProperty(item.property),
+    commercial: toCommercial(item.commercial),
     existingEmi: asNumber(item.existingEmi),
     netIncome: asNumber(item.netIncome),
     foirPercent: asNumberOrNull(item.foirPercent),

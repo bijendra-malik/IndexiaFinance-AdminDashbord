@@ -16,6 +16,7 @@ import {
   ApplicantHeader,
   BreakdownPanel,
   CapsPanel,
+  CommercialPanel,
   DecisionCard,
   PropertyPanel,
   RecordPanel,
@@ -159,6 +160,7 @@ const EligibilityCheckDetail = () => {
             <div className="space-y-4 lg:col-span-2">
               <BreakdownPanel check={check} />
               <CapsPanel check={check} />
+              <CommercialPanel check={check} />
               <PropertyPanel check={check} />
             </div>
 

@@ -358,6 +358,43 @@ export const PropertyPanel = ({ check }: { check: EligibilityCheck }) => {
   );
 };
 
+/* Commercial purchase — jo value, LTV aur rent caps me use hue. */
+export const CommercialPanel = ({ check }: { check: EligibilityCheck }) => {
+  const commercial = check.commercial;
+  if (!commercial) return null;
+
+  return (
+    <Section title="Commercial property" subtitle="Asset value, LTV and rent behind the caps">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 sm:grid-cols-3">
+        <Field label="Market value" value={formatRupees(commercial.propertyValue)} />
+        <Field
+          label="LTV applied"
+          value={`${commercial.ltvPercent}%`}
+          hint="Lenders work between 30% and 90%"
+        />
+        <Field
+          label="Monthly rent"
+          value={commercial.monthlyRent > 0 ? formatRupees(commercial.monthlyRent) : "Not given"}
+          hint="Tested at a 1.25× DSCR"
+        />
+        {commercial.coApplicantIncome > 0 && (
+          <Field
+            label="Co-applicant income"
+            value={formatRupees(commercial.coApplicantIncome)}
+            hint="Added to the borrower's income for FOIR"
+          />
+        )}
+      </dl>
+
+      <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-400">
+        {commercial.monthlyRent > 0
+          ? "Loan = sabse chhoti cap: property value × LTV, rent ka 1.25× DSCR, ya income ka 70% FOIR."
+          : "Rent record me nahi hai — is check par sirf property value aur FOIR caps lage hain."}
+      </p>
+    </Section>
+  );
+};
+
 export const RecordPanel = ({ check }: { check: EligibilityCheck }) => (
   <Section title="Record" subtitle="Server-side identifiers">
     <dl className="space-y-3.5">
