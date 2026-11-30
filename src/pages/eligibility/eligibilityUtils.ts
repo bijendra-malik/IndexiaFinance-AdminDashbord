@@ -12,6 +12,13 @@ ek jagah rehte hain. Warna teen copies alag-alag drift kar jaati hain.
 
 export const BRAND = "linear-gradient(135deg, rgb(6,106,156), rgb(38,174,144))";
 
+/* Brand ka text aur soft background — pehle ye strings har file me 8-10 baar
+   copy-paste thi, ek hex badalne par sab jagah dhoondhna padta tha. */
+export const BRAND_TEXT = "text-[rgb(6,106,156)]";
+export const BRAND_SOFT = "bg-[rgba(6,106,156,0.08)]";
+/* Hover sirf tab kaam karta hai jab poora class literal ho — isliye alag token. */
+export const BRAND_HOVER_TEXT = "hover:text-[rgb(6,106,156)]";
+
 /*
 LAP property: City ki asli value select ka label hai — Metropolitan / Large
 City / Smaller Town (LTV me 0 / 5 / 10% cut). Sirf purane records me A / B / C
