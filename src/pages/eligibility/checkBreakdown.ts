@@ -10,7 +10,7 @@ bahar. Isse page chhota rehta hai aur nayi row types add karna aasan hai.
 ==========================================
 */
 
-export interface BreakdownStep {
+interface BreakdownStep {
   label: string;
   value: string;
   hint?: string;
