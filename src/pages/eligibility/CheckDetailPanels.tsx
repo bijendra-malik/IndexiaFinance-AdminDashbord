@@ -1,0 +1,474 @@
+import { Link } from "react-router-dom";
+import {
+  ArrowUpRight,
+  BadgeCheck,
+  CalendarClock,
+  ClipboardList,
+  Info,
+  Loader2,
+  Mail,
+  Phone,
+  Users,
+  Wallet,
+  XCircle,
+} from "lucide-react";
+import { formatRupees, type EligibilityCheck } from "../../api/eligibilityChecks";
+import {
+  BRAND,
+  BRAND_HOVER_TEXT,
+  BRAND_SOFT,
+  BRAND_TEXT,
+  checkPath,
+  cityLabel,
+  dateTime,
+  initialsOf,
+  percentOf,
+  propertyCapOf,
+  propertyLtvBasis,
+  reasonCodeLabel,
+} from "./eligibilityUtils";
+import { calculationSteps, collectsOccupation, hasIncomeModel } from "./checkBreakdown";
+import { Field, Metric, Section } from "./eligibilityDetailParts";
+
+/*
+==========================================
+Check detail ke panels
+
+Har panel ek hi record leta hai aur ek hi cheez dikhata hai. Page sirf ye
+decide karta hai ki kaunsa panel kab dikhega — andar koi data fetching nahi,
+isliye kisi ek panel ko chhedne se baaki nahi hiltay.
+==========================================
+*/
+
+export const ApplicantHeader = ({
+  check,
+  historyCount,
+  clientHref,
+}: {
+  check: EligibilityCheck;
+  historyCount: number;
+  clientHref: string;
+}) => (
+  <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div className="flex flex-wrap items-start justify-between gap-4 px-5 py-4">
+      <div className="flex min-w-0 items-start gap-3.5">
+        <span
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-base font-extrabold text-white shadow-sm"
+          style={{ background: BRAND }}
+          aria-hidden
+        >
+          {initialsOf(check.name)}
+        </span>
+
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="truncate text-lg font-bold text-slate-900">
+              {check.name || "Unnamed applicant"}
+            </h1>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${BRAND_SOFT} ${BRAND_TEXT}`}
+            >
+              {check.productLabel}
+            </span>
+            {check.eligible ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+                <BadgeCheck size={12} /> Eligible
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700 ring-1 ring-rose-200">
+                <XCircle size={12} /> Not eligible
+              </span>
+            )}
+          </div>
+
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+            <span className="font-mono text-[11px] text-slate-500">{check.checkNo || check.id}</span>
+            <span className="inline-flex items-center gap-1">
+              <CalendarClock size={11} className="text-slate-400" /> {dateTime(check.checkedAt)}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Info size={11} className="text-slate-400" /> {check.source || "website"}
+            </span>
+          </p>
+
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            {check.mobile && (
+              <a
+                href={`tel:${check.mobile}`}
+                className="inline-flex items-center gap-1 text-slate-700 hover:underline"
+              >
+                <Phone size={11} className="text-slate-400" /> {check.mobile}
+              </a>
+            )}
+            {check.email && (
+              <a
+                href={`mailto:${check.email}`}
+                className="inline-flex items-center gap-1 break-all text-slate-700 hover:underline"
+              >
+                <Mail size={11} className="text-slate-400" /> {check.email}
+              </a>
+            )}
+          </p>
+        </div>
+      </div>
+
+      <Link
+        to={clientHref}
+        className={`inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-slate-300 ${BRAND_HOVER_TEXT}`}
+      >
+        <Users size={13} /> Client profile ({historyCount})
+        <ArrowUpRight size={12} />
+      </Link>
+    </div>
+  </div>
+);
+
+export const ResultCard = ({ check }: { check: EligibilityCheck }) => (
+  <section
+    className={`relative overflow-hidden rounded-2xl border p-5 shadow-sm lg:col-span-2 ${
+      check.eligible ? "border-emerald-200 bg-emerald-50/50" : "border-rose-200 bg-rose-50/50"
+    }`}
+  >
+    <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
+      {check.eligible ? "Eligible up to" : "Why it stopped"}
+    </p>
+    <p
+      className={`mt-1 text-3xl font-bold tracking-tight tabular-nums ${
+        check.eligible ? "text-emerald-800" : "text-rose-800"
+      }`}
+    >
+      {check.eligible ? formatRupees(check.maxLoanAmount) : check.reason || "Not eligible"}
+    </p>
+    <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600">
+      {check.message || "No message was stored for this check."}
+    </p>
+
+    {check.reasonCode && (
+      <span className="mt-2 inline-flex rounded-md bg-white px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-rose-700 ring-1 ring-rose-200">
+        {reasonCodeLabel(check.reasonCode)}
+      </span>
+    )}
+
+    {check.suggestions.length > 0 && (
+      <div className="mt-3 rounded-xl bg-white/70 px-3.5 py-3 ring-1 ring-white">
+        <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+          What the applicant was told
+        </p>
+        <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate-600">
+          {check.suggestions.map((suggestion) => (
+            <li key={suggestion}>{suggestion}</li>
+          ))}
+        </ul>
+      </div>
+    )}
+
+    <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <Metric
+        label="ROI"
+        value={check.roi === null ? "On request" : `${check.roi}%`}
+        hint="p.a."
+      />
+      <Metric
+        label="Tenure"
+        value={check.tenureMonths === null ? "—" : `${check.tenureMonths} mo`}
+        hint="Repayment period"
+      />
+      <Metric
+        label="Est. EMI"
+        value={check.emi === null ? "—" : formatRupees(check.emi)}
+        hint="Per month"
+      />
+      <Metric
+        label="Bounded by"
+        value={check.binding ?? "—"}
+        hint="Cap that decided the amount"
+        brand
+      />
+    </div>
+  </section>
+);
+
+/* Sirf wahi field dikhte hain jo form me poochhe gaye the — 0 / default values nahi. */
+export const SnapshotPanel = ({ check }: { check: EligibilityCheck }) => (
+  <Section title="Applicant snapshot" subtitle="What the applicant entered">
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+      {check.age !== null && <Field label="Age" value={`${check.age} yrs`} />}
+      {check.creditScore > 0 && (
+        <Field
+          label="Credit score"
+          value={String(Math.round(check.creditScore))}
+          hint={check.creditScore >= 750 ? "Strong" : "Below 750"}
+        />
+      )}
+      {collectsOccupation(check) && check.occupation && (
+        <Field label="Occupation" value={check.occupation} />
+      )}
+      {check.monthlyIncome > 0 && (
+        <Field label="Monthly income" value={formatRupees(check.monthlyIncome)} />
+      )}
+      {check.product && <Field label="Product code" value={check.product} />}
+    </dl>
+  </Section>
+);
+
+export const BreakdownPanel = ({ check }: { check: EligibilityCheck }) => {
+  const incomeModel = hasIncomeModel(check);
+  const steps = calculationSteps(check);
+
+  return (
+    <Section
+      title="How the amount was calculated"
+      subtitle={
+        incomeModel
+          ? "Income → FOIR → EMI headroom → amount caps"
+          : "Every cap on the amount, smallest one decides"
+      }
+    >
+      <ol className="grid gap-2.5 sm:grid-cols-2">
+        {steps.map((step, index) => (
+          <li
+            key={`${index}-${step.label}`}
+            className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5"
+          >
+            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[10px] font-bold text-slate-500 ring-1 ring-slate-200">
+              {index + 1}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                {step.label}
+              </span>
+              <span className="mt-0.5 block text-sm font-bold tabular-nums text-slate-800">
+                {step.value}
+              </span>
+              {step.hint && (
+                <span className="mt-0.5 block text-[10px] leading-snug text-slate-400">
+                  {step.hint}
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      {check.foirIncome > 0 && (
+        <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-400">
+          Max EMI = FOIR income × {check.foirPercent ?? 70}% · EMI headroom = Max EMI − existing
+          EMI. LAP me rent ka 75% FOIR income me joda jata hai.
+        </p>
+      )}
+    </Section>
+  );
+};
+
+export const CapsPanel = ({ check }: { check: EligibilityCheck }) => {
+  if (!hasIncomeModel(check) || check.caps.length === 0) return null;
+
+  const maxCap = check.caps.reduce((max, cap) => Math.max(max, cap.value), 0);
+
+  return (
+    <Section
+      title="Amount caps"
+      subtitle="Sabse chhoti cap hi final amount banati hai"
+      action={
+        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
+          {check.caps.length} cap{check.caps.length === 1 ? "" : "s"}
+        </span>
+      }
+    >
+      <ul className="space-y-2.5">
+        {[...check.caps]
+          .sort((left, right) => right.value - left.value)
+          .map((cap) => {
+            const isBinding = check.binding !== null && cap.label === check.binding;
+            const width = maxCap > 0 ? Math.max(3, percentOf(cap.value, maxCap)) : 0;
+
+            return (
+              <li key={`${cap.key}-${cap.label}`}>
+                <div className="flex items-center justify-between gap-3 text-xs">
+                  <span className="flex min-w-0 items-center gap-1.5 font-semibold text-slate-600">
+                    <span className="truncate">{cap.label}</span>
+                    {isBinding && (
+                      <span className="shrink-0 rounded bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-700 ring-1 ring-amber-200">
+                        binding
+                      </span>
+                    )}
+                  </span>
+                  <span className="shrink-0 font-bold tabular-nums text-slate-800">
+                    {formatRupees(cap.value)}
+                  </span>
+                </div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className={`h-full rounded-full ${isBinding ? "bg-amber-400" : "bg-slate-300"}`}
+                    style={{ width: `${width}%` }}
+                  />
+                </div>
+              </li>
+            );
+          })}
+      </ul>
+    </Section>
+  );
+};
+
+/* LAP property block — sirf tab jab record me property snapshot ho. */
+export const PropertyPanel = ({ check }: { check: EligibilityCheck }) => {
+  const property = check.property;
+  if (!property) return null;
+
+  return (
+    <Section title="Property (LAP)" subtitle="Asset value, LTV and rent treatment">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 sm:grid-cols-3">
+        <Field
+          label="Property type"
+          value={
+            property.type === "Other" && property.typeOther
+              ? `Other — ${property.typeOther}`
+              : property.type || "—"
+          }
+        />
+        <Field label="Usage" value={property.usage || "—"} />
+        <Field label="City category" value={cityLabel(property.city)} />
+        <Field label="Market value" value={formatRupees(property.marketValue)} />
+        <Field label="Existing loan" value={formatRupees(property.existingLoan)} />
+        <Field
+          label="Property cap"
+          value={formatRupees(propertyCapOf(check))}
+          hint={
+            property.existingLoan > 0
+              ? "Market value × LTV − existing loan"
+              : "Market value × LTV"
+          }
+        />
+        {property.ltvPercent !== null && (
+          <Field
+            label="LTV applied"
+            value={`${property.ltvPercent}%`}
+            hint={propertyLtvBasis(property)}
+          />
+        )}
+        {property.usage === "Rented out" && (
+          <>
+            <Field label="Monthly rent" value={formatRupees(property.monthlyRent)} />
+            <Field label="Rent counted (75%)" value={`+${formatRupees(property.rentCounted)}`} />
+          </>
+        )}
+      </dl>
+    </Section>
+  );
+};
+
+export const RecordPanel = ({ check }: { check: EligibilityCheck }) => (
+  <Section title="Record" subtitle="Server-side identifiers">
+    <dl className="space-y-3.5">
+      <Field label="Check no." value={check.checkNo || "—"} />
+      <Field label="Checked at" value={dateTime(check.checkedAt)} />
+      <Field label="Product" value={check.productLabel} />
+      <Field label="Category" value={check.family || "—"} />
+      <Field label="Source" value={check.source || "website"} />
+      <div>
+        <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Record ID</dt>
+        <dd className="mt-1 break-all font-mono text-[11px] text-slate-500">{check.id || "—"}</dd>
+      </div>
+    </dl>
+    <p className="mt-4 flex items-start gap-1.5 rounded-lg bg-slate-50 px-2.5 py-2 text-[10px] leading-relaxed text-slate-400">
+      <Info size={11} className="mt-0.5 shrink-0" />
+      Ye snapshot hai — rate card ya policy baad me badle to purana record waisa hi rehta hai.
+    </p>
+  </Section>
+);
+
+export const ActivityPanel = ({
+  history,
+  currentId,
+  loading,
+  workspacePath,
+  clientHref,
+}: {
+  history: EligibilityCheck[];
+  currentId: string;
+  loading: boolean;
+  workspacePath: string;
+  clientHref: string;
+}) => {
+  const others = history.filter((row) => row.id !== currentId);
+
+  return (
+    <Section
+      title="Applicant activity"
+      subtitle="Same mobile / email se kiye gaye checks"
+      action={
+        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
+          {loading ? "…" : history.length}
+        </span>
+      }
+    >
+      {loading ? (
+        <p className="flex items-center gap-2 text-xs text-slate-400">
+          <Loader2 size={12} className="animate-spin" /> Loading history…
+        </p>
+      ) : others.length === 0 ? (
+        <p className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-3 text-xs text-slate-500">
+          Is mobile / email par sirf yahi check hai. Client ne calculator ek hi baar use kiya.
+        </p>
+      ) : (
+        <ul className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200">
+          {others.slice(0, 8).map((row) => (
+            <li key={row.id}>
+              <Link
+                to={checkPath(workspacePath, row.id)}
+                className="flex items-center justify-between gap-3 px-3 py-2 transition hover:bg-slate-50"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-xs font-semibold text-slate-700">
+                    {row.productLabel}
+                  </span>
+                  <span className="block text-[10px] text-slate-400">{dateTime(row.checkedAt)}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5">
+                  <span
+                    className={`text-xs font-semibold ${
+                      row.eligible ? "text-slate-700" : "text-rose-600"
+                    }`}
+                  >
+                    {row.eligible ? formatRupees(row.maxLoanAmount) : "Not eligible"}
+                  </span>
+                  <ArrowUpRight size={12} className="text-slate-300" />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {others.length > 8 && (
+        <Link
+          to={clientHref}
+          className={`mt-2 inline-flex items-center gap-1 text-[11px] font-semibold hover:underline ${BRAND_TEXT}`}
+        >
+          Open full client profile ({history.length} checks) <ArrowUpRight size={11} />
+        </Link>
+      )}
+    </Section>
+  );
+};
+
+/* Eligibility calculator ka result hai — approval application par hoti hai. */
+export const DecisionCard = ({ workspacePath }: { workspacePath: string }) => (
+  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <p className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+      <Wallet size={15} className="text-sky-700" /> Need a decision?
+    </p>
+    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+      Eligibility sirf calculator ka result hai — final approval customer ke loan application par
+      hoti hai.
+    </p>
+    <Link
+      to={`${workspacePath}/customers`}
+      className={`mt-2.5 inline-flex items-center gap-1 text-xs font-semibold hover:underline ${BRAND_TEXT}`}
+    >
+      <ClipboardList size={12} /> Find this customer
+    </Link>
+  </div>
+);
+
