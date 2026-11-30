@@ -33,7 +33,7 @@ const CITY_NAMES: Record<string, string> = {
   "smaller town": "Smaller Town",
 };
 
-export const cityNameOf = (value: string) =>
+const cityNameOf = (value: string) =>
   CITY_NAMES[value.trim().toLowerCase()] || value.trim();
 
 export const cityLabel = (value: string) => cityNameOf(value) || "—";
@@ -88,13 +88,6 @@ export const dateTime = (value?: string | null) => {
   });
 };
 
-export const dateOnly = (value?: string | null) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-};
-
 export const initialsOf = (name: string) =>
   name
     .trim()
@@ -115,7 +108,7 @@ export const reasonCodeLabel = (code: string) =>
 Ek hi client ke saare checks — same mobile ya email = same client. Isse list me
 Ravi Kumar ki 15 rows ki jagah ek row aati hai, aur andar uske sab checks.
 */
-export type ClientGroup = {
+type ClientGroup = {
   key: string;
   name: string;
   mobile: string;
