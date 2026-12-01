@@ -158,9 +158,15 @@ const EligibilityCheckDetail = () => {
 
           <div className="grid gap-4 lg:grid-cols-3">
             <div className="space-y-4 lg:col-span-2">
-              <BreakdownPanel check={check} />
-              <CapsPanel check={check} />
-              <CommercialPanel check={check} />
+              {check.commercial ? (
+                /* Commercial ka poora hisaab ek hi panel me: income main, LTV/DSCR caps alag. */
+                <CommercialPanel check={check} />
+              ) : (
+                <>
+                  <BreakdownPanel check={check} />
+                  <CapsPanel check={check} />
+                </>
+              )}
               <PropertyPanel check={check} />
             </div>
 
