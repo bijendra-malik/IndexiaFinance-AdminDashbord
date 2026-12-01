@@ -4,15 +4,15 @@ import axiosInstance from "./axiosInstance";
 ==========================================
 Eligibility checks API — /api/admin/eligibility-checks
 
-Website ke /eligibility-calculator form se aaye checks (super admin only).
-Base URL axiosInstance me /api/admin hai, isliye yahan sirf
-"/eligibility-checks" likha hai.
+Website checks that come from the /eligibility-calculator form (super admin only).
+The base URL is /api/admin in axiosInstance, so only "/eligibility-checks"
+appears here.
 ==========================================
 */
 
 export type EligibleFilter = "all" | "yes" | "no";
 
-/** LAP checks ka property snapshot (baaki products par null). */
+/** Property snapshot for LAP checks (null on the other products). */
 export interface EligibilityProperty {
   type: string;
   typeOther: string;
@@ -26,7 +26,7 @@ export interface EligibilityProperty {
   ltvPercent: number | null;
 }
 
-/** Commercial purchase ka property/rent snapshot (baaki products par null). */
+/** Property/rent snapshot for commercial purchase (null on the other products). */
 export interface EligibilityCommercial {
   propertyValue: number;
   /** Engine ne jo LTV lagaya (30–90% ke beech). */
@@ -43,18 +43,18 @@ export interface EligibilityCheck {
   email: string;
   age: number | null;
   occupation: string;
-  /** Product code (personal_loan) — filter/list isi par chalta hai. */
+  /** Product code (personal_loan) — the filter/list runs on this. */
   product: string;
   productLabel: string;
   family: string;
   monthlyIncome: number;
-  /** Business loan ki saal ki income (yearly); monthly income isi se banti hai. */
+  /** Yearly income for business loans; the monthly income is derived from it. */
   annualIncome: number;
-  /** Credit score jo applicant ne calculator me dala — FOIR band isi se banta hai. */
+  /** Credit score the applicant entered in the calculator — the FOIR band comes from it. */
   creditScore: number;
-  /** Loan Against Property ka property detail; doosre products par null. */
+  /** Property detail for Loan Against Property; null on the other products. */
   property: EligibilityProperty | null;
-  /** Commercial Purchase ka property/rent snapshot; baaki products par null. */
+  /** Property/rent snapshot for Commercial Purchase; null on the other products. */
   commercial: EligibilityCommercial | null;
   existingEmi: number;
   netIncome: number;
@@ -248,7 +248,7 @@ export const getEligibilityCheck = async (id: string): Promise<EligibilityCheck>
   return toCheck(data.check);
 };
 
-/* Permanent delete — backend 404 deta hai agar row pehle hi delete ho chuki ho. */
+/* Permanent delete — the backend returns 404 if the row was already deleted. */
 export const deleteEligibilityCheck = async (id: string): Promise<void> => {
   await axiosInstance.delete(`/eligibility-checks/${id}`);
 };

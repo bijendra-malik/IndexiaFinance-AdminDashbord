@@ -4,9 +4,9 @@ import { formatRupees, type EligibilityCheck } from "../../api/eligibilityChecks
 ==========================================
 Check breakdown — pure helpers
 
-Detail page pehle apne render ke andar 90+ lines me steps bana raha tha. Wo
-logic yahan hai: koi React nahi, koi state nahi — sirf ek check andar, steps
-bahar. Isse page chhota rehta hai aur nayi row types add karna aasan hai.
+The detail page used to build its 90+ lines of steps inside its own render.
+That logic lives here: no React, no state — one check in, steps out. This keeps
+the page small and makes new row types easy to add.
 ==========================================
 */
 
@@ -17,10 +17,10 @@ interface BreakdownStep {
 }
 
 /*
-Income model sirf un products ka hai jahan calculator income / EMI poochta hai
-(term, commercial-with-income, LAP rent). Project, gold, shares, education aur
-LRD income par chalte hi nahi — unke record me ye fields 0 rehte hain, isliye
-unhe steps me dikhana galat tasveer deta tha.
+Only products whose calculator asks for income / EMI have an income model
+(term, commercial-with-income, LAP rent). Project, gold, shares, education and
+LRD never run on income — those fields stay 0 in their record, so showing them
+as steps would paint the wrong picture.
 */
 export const hasIncomeModel = (check: EligibilityCheck): boolean =>
   check.monthlyIncome > 0 ||
@@ -28,8 +28,8 @@ export const hasIncomeModel = (check: EligibilityCheck): boolean =>
   check.maxEmi > 0 ||
   check.foirIncome > 0;
 
-/* Occupation sirf term products me poochha jata hai; baaki me backend default
-   "Salaried" store karta hai, jo form ka jawab nahi hai. */
+/* Occupation is only asked for term products; the backend stores the default
+   "Salaried" for the rest, which is not what the form answered. */
 export const collectsOccupation = (check: EligibilityCheck): boolean =>
   check.family === "term";
 
@@ -55,7 +55,7 @@ const incomeSteps = (check: EligibilityCheck): BreakdownStep[] => {
     steps.push({
       label: "Rental income (75%)",
       value: `+${formatRupees(check.property.rentCounted)}`,
-      hint: `Rent ${formatRupees(check.property.monthlyRent)} ka 75%`,
+      hint: `75% of the ${formatRupees(check.property.monthlyRent)} rent`,
     });
   }
 
@@ -102,7 +102,7 @@ const incomeSteps = (check: EligibilityCheck): BreakdownStep[] => {
   return steps;
 };
 
-/* Income-based model na ho to caps hi poora calculation hain. */
+/* Without an income model, the caps alone are the whole calculation. */
 const capSteps = (check: EligibilityCheck): BreakdownStep[] =>
   check.caps.map((cap) => ({
     label: cap.label,
@@ -110,7 +110,7 @@ const capSteps = (check: EligibilityCheck): BreakdownStep[] =>
     hint: CAP_HINTS[cap.key],
   }));
 
-/** "Amount kaise nikla" — numbered steps, product ke hisaab se. */
+/** "How the amount was calculated" — numbered steps, by product. */
 export const calculationSteps = (check: EligibilityCheck): BreakdownStep[] => {
   const incomeModel = hasIncomeModel(check);
   const steps = incomeModel ? incomeSteps(check) : capSteps(check);

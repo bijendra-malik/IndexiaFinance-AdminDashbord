@@ -1,22 +1,22 @@
 /*
 ==========================================
-Team work board — "kis employee ne kitna kaam kiya"
+Team work board — "how much work each employee did"
 
-Pehle ye dashboard ke beech me baitha tha, jabki iska sawaal eligibility page
-jaisa hi hai: kis admin ne kya kiya aur kaun idle hai. Ab yahan, eligibility
-checks ke neeche — ek hi page par "kisne check kiya" aur "kisne us par kaam
-kiya" dono mil jaate hain.
+This used to sit in the middle of the dashboard, even though its question is
+the eligibility page's own: which admin did what and who is idle. It lives here
+now, below the eligibility checks — so "who ran the check" and "who worked on
+it" sit on one page.
 
-Ek hi jagah, ek glance me:
-  employee  -> role, assigned products/modules, active ya idle
+One place, one glance:
+  employee  -> role, assigned products/modules, active or idle
   work done -> total updates, decisions, recommendations, notes
-  kya kiya  -> expand par uske latest records + note, seedha record khulta hai
+  what they did -> expand for their latest records + note, opens the record
 
-Data do endpoints se aata hai:
-  /admins    -> asli team (role, loan access, module access, last login)
-  /activity  -> kis admin ne kis record par kya likha (admins + updates)
-`/activity` me zero-work admins na aayein to bhi row dikhti hai — "kisne kuch
-nahi kiya" wahi sawaal ka aadha jawab hai.
+Data comes from two endpoints:
+  /admins    -> the real team (role, loan access, module access, last login)
+  /activity  -> which admin wrote what on which record (admins + updates)
+A row still shows when an admin has zero work in `/activity` — "who did nothing"
+is half the answer to the same question.
 ==========================================
 */
 
@@ -57,7 +57,7 @@ const WINDOWS = [
   { days: 0, label: "All" },
 ];
 
-/** Itne din ke andar kaam = abhi active. */
+/** Work within this many days = active right now. */
 const ACTIVE_MS = 7 * 24 * 60 * 60 * 1000;
 
 type SortKey = "work" | "recent" | "name";
@@ -96,9 +96,9 @@ type WorkBucket = {
 };
 
 /**
- * Directory row ko activity row se jodta hai — email sabse reliable key hai,
- * uske baad ids aur naam. Ek admin ke paas work na ho to khaali summary milti
- * hai (row phir bhi dikhti hai, "kisne kuch nahi kiya" ke liye).
+ * Joins a directory row to an activity row — email is the most reliable key,
+ * then ids and names. If an admin has no work, the summary comes back empty
+ * (the row still shows, for "who did nothing").
  */
 const workFor = (
   employee: ManagedAdmin,
@@ -132,12 +132,12 @@ const workFor = (
     };
   }
 
-  /* Feed me row hai lekin updates 500-row limit se bahar — total phir bhi sach hai. */
+  /* The feed has the row but its updates fall outside the 500-row limit — the total is still true. */
   if (match && match.total > 0) return { ...EMPTY_WORK, total: match.total };
   return EMPTY_WORK;
 };
 
-/** Customer/franchise rows apne record par jaate hain, loans application par. */
+/** Customer/franchise rows go to their own record, loans to the application. */
 const targetPath = (update: AdminActivityUpdate): string | null => {
   if (update.entity === "customer") {
     return `/customers?customer=${encodeURIComponent(update.entityId || update.applicationId)}`;
@@ -177,7 +177,7 @@ const kindChip = (kind: AdminActivityUpdate["kind"]) => {
   };
 };
 
-/** Assigned scope ek line me: products + modules. */
+/** Assigned scope in one line: products + modules. */
 const scopeLabel = (employee: ManagedAdmin): string => {
   if (employee.role === "super_admin") return "All products + modules";
 
@@ -272,7 +272,7 @@ const TeamWorkBoard = () => {
     return () => controller.abort();
   }, [days, reloadKey]);
 
-  /* Ek admin ke saare updates se uski work summary. */
+  /* One admin's work summary from all their updates. */
   const workByKey = useMemo(() => {
     const map = new Map<string, WorkBucket>();
 
@@ -365,8 +365,8 @@ const TeamWorkBoard = () => {
             Team work
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-slate-500">
-            Employee-wise kaam — kisne kitne records par kaam kiya, kitne decisions diye, aur
-            sabse aakhri baar kab active tha.
+            Employee-wise work — how many records each person worked on, how many decisions
+            they made, and when they were last active.
           </p>
         </div>
 
@@ -508,8 +508,8 @@ const TeamWorkBoard = () => {
           </p>
           <p className="mt-1 text-xs text-slate-400">
             {employees.length === 0
-              ? "Team page par admin add karo — phir yahan uska kaam dikhega."
-              : "Search clear karo ya doosra naam try karo."}
+              ? "Add admins on the Team page — their work will then show here."
+              : "Clear the search or try another name."}
           </p>
         </div>
       ) : (
@@ -662,7 +662,7 @@ const TeamWorkBoard = () => {
                     {work.recent.length === 0 ? (
                       <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-xs text-slate-400">
                         <Activity size={13} className="mr-1 inline" />
-                        Is window me koi update record nahi hua.
+                        No updates were recorded in this window.
                       </p>
                     ) : (
                       <ol className="space-y-1.5">
@@ -708,7 +708,7 @@ const TeamWorkBoard = () => {
 
                     {employee.role === "super_admin" && (
                       <p className="mt-2 inline-flex items-center gap-1 text-[10px] text-slate-400">
-                        <ShieldCheck size={11} /> Super admin — poore organisation ka access.
+                        <ShieldCheck size={11} /> Super admin — access to the whole organisation.
                       </p>
                     )}
                   </div>

@@ -28,9 +28,10 @@ import {
 ==========================================
 Eligibility check detail — /eligibility-checks/:checkId
 
-Ek record ka poora sach: kaun tha, kya result aaya, amount kaise nikla, aur usi
-client ke baaki checks. Yeh file sirf data laati hai aur panels ko jodti hai —
-calculation breakdown `checkBreakdown.ts` me hai aur har section apne panel me.
+The whole truth for one record: who it was, what result came back, how the
+amount was calculated, and the same client's other checks. This file only loads
+data and wires the panels together — the calculation breakdown lives in
+`checkBreakdown.ts` and each section in its own panel.
 ==========================================
 */
 
@@ -75,7 +76,7 @@ const EligibilityCheckDetail = () => {
     };
   }, [checkId, reloadKey]);
 
-  /* Same mobile / email ke baaki checks — client ka poora calculator history. */
+  /* Other checks with the same mobile / email — the client's full calculator history. */
   useEffect(() => {
     const mobile = check?.mobile.trim() ?? "";
     const email = check?.email.trim().toLowerCase() ?? "";
@@ -159,7 +160,7 @@ const EligibilityCheckDetail = () => {
           <div className="grid gap-4 lg:grid-cols-3">
             <div className="space-y-4 lg:col-span-2">
               {check.commercial ? (
-                /* Commercial ka poora hisaab ek hi panel me: income main, LTV/DSCR caps alag. */
+                /* The whole commercial calculation in one panel: income first, LTV/DSCR caps separate. */
                 <CommercialPanel check={check} />
               ) : (
                 <>

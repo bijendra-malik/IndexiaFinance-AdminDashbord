@@ -5,11 +5,11 @@ import { BRAND_TEXT } from "./eligibilityUtils";
 
 /*
 ==========================================
-Detail page ke chhote building blocks
+Small building blocks for the detail pages
 
-Section / Field / Metric pehle detail file ke andar private the — ab alag hain
-taaki detail file me sirf data + layout bache aur agla record page inhe reuse
-kar sake.
+Section / Field / Metric used to be private inside the detail file — now they
+live here so the detail file keeps only data + layout and the next record page
+can reuse them.
 ==========================================
 */
 
@@ -53,7 +53,7 @@ export const Metric = ({
   label: string;
   value: string;
   hint?: string;
-  /** Brand colour — "Bounded by" jaisi value ke liye. */
+  /** Brand colour — for values such as "Bounded by". */
   brand?: boolean;
 }) => (
   <div className="min-w-0 rounded-xl border border-white/70 bg-white/80 px-3.5 py-2.5 backdrop-blur">
@@ -69,7 +69,7 @@ export const Metric = ({
   </div>
 );
 
-/** Back link + refresh — dono detail pages par same. */
+/** Back link + refresh — the same on both detail pages. */
 export const DetailTopBar = ({
   listPath,
   loading,

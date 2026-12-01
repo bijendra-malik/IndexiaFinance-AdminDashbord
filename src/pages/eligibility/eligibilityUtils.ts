@@ -4,25 +4,25 @@ import type { EligibilityCheck } from "../../api/eligibilityChecks";
 ==========================================
 Eligibility page helpers
 
-List page, client page aur check-detail page teeno ko ek hi numbers chahiye —
-isliye city naming, LTV basis, property cap, dates aur client grouping yahan
-ek jagah rehte hain. Warna teen copies alag-alag drift kar jaati hain.
+The list page, client page and check-detail page all need the same numbers — so
+city naming, LTV basis, property cap, dates and client grouping live in one
+place here. Otherwise three copies drift apart.
 ==========================================
 */
 
 export const BRAND = "linear-gradient(135deg, rgb(6,106,156), rgb(38,174,144))";
 
-/* Brand ka text aur soft background — pehle ye strings har file me 8-10 baar
-   copy-paste thi, ek hex badalne par sab jagah dhoondhna padta tha. */
+/* Brand text and soft background — these strings used to be copy-pasted 8-10
+   times per file, so changing one hex meant hunting everywhere. */
 export const BRAND_TEXT = "text-[rgb(6,106,156)]";
 export const BRAND_SOFT = "bg-[rgba(6,106,156,0.08)]";
-/* Hover sirf tab kaam karta hai jab poora class literal ho — isliye alag token. */
+/* Hover only works when the whole class is a literal — hence a separate token. */
 export const BRAND_HOVER_TEXT = "hover:text-[rgb(6,106,156)]";
 
 /*
-LAP property: City ki asli value select ka label hai — Metropolitan / Large
-City / Smaller Town (LTV me 0 / 5 / 10% cut). Sirf purane records me A / B / C
-pada hai, isliye unko naam me badalte hain.
+LAP property: the city's real value is the select label — Metropolitan / Large
+City / Smaller Town (a 0 / 5 / 10% LTV cut). Only old records hold A / B / C,
+so those are mapped to the names.
 */
 const CITY_NAMES: Record<string, string> = {
   a: "Metropolitan",
@@ -51,7 +51,7 @@ const CITY_LTV_CUT: Record<string, number> = {
   "Smaller Town": 10,
 };
 
-/* "Residential 80% − 10% city cut" — LTV kaise bana, ek line me. */
+/* "Residential 80% − 10% city cut" — how the LTV was built, in one line. */
 export const propertyLtvBasis = (property: { type: string; city: string }) => {
   const type = property.type || "Residential";
   const base = PROPERTY_LTV_BASE[type] ?? 70;
@@ -96,7 +96,7 @@ export const initialsOf = (name: string) =>
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("") || "?";
 
-/* Har rejected check ka ek rule hota hai — code ko padhne layak label me badlo. */
+/* Every rejected check has a rule — turn the code into a readable label. */
 export const reasonCodeLabel = (code: string) =>
   code
     .toLowerCase()
@@ -105,8 +105,8 @@ export const reasonCodeLabel = (code: string) =>
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 /*
-Ek hi client ke saare checks — same mobile ya email = same client. Isse list me
-Ravi Kumar ki 15 rows ki jagah ek row aati hai, aur andar uske sab checks.
+All checks of one client — same mobile or email = same client. So the list shows
+one row instead of Ravi Kumar's 15, with all his checks inside.
 */
 type ClientGroup = {
   key: string;
@@ -156,10 +156,10 @@ export const groupChecksByClient = (checks: EligibilityCheck[]): ClientGroup[] =
   return [...groups.values()];
 };
 
-/** Client key (mobile / email / name) se route safe banata hai. */
+/** Makes a route-safe path from the client key (mobile / email / name). */
 export const clientPath = (workspacePath: string, key: string) =>
   `${workspacePath}/eligibility-checks/client/${encodeURIComponent(key)}`;
 
-/** Ek check ka full-detail page. */
+/** The full-detail page of one check. */
 export const checkPath = (workspacePath: string, id: string) =>
   `${workspacePath}/eligibility-checks/${encodeURIComponent(id)}`;

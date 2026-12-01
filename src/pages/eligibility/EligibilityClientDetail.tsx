@@ -36,12 +36,12 @@ import {
 ==========================================
 Client eligibility profile — /eligibility-checks/client/:key
 
-`/key` wahi client key hai jo list par group banati hai: mobile, warna email,
-warna naam. Pehle ye ek modal tha; ab apna page hai, kyunki admin isi jagah se
-ek insaan ke saare checks ek saath dekhta hai — kis product me eligible nikla,
-kitna amount mila, aur aakhri baar kab check kiya.
+`/key` is the same client key that groups the list: mobile, otherwise email,
+otherwise name. This used to be a modal; it is its own page now, because this
+is where an admin sees one person's checks together — which product they were
+eligible for, how much they got, and when they last checked.
 
-Har row seedha us check ke detail page par jaati hai.
+Every row goes straight to that check's detail page.
 ==========================================
 */
 
@@ -81,7 +81,7 @@ const EligibilityClientDetail = () => {
   const { key = "" } = useParams<{ key: string }>();
   const { workspacePath } = useAuth();
 
-  /* React Router param de-decode karta hai, par manual link bhi handle karo. */
+  /* React Router already decodes the param, but handle manually built links too. */
   const rawKey = useMemo(() => {
     try {
       return decodeURIComponent(key).trim();
@@ -110,7 +110,7 @@ const EligibilityClientDetail = () => {
       const email = check.email.trim().toLowerCase();
       const name = check.name.trim().toLowerCase();
       const needle = rawKey.toLowerCase();
-      /* Group key = mobile || email || naam — isliye teeno par match karo. */
+      /* Group key = mobile || email || name — so match on all three. */
       return mobile === rawKey || email === needle || (!mobile && !email && name === needle);
     };
 
@@ -272,7 +272,7 @@ const EligibilityClientDetail = () => {
             <Tile
               label="Total checks"
               value={count(checks.length)}
-              hint="Website calculator se"
+              hint="From the website calculator"
               icon={ClipboardList}
               tint="#e0f2fe"
             />
@@ -334,7 +334,7 @@ const EligibilityClientDetail = () => {
               <div>
                 <h2 className="text-sm font-semibold text-slate-800">All eligibility checks</h2>
                 <p className="text-xs text-slate-500">
-                  Latest first — kisi bhi row par click karke poora calculation dekho.
+                  Latest first — click any row to see the full calculation.
                 </p>
               </div>
               <span className="text-[11px] text-slate-400">Same mobile / email</span>

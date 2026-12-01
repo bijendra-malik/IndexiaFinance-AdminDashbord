@@ -47,17 +47,18 @@ import {
 ==========================================
 Eligibility checks — /eligibility-checks (super admin only)
 
-Website ke /eligibility-calculator se aaya har check yahan aata hai: kisne
-(naam, mobile), kis product ke liye, kab check kiya, aur us waqt eligible tha
-ya nahi. Numbers us check ke snapshot hain (rate card baad me badle to purana
-record waisa hi rehta hai).
+Every check that comes from the website's /eligibility-calculator lands here:
+who ran it (name, mobile), for which product, when, and whether they were
+eligible at that time. The numbers are a snapshot of that check (if the rate
+card changes later, the old record stays as it was).
 
-Row par click ab popup nahi kholta — poora record apne page par khulta hai
-(`/eligibility-checks/:id`), aur client row us insaan ke saare checks ke page
-par jaati hai. Isse link share ho sakta hai aur browser back bhi kaam karta hai.
+Clicking a row no longer opens a popup — the full record opens on its own page
+(`/eligibility-checks/:id`), and the client row goes to that person's page with
+all their checks. This makes links shareable and browser back works too.
 
-Team work board bhi yahin hai: dashboard par ye eligibility page se door tha,
-jabki sawaal ek hi hai — kis admin ne kya kiya aur kaun idle hai.
+The team work board lives here as well: on the dashboard it sat far from the
+eligibility page, even though both answer one question — which admin did what
+and who is idle.
 ==========================================
 */
 
@@ -87,8 +88,8 @@ const Pricing = ({ check }: { check: EligibilityCheck }) => {
 };
 
 /*
-Ek hi donut ring dono jagah: eligibility rate card aur product tile. Sirf
-size/colors badalte hain, geometry aur progress arc yahin rehti hai.
+One donut ring in both places: the eligibility rate card and the product tile.
+Only size/colors change; the geometry and progress arc stay here.
 */
 const Ring = ({
   size,
@@ -191,8 +192,8 @@ const RateRing = ({ stats }: { stats: EligibilityCheckStats }) => {
 };
 
 /**
- * Product-wise tiles — har product ka apna chhota ring (eligible share) aur
- * eligible/rejected counts. Click = filter.
+ * Product-wise tiles — each product gets its own small ring (eligible share)
+ * and eligible/rejected counts. Click = filter.
  */
 const ProductRing = ({ eligible, total }: { eligible: number; total: number }) => {
   const share = total > 0 ? eligible / total : 0;
@@ -228,7 +229,7 @@ const ProductMix = ({
         <Inbox size={20} className="text-slate-300" />
         <p className="text-sm font-semibold text-slate-600">No product activity yet</p>
         <p className="max-w-xs text-xs leading-relaxed text-slate-400">
-          Website se pehla check aate hi har product ka eligible vs not-eligible split yahan dikhega.
+          As soon as the first check arrives from the website, each product's eligible vs not-eligible split will show here.
         </p>
       </div>
     );
@@ -299,7 +300,7 @@ const EligibilityChecks = () => {
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
 
-  /* List view: har check alag, ya ek row per client (same mobile/email). */
+  /* List view: each check separately, or one row per client (same mobile/email). */
   const [view, setView] = useState<"checks" | "clients">("checks");
   const [clientChecks, setClientChecks] = useState<EligibilityCheck[]>([]);
   const [clientChecksLoading, setClientChecksLoading] = useState(false);
@@ -311,7 +312,7 @@ const EligibilityChecks = () => {
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState("");
-  /* Delete confirm modal — null hone par modal band. */
+  /* Delete confirm modal — closed when null. */
   const [pendingDelete, setPendingDelete] = useState<EligibilityCheck | null>(null);
 
   useEffect(() => {
@@ -343,9 +344,9 @@ const EligibilityChecks = () => {
   }, [search, product, eligible, from, to, page, reloadKey]);
 
   /*
-  Clients view ke liye saare matching checks (max 10 pages × 100). Grouping
-  server-side pagination ke paar chahiye, warna same client do pages me toot
-  jayega. View tabhi load hota hai jab user Clients par jaye.
+  All matching checks for the Clients view (max 10 pages × 100). Grouping has
+  to span server-side pagination, otherwise the same client gets split across
+  two pages. The view only loads when the user opens Clients.
   */
   useEffect(() => {
     if (view !== "clients") return undefined;
@@ -417,7 +418,7 @@ const EligibilityChecks = () => {
 
   const refresh = () => setReloadKey((current) => current + 1);
 
-  /* Row click = poora record, apne page par. */
+  /* Row click = the full record on its own page. */
   const openCheck = (check: EligibilityCheck) => navigate(checkPath(workspacePath, check.id));
   const openClient = (key: string) => navigate(clientPath(workspacePath, key));
 
@@ -440,7 +441,7 @@ const EligibilityChecks = () => {
       setPendingDelete(null);
       setNotice(`${label} deleted.`);
 
-      /* Page ki aakhri row delete hui to pichhle page par aa jao. */
+      /* If the page's last row was deleted, move back one page. */
       if (checks.length === 1 && page > 1) setPage((current) => current - 1);
       else refresh();
     } catch (deleteError) {
@@ -520,8 +521,8 @@ const EligibilityChecks = () => {
           <div>
             <h1 className="text-xl font-bold text-slate-900">Eligibility checks</h1>
             <p className="mt-0.5 text-sm text-slate-500">
-              Website calculator se aaye checks — kisne kiya, kis product ke liye aur eligible tha
-              ya nahi.
+              Checks from the website calculator — who ran them, for which product, and whether
+              they were eligible.
             </p>
           </div>
         </div>
@@ -756,7 +757,7 @@ const EligibilityChecks = () => {
               </span>
               <p className="text-sm font-semibold text-slate-700">No clients found</p>
               <p className="max-w-sm text-xs leading-relaxed text-slate-400">
-                Is filter par koi eligibility check nahi mila.
+                No eligibility checks match this filter.
               </p>
             </div>
           ) : (
@@ -870,8 +871,8 @@ const EligibilityChecks = () => {
             </span>
             <p className="text-sm font-semibold text-slate-700">No eligibility checks yet</p>
             <p className="max-w-sm text-xs leading-relaxed text-slate-400">
-              Jab koi website ke /eligibility-calculator se check karega, uska result — eligible ya
-              not eligible, loan amount aur EMI — yahan aa jayega.
+              When someone runs a check on the website's /eligibility-calculator, the result —
+              eligible or not, loan amount and EMI — will appear here.
             </p>
             <button
               type="button"
@@ -1084,12 +1085,12 @@ const EligibilityChecks = () => {
         )}
       </div>
 
-      {/* Team work — eligibility page ka doosra sawaal: kis admin ne kya kiya */}
+      {/* Team work — the eligibility page's other question: which admin did what */}
       <div className="mt-5">
         <TeamWorkBoard />
       </div>
 
-      {/* Delete confirm — record delete permanent hai, isliye ek confirmation */}
+      {/* Delete confirm — deleting a record is permanent, so ask once */}
       {pendingDelete && (
         <div
           className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4"
@@ -1108,8 +1109,8 @@ const EligibilityChecks = () => {
             <h2 className="mt-3 text-base font-bold text-slate-900">Delete this check?</h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-500">
               {pendingDelete.checkNo ? `${pendingDelete.checkNo} · ` : ""}
-              {pendingDelete.name || "Unnamed"} ka record permanently delete ho jayega — ye wapas
-              nahi aayega.
+              The record for {pendingDelete.name || "Unnamed"} will be deleted permanently — it
+              cannot be recovered.
             </p>
             <div className="mt-4 flex gap-2">
               <button

@@ -32,11 +32,11 @@ import { Field, Metric, Section } from "./eligibilityDetailParts";
 
 /*
 ==========================================
-Check detail ke panels
+Check detail panels
 
-Har panel ek hi record leta hai aur ek hi cheez dikhata hai. Page sirf ye
-decide karta hai ki kaunsa panel kab dikhega — andar koi data fetching nahi,
-isliye kisi ek panel ko chhedne se baaki nahi hiltay.
+Each panel takes one record and shows one thing. The page only decides which
+panel appears when — no data fetching inside — so editing one panel leaves the
+rest untouched.
 ==========================================
 */
 
@@ -188,7 +188,7 @@ export const ResultCard = ({ check }: { check: EligibilityCheck }) => (
   </section>
 );
 
-/* Sirf wahi field dikhte hain jo form me poochhe gaye the — 0 / default values nahi. */
+/* Only fields the form actually asked for are shown — no 0 / default values. */
 export const SnapshotPanel = ({ check }: { check: EligibilityCheck }) => (
   <Section title="Applicant snapshot" subtitle="What the applicant entered">
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5">
@@ -255,7 +255,7 @@ export const BreakdownPanel = ({ check }: { check: EligibilityCheck }) => {
           Max EMI = FOIR income × {check.foirPercent ?? 70}% · EMI headroom = Max EMI − existing
           EMI.
           {check.property && check.property.rentCounted > 0 &&
-            " Rented-out LAP me rent ka 75% hi counted income me joda jata hai."}
+            " In rented-out LAP, only 75% of the rent is added to counted income."}
         </p>
       )}
     </Section>
@@ -270,7 +270,7 @@ export const CapsPanel = ({ check }: { check: EligibilityCheck }) => {
   return (
     <Section
       title="Amount caps"
-      subtitle="Sabse chhoti cap hi final amount banati hai"
+      subtitle="The smallest cap decides the final amount"
       action={
         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
           {check.caps.length} cap{check.caps.length === 1 ? "" : "s"}
@@ -313,7 +313,7 @@ export const CapsPanel = ({ check }: { check: EligibilityCheck }) => {
   );
 };
 
-/* LAP property block — sirf tab jab record me property snapshot ho. */
+/* LAP property block — only when the record has a property snapshot. */
 export const PropertyPanel = ({ check }: { check: EligibilityCheck }) => {
   const property = check.property;
   if (!property) return null;
@@ -360,8 +360,9 @@ export const PropertyPanel = ({ check }: { check: EligibilityCheck }) => {
   );
 };
 
-/* Commercial purchase — income se capacity main hai; LTV aur DSCR bank ke cap
-   hain, isliye alag dikhte hain. Final = teenon me sabse chhoti value. */
+/* Commercial purchase — capacity from income is the main view; LTV and DSCR
+   are the bank's caps, so they appear separately. Final = the smallest of the
+   three. */
 const BindingBadge = () => (
   <span className="ml-1.5 rounded bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-700 ring-1 ring-amber-200">
     binding
@@ -379,7 +380,7 @@ export const CommercialPanel = ({ check }: { check: EligibilityCheck }) => {
   const isBinding = (cap: { label: string } | null) =>
     cap !== null && check.binding !== null && check.binding === cap.label;
 
-  /* DSCR cap: rent ka 1.25× cover — wahi EMI jisse cap banti hai. */
+  /* DSCR cap: the 1.25× rent cover — that EMI is what builds the cap. */
   const dscrEmi = commercial.monthlyRent > 0 ? Math.round(commercial.monthlyRent / 1.25) : 0;
   const tenureHint =
     check.tenureMonths && check.roi !== null
@@ -389,11 +390,11 @@ export const CommercialPanel = ({ check }: { check: EligibilityCheck }) => {
   return (
     <Section
       title="Commercial purchase"
-      subtitle="Income se loan main eligibility hai — LTV aur DSCR bank ke cap hain"
+      subtitle="Income drives eligibility — LTV and DSCR are the bank's caps"
     >
       <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 px-4 py-3.5">
         <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-700">
-          <Wallet size={11} /> 1 · Income se loan capacity
+          <Wallet size={11} /> 1 · Loan capacity from income
           {isBinding(incomeCap) && <BindingBadge />}
         </p>
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
@@ -408,21 +409,21 @@ export const CommercialPanel = ({ check }: { check: EligibilityCheck }) => {
             <Field
               label="Co-applicant"
               value={`+${formatRupees(commercial.coApplicantIncome)}`}
-              hint="FOIR income me add"
+              hint="Added to FOIR income"
             />
           )}
           {check.foirIncome > 0 && (
             <Field
               label="FOIR income"
               value={formatRupees(check.foirIncome)}
-              hint="Jis income par FOIR laga"
+              hint="Income the FOIR is applied to"
             />
           )}
           {check.foirPercent !== null && (
             <Field
               label="FOIR applied"
               value={`${check.foirPercent}%`}
-              hint="Income ka max hissa EMI me"
+              hint="Max share of income for EMI"
             />
           )}
           {check.maxEmi > 0 && (
@@ -436,7 +437,7 @@ export const CommercialPanel = ({ check }: { check: EligibilityCheck }) => {
             <Field
               label="Existing EMI"
               value={`− ${formatRupees(check.existingEmi)}`}
-              hint="Headroom se minus"
+              hint="Deducted from headroom"
             />
           )}
           <Field
@@ -445,15 +446,15 @@ export const CommercialPanel = ({ check }: { check: EligibilityCheck }) => {
             hint="Max EMI − existing EMI"
           />
           <Field
-            label="Income se loan"
+            label="Loan from income"
             value={incomeCap ? formatRupees(incomeCap.value) : "—"}
-            hint={tenureHint ?? "Headroom ki present value"}
+            hint={tenureHint ?? "Present value of the headroom"}
           />
         </dl>
       </div>
 
       <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
-        2 · Bank ke discount (cap)
+        2 · Bank discounts (caps)
       </p>
       <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
         <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-3">
@@ -465,7 +466,7 @@ export const CommercialPanel = ({ check }: { check: EligibilityCheck }) => {
             {ltvCap ? formatRupees(ltvCap.value) : "—"}
           </p>
           <p className="mt-0.5 text-[10px] leading-snug text-slate-400">
-            Market value {formatRupees(commercial.propertyValue)} — isme se bank {commercial.ltvPercent}% hi dega.
+            Market value {formatRupees(commercial.propertyValue)} — the bank funds only {commercial.ltvPercent}% of this.
           </p>
         </div>
 
@@ -480,7 +481,7 @@ export const CommercialPanel = ({ check }: { check: EligibilityCheck }) => {
           <p className="mt-0.5 text-[10px] leading-snug text-slate-400">
             {commercial.monthlyRent > 0
               ? `Rent ${formatRupees(commercial.monthlyRent)} ÷ 1.25 = ${formatRupees(dscrEmi)} EMI capacity.`
-              : "Rent nahi diya — DSCR cap bani hi nahi."}
+              : "No rent entered — no DSCR cap."}
           </p>
         </div>
       </div>
@@ -488,7 +489,7 @@ export const CommercialPanel = ({ check }: { check: EligibilityCheck }) => {
       <div className="mt-4 flex flex-wrap items-end justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
-            3 · Final eligible — teenon me sabse chhoti
+            3 · Final eligible — smallest of the three
           </p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">
             {formatRupees(check.maxLoanAmount)}
@@ -526,7 +527,7 @@ export const RecordPanel = ({ check }: { check: EligibilityCheck }) => (
     </dl>
     <p className="mt-4 flex items-start gap-1.5 rounded-lg bg-slate-50 px-2.5 py-2 text-[10px] leading-relaxed text-slate-400">
       <Info size={11} className="mt-0.5 shrink-0" />
-      Ye snapshot hai — rate card ya policy baad me badle to purana record waisa hi rehta hai.
+      This is a snapshot — if the rate card or policy changes later, the old record stays as it was.
     </p>
   </Section>
 );
@@ -549,7 +550,7 @@ export const ActivityPanel = ({
   return (
     <Section
       title="Applicant activity"
-      subtitle="Same mobile / email se kiye gaye checks"
+      subtitle="Checks made with the same mobile / email"
       action={
         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
           {loading ? "…" : history.length}
@@ -562,7 +563,7 @@ export const ActivityPanel = ({
         </p>
       ) : others.length === 0 ? (
         <p className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-3 text-xs text-slate-500">
-          Is mobile / email par sirf yahi check hai. Client ne calculator ek hi baar use kiya.
+          This is the only check for this mobile / email. The client used the calculator once.
         </p>
       ) : (
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200">
@@ -606,15 +607,15 @@ export const ActivityPanel = ({
   );
 };
 
-/* Eligibility calculator ka result hai — approval application par hoti hai. */
+/* This is the eligibility calculator's result — approval happens on the application. */
 export const DecisionCard = ({ workspacePath }: { workspacePath: string }) => (
   <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
     <p className="flex items-center gap-2 text-sm font-semibold text-slate-700">
       <Wallet size={15} className="text-sky-700" /> Need a decision?
     </p>
     <p className="mt-1 text-xs leading-relaxed text-slate-500">
-      Eligibility sirf calculator ka result hai — final approval customer ke loan application par
-      hoti hai.
+      Eligibility is only the calculator's result — final approval happens on the
+      customer's loan application.
     </p>
     <Link
       to={`${workspacePath}/customers`}
