@@ -18,6 +18,7 @@ import {
   CapsPanel,
   CommercialPanel,
   DecisionCard,
+  HomePanel,
   PropertyPanel,
   RecordPanel,
   ResultCard,
@@ -168,6 +169,7 @@ const EligibilityCheckDetail = () => {
                   <CapsPanel check={check} />
                 </>
               )}
+              <HomePanel check={check} />
               <PropertyPanel check={check} />
             </div>
 

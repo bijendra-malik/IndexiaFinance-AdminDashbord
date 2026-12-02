@@ -139,6 +139,24 @@ const capSteps = (check: EligibilityCheck): BreakdownStep[] =>
     hint: CAP_HINTS[cap.key],
   }));
 
+/*
+Home loan ka formula — saved check ke numbers se, taaki admin wahi rule dekhe
+jo engine ne lagaya: income par FOIR, phir property value par LTV cap.
+*/
+export const loanFormula = (check: EligibilityCheck): string | null => {
+  const home = check.home;
+  if (!home) return null;
+
+  const foir = check.foirPercent ?? 70;
+  const ltv = home.ltvPercent || 90;
+  const emiPart =
+    check.roi !== null && check.tenureMonths !== null
+      ? `the loan whose EMI fits ${foir}% of counted income, at ${check.roi}% p.a. over ${check.tenureMonths} months`
+      : `the loan whose EMI fits ${foir}% of counted income`;
+
+  return `Loan = smaller of ${emiPart} and ${ltv}% of the property's market value.`;
+};
+
 /** "How the amount was calculated" — numbered steps, by product. */
 export const calculationSteps = (check: EligibilityCheck): BreakdownStep[] => {
   const incomeModel = hasIncomeModel(check);

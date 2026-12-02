@@ -26,6 +26,14 @@ export interface EligibilityProperty {
   ltvPercent: number | null;
 }
 
+/** Home-loan asset snapshot: property value, LTV and co-applicant (null elsewhere). */
+export interface EligibilityHome {
+  propertyValue: number;
+  ltvPercent: number;
+  coApplicantIncome: number;
+  coApplicantEmi: number;
+}
+
 /** Property/rent snapshot for commercial purchase (null on the other products). */
 export interface EligibilityCommercial {
   propertyValue: number;
@@ -54,6 +62,8 @@ export interface EligibilityCheck {
   creditScore: number;
   /** Property detail for Loan Against Property; null on the other products. */
   property: EligibilityProperty | null;
+  /** Home-loan asset snapshot; null on the other products. */
+  home: EligibilityHome | null;
   /** Property/rent snapshot for Commercial Purchase; null on the other products. */
   commercial: EligibilityCommercial | null;
   existingEmi: number;
@@ -153,6 +163,17 @@ const toProperty = (value: unknown): EligibilityProperty | null => {
   };
 };
 
+const toHome = (value: unknown): EligibilityHome | null => {
+  if (value === null || value === undefined || typeof value !== "object") return null;
+  const item = recordOf(value);
+  return {
+    propertyValue: asNumber(item.propertyValue),
+    ltvPercent: asNumber(item.ltvPercent),
+    coApplicantIncome: asNumber(item.coApplicantIncome),
+    coApplicantEmi: asNumber(item.coApplicantEmi),
+  };
+};
+
 const toCommercial = (value: unknown): EligibilityCommercial | null => {
   if (value === null || value === undefined || typeof value !== "object") return null;
   const item = recordOf(value);
@@ -180,6 +201,7 @@ const toCheck = (value: unknown): EligibilityCheck => {
     annualIncome: asNumber(item.annualIncome),
     creditScore: asNumber(item.creditScore),
     property: toProperty(item.property),
+    home: toHome(item.home),
     commercial: toCommercial(item.commercial),
     existingEmi: asNumber(item.existingEmi),
     netIncome: asNumber(item.netIncome),

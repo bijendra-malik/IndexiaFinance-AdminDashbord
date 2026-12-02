@@ -27,7 +27,12 @@ import {
   propertyLtvBasis,
   reasonCodeLabel,
 } from "./eligibilityUtils";
-import { calculationSteps, collectsOccupation, hasIncomeModel } from "./checkBreakdown";
+import {
+  calculationSteps,
+  collectsOccupation,
+  hasIncomeModel,
+  loanFormula,
+} from "./checkBreakdown";
 import { Field, Metric, Section } from "./eligibilityDetailParts";
 
 /*
@@ -258,6 +263,13 @@ export const BreakdownPanel = ({ check }: { check: EligibilityCheck }) => {
             " In rented-out LAP, only 75% of the rent is added to counted income."}
         </p>
       )}
+
+      {loanFormula(check) && (
+        <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
+          <span className="font-semibold text-slate-600">Formula: </span>
+          {loanFormula(check)}
+        </p>
+      )}
     </Section>
   );
 };
@@ -309,6 +321,44 @@ export const CapsPanel = ({ check }: { check: EligibilityCheck }) => {
             );
           })}
       </ul>
+    </Section>
+  );
+};
+
+/* Home loan — the form's property value and co-applicant, plus the 90% cap. */
+export const HomePanel = ({ check }: { check: EligibilityCheck }) => {
+  const home = check.home;
+  if (!home) return null;
+
+  const assetCap =
+    check.caps.find((cap) => cap.key === "asset")?.value ??
+    Math.max(0, Math.round(home.propertyValue * (home.ltvPercent / 100)));
+
+  return (
+    <Section title="Home loan" subtitle="Property value, LTV and co-applicant">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 sm:grid-cols-3">
+        <Field label="Property market value" value={formatRupees(home.propertyValue)} />
+        <Field
+          label="LTV applied"
+          value={`${home.ltvPercent}%`}
+          hint="Share of the value the bank funds"
+        />
+        <Field label="Property cap" value={formatRupees(assetCap)} hint="Market value × LTV" />
+        {home.coApplicantIncome > 0 && (
+          <Field
+            label="Co-applicant income"
+            value={formatRupees(home.coApplicantIncome)}
+            hint="Added to counted income"
+          />
+        )}
+        {home.coApplicantEmi > 0 && (
+          <Field
+            label="Co-applicant EMI"
+            value={formatRupees(home.coApplicantEmi)}
+            hint="Added to existing EMI"
+          />
+        )}
+      </dl>
     </Section>
   );
 };
