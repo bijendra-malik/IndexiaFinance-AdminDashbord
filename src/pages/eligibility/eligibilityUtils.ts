@@ -59,18 +59,6 @@ export const propertyLtvBasis = (property: { type: string; city: string }) => {
   return cut > 0 ? `${type} ${base}% − ${cut}% city cut` : `${type} ${base}%`;
 };
 
-/* Property cap = engine ka asset cap (market value × LTV − existing loan). */
-export const propertyCapOf = (check: EligibilityCheck) => {
-  const property = check.property;
-  if (!property) return 0;
-  const asset = check.caps.find((cap) => cap.key === "asset");
-  if (asset) return asset.value;
-  return Math.max(
-    0,
-    Math.round(property.marketValue * ((property.ltvPercent ?? 0) / 100) - property.existingLoan)
-  );
-};
-
 export const count = (value: number) => value.toLocaleString("en-IN");
 
 export const percentOf = (part: number, total: number) => (total > 0 ? (part / total) * 100 : 0);

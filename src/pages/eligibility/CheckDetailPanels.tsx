@@ -23,7 +23,6 @@ import {
   dateTime,
   initialsOf,
   percentOf,
-  propertyCapOf,
   propertyLtvBasis,
   reasonCodeLabel,
 } from "./eligibilityUtils";
@@ -380,15 +379,6 @@ export const PropertyPanel = ({ check }: { check: EligibilityCheck }) => {
         <Field label="City category" value={cityLabel(property.city)} />
         <Field label="Market value" value={formatRupees(property.marketValue)} />
         <Field label="Existing loan" value={formatRupees(property.existingLoan)} />
-        <Field
-          label="Property cap"
-          value={formatRupees(propertyCapOf(check))}
-          hint={
-            property.existingLoan > 0
-              ? "Market value × LTV − existing loan"
-              : "Market value × LTV"
-          }
-        />
         {property.ltvPercent !== null && (
           <Field
             label="LTV applied"
@@ -396,11 +386,25 @@ export const PropertyPanel = ({ check }: { check: EligibilityCheck }) => {
             hint={propertyLtvBasis(property)}
           />
         )}
-        {property.usage === "Rented out" && (
+        {property.usage.trim().toLowerCase() === "rented out" && (
           <>
             <Field label="Monthly rent" value={formatRupees(property.monthlyRent)} />
             <Field label="Rent counted (75%)" value={`+${formatRupees(property.rentCounted)}`} />
           </>
+        )}
+        {property.coApplicantIncome > 0 && (
+          <Field
+            label="Co-applicant income"
+            value={formatRupees(property.coApplicantIncome)}
+            hint="Added to counted income"
+          />
+        )}
+        {property.coApplicantEmi > 0 && (
+          <Field
+            label="Co-applicant EMI"
+            value={formatRupees(property.coApplicantEmi)}
+            hint="Added to existing EMI"
+          />
         )}
       </dl>
     </Section>

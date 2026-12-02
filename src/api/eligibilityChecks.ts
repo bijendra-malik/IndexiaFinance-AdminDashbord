@@ -24,6 +24,8 @@ export interface EligibilityProperty {
   rentCounted: number;
   existingLoan: number;
   ltvPercent: number | null;
+  coApplicantIncome: number;
+  coApplicantEmi: number;
 }
 
 /** Home-loan asset snapshot: property value, LTV and co-applicant (null elsewhere). */
@@ -160,6 +162,8 @@ const toProperty = (value: unknown): EligibilityProperty | null => {
     rentCounted: asNumber(item.rentCounted),
     existingLoan: asNumber(item.existingLoan),
     ltvPercent: asNumberOrNull(item.ltvPercent),
+    coApplicantIncome: asNumber(item.coApplicantIncome),
+    coApplicantEmi: asNumber(item.coApplicantEmi),
   };
 };
 
