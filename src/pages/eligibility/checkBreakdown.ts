@@ -33,6 +33,35 @@ export const hasIncomeModel = (check: EligibilityCheck): boolean =>
 export const collectsOccupation = (check: EligibilityCheck): boolean =>
   check.family === "term";
 
+/* What the monthly figure means: EMI where income is tested, interest at full
+   draw on limits that are not repaid in EMIs (working capital, OD/CC). */
+export const monthlyFigureLabel = (check: EligibilityCheck): string =>
+  hasIncomeModel(check) ? "EMI" : "Interest";
+
+/* List rows: income products show income / EMI, the rest show the cap that
+   decided the limit instead of a row of zeros the record never used. */
+export const listSummary = (check: EligibilityCheck): { primary: string; secondary: string } => {
+  if (hasIncomeModel(check)) {
+    const secondary = [
+      check.annualIncome > 0 ? `${formatRupees(check.annualIncome)}/yr` : "",
+      `${monthlyFigureLabel(check)} ${formatRupees(check.existingEmi)}`,
+      `net ${formatRupees(check.netIncome)}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    return { primary: `${formatRupees(check.monthlyIncome)}/mo`, secondary };
+  }
+
+  const monthly = check.emi;
+  return {
+    primary: check.binding || "Indicative limit",
+    secondary:
+      monthly !== null && monthly > 0
+        ? `Interest ${formatRupees(monthly)}/mo`
+        : "Turnover / asset based",
+  };
+};
+
 const CAP_HINTS: Record<string, string> = {
   cost: "Project cost minus promoter contribution",
   asset: "Property value × sanctioned LTV",
