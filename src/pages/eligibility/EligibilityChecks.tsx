@@ -30,6 +30,7 @@ import {
   type EligibilityProductRow,
   type EligibleFilter,
 } from "../../api/eligibilityChecks";
+import { listSummary, monthlyFigureLabel } from "./checkBreakdown";
 import { KpiCard, Panel } from "../dashboard/components/DashboardCards";
 import TeamWorkBoard from "./TeamWorkBoard";
 import {
@@ -892,7 +893,7 @@ const EligibilityChecks = () => {
                   <th className="px-4 py-2.5">Contact</th>
                   <th className="px-4 py-2.5">Profile</th>
                   <th className="px-4 py-2.5">Product</th>
-                  <th className="px-4 py-2.5">Income / EMI</th>
+                  <th className="px-4 py-2.5">Income / cap</th>
                   <th className="px-4 py-2.5">Result</th>
                   <th className="px-4 py-2.5">Max loan</th>
                   <th className="px-4 py-2.5">Pricing</th>
@@ -959,12 +960,8 @@ const EligibilityChecks = () => {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-[11px] text-slate-600">
-                      <p className="font-semibold text-slate-700">
-                        {formatRupees(check.monthlyIncome)}/mo
-                      </p>
-                      <p className="text-slate-400">
-                        EMI {formatRupees(check.existingEmi)} · net {formatRupees(check.netIncome)}
-                      </p>
+                      <p className="font-semibold text-slate-700">{listSummary(check).primary}</p>
+                      <p className="text-slate-400">{listSummary(check).secondary}</p>
                     </td>
                     <td className="px-4 py-3">
                       {check.eligible ? (
@@ -991,7 +988,7 @@ const EligibilityChecks = () => {
                       </p>
                       {check.emi !== null && (
                         <p className="text-[11px] text-slate-400">
-                          EMI {formatRupees(check.emi)}/mo
+                          {monthlyFigureLabel(check)} {formatRupees(check.emi)}/mo
                         </p>
                       )}
                     </td>
