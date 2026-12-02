@@ -6,6 +6,7 @@ import {
   getEligibilityChecks,
   type EligibilityCheck,
 } from "../../api/eligibilityChecks";
+import { listSummary, monthlyFigureLabel } from "../eligibility/checkBreakdown";
 import { useAuth } from "../../context/AuthContext";
 import { getApiErrorMessage } from "../../utils/apiError";
 import { checkPath, dateTime } from "../eligibility/eligibilityUtils";
@@ -165,10 +166,8 @@ const CustomerEligibility = ({ mobile, email }: { mobile: string; email: string 
                     )}
                   </span>
                   <span className="mt-0.5 block truncate text-[11px] text-slate-500">
-                    {formatRupees(check.monthlyIncome)}/mo
-                    {check.annualIncome > 0 ? ` · ${formatRupees(check.annualIncome)}/yr` : ""}
-                    {` · EMI ${formatRupees(check.existingEmi)}`}
-                    {` · net ${formatRupees(check.netIncome)}`}
+                    {listSummary(check).primary}
+                    {` · ${listSummary(check).secondary}`}
                     {` · ${dateTime(check.checkedAt)}`}
                   </span>
                 </span>
@@ -178,7 +177,9 @@ const CustomerEligibility = ({ mobile, email }: { mobile: string; email: string 
                     {check.eligible ? formatRupees(check.maxLoanAmount) : "—"}
                   </span>
                   <span className="block text-[10px] text-slate-400">
-                    {check.emi === null ? "No EMI" : `EMI ${formatRupees(check.emi)}/mo`}
+                    {check.emi === null
+                      ? "No EMI"
+                      : `${monthlyFigureLabel(check)} ${formatRupees(check.emi)}/mo`}
                   </span>
                 </span>
 
