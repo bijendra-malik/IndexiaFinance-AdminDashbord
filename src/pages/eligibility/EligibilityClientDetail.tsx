@@ -21,6 +21,7 @@ import {
   getEligibilityChecks,
   type EligibilityCheck,
 } from "../../api/eligibilityChecks";
+import { listSummary, monthlyFigureLabel } from "./checkBreakdown";
 import {
   BRAND,
   checkPath,
@@ -346,7 +347,7 @@ const EligibilityClientDetail = () => {
                   <tr className="border-b border-slate-100 bg-slate-50/80 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500">
                     <th className="px-5 py-2.5">Check</th>
                     <th className="px-4 py-2.5">Product</th>
-                    <th className="px-4 py-2.5">Income / EMI</th>
+                    <th className="px-4 py-2.5">Income / cap</th>
                     <th className="px-4 py-2.5">Result</th>
                     <th className="px-4 py-2.5">Max loan</th>
                     <th className="px-4 py-2.5">Pricing</th>
@@ -370,12 +371,8 @@ const EligibilityClientDetail = () => {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-[11px] text-slate-600">
-                        <p className="font-semibold text-slate-700">
-                          {formatRupees(check.monthlyIncome)}/mo
-                        </p>
-                        <p className="text-slate-400">
-                          EMI {formatRupees(check.existingEmi)} · net {formatRupees(check.netIncome)}
-                        </p>
+                        <p className="font-semibold text-slate-700">{listSummary(check).primary}</p>
+                        <p className="text-slate-400">{listSummary(check).secondary}</p>
                       </td>
                       <td className="px-4 py-3">
                         {check.eligible ? (
@@ -394,7 +391,7 @@ const EligibilityClientDetail = () => {
                         </p>
                         {check.emi !== null && (
                           <p className="text-[11px] text-slate-400">
-                            EMI {formatRupees(check.emi)}/mo
+                            {monthlyFigureLabel(check)} {formatRupees(check.emi)}/mo
                           </p>
                         )}
                       </td>
