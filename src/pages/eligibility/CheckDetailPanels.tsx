@@ -174,9 +174,9 @@ export const ResultCard = ({ check }: { check: EligibilityCheck }) => (
         hint="Repayment period"
       />
       <Metric
-        label="Est. EMI"
+        label={hasIncomeModel(check) ? "Est. EMI" : "Interest"}
         value={check.emi === null ? "—" : formatRupees(check.emi)}
-        hint="Per month"
+        hint={hasIncomeModel(check) ? "Per month" : "At full draw"}
       />
       <Metric
         label="Bounded by"
