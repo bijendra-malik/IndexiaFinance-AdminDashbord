@@ -219,6 +219,7 @@ export const SnapshotPanel = ({ check }: { check: EligibilityCheck }) => (
 export const BreakdownPanel = ({ check }: { check: EligibilityCheck }) => {
   const incomeModel = hasIncomeModel(check);
   const steps = calculationSteps(check);
+  const formula = loanFormula(check);
 
   return (
     <Section
@@ -264,10 +265,10 @@ export const BreakdownPanel = ({ check }: { check: EligibilityCheck }) => {
         </p>
       )}
 
-      {loanFormula(check) && (
+      {formula && (
         <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
           <span className="font-semibold text-slate-600">Formula: </span>
-          {loanFormula(check)}
+          {formula}
         </p>
       )}
     </Section>
@@ -325,14 +326,11 @@ export const CapsPanel = ({ check }: { check: EligibilityCheck }) => {
   );
 };
 
-/* Home loan — the form's property value and co-applicant, plus the 90% cap. */
+/* Home loan — the form's property value and co-applicant. The 90% cap already
+   appears in the amount caps panel, so it is not repeated here. */
 export const HomePanel = ({ check }: { check: EligibilityCheck }) => {
   const home = check.home;
   if (!home) return null;
-
-  const assetCap =
-    check.caps.find((cap) => cap.key === "asset")?.value ??
-    Math.max(0, Math.round(home.propertyValue * (home.ltvPercent / 100)));
 
   return (
     <Section title="Home loan" subtitle="Property value, LTV and co-applicant">
@@ -343,7 +341,6 @@ export const HomePanel = ({ check }: { check: EligibilityCheck }) => {
           value={`${home.ltvPercent}%`}
           hint="Share of the value the bank funds"
         />
-        <Field label="Property cap" value={formatRupees(assetCap)} hint="Market value × LTV" />
         {home.coApplicantIncome > 0 && (
           <Field
             label="Co-applicant income"
