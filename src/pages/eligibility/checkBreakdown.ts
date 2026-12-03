@@ -38,9 +38,10 @@ export const collectsOccupation = (check: EligibilityCheck): boolean =>
   check.family === "term";
 
 /* LRD rent discount karke EMI me repay hota hai — income test nahi, par figure
-   EMI hi hai. Working capital / OD-CC limits EMI me repay nahi hoti. */
+   EMI hi hai. Gold loan bhi 12 mahine ki EMI me repay hota hai, income diye
+   bina bhi. Working capital / OD-CC limits EMI me repay nahi hoti. */
 export const paysEmi = (check: EligibilityCheck): boolean =>
-  hasIncomeModel(check) || check.lease !== null;
+  hasIncomeModel(check) || check.lease !== null || check.family === "gold";
 
 /* What the monthly figure means: EMI where the loan is repaid in EMIs, interest
    at full draw on limits that are not (working capital, OD/CC). */
