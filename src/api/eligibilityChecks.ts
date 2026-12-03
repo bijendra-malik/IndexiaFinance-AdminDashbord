@@ -36,6 +36,22 @@ export interface EligibilityHome {
   coApplicantEmi: number;
 }
 
+/** Lease rental discounting snapshot (null on the other products). */
+export interface EligibilityLease {
+  rent: number;
+  annualRent: number;
+  leaseMonths: number;
+  propertyValue: number;
+  /** Engine ka LTV fraction (0.5–0.9). */
+  ltv: number;
+  discountedRent: number;
+  rentalLimit: number;
+  propertyLimit: number;
+  netRent: number;
+  supportedEmi: number;
+  interest: number;
+}
+
 /** Property/rent snapshot for commercial purchase (null on the other products). */
 export interface EligibilityCommercial {
   propertyValue: number;
@@ -68,6 +84,8 @@ export interface EligibilityCheck {
   home: EligibilityHome | null;
   /** Property/rent snapshot for Commercial Purchase; null on the other products. */
   commercial: EligibilityCommercial | null;
+  /** Lease rental snapshot; null on the other products. */
+  lease: EligibilityLease | null;
   existingEmi: number;
   netIncome: number;
   foirPercent: number | null;
@@ -178,6 +196,26 @@ const toHome = (value: unknown): EligibilityHome | null => {
   };
 };
 
+const toLease = (value: unknown): EligibilityLease | null => {
+  if (value === null || value === undefined || typeof value !== "object") return null;
+  const item = recordOf(value);
+  const rent = asNumber(item.rent);
+  if (rent <= 0) return null;
+  return {
+    rent,
+    annualRent: asNumber(item.annualRent),
+    leaseMonths: asNumber(item.leaseMonths),
+    propertyValue: asNumber(item.propertyValue),
+    ltv: asNumber(item.ltv),
+    discountedRent: asNumber(item.discountedRent),
+    rentalLimit: asNumber(item.rentalLimit),
+    propertyLimit: asNumber(item.propertyLimit),
+    netRent: asNumber(item.netRent),
+    supportedEmi: asNumber(item.supportedEmi),
+    interest: asNumber(item.interest),
+  };
+};
+
 const toCommercial = (value: unknown): EligibilityCommercial | null => {
   if (value === null || value === undefined || typeof value !== "object") return null;
   const item = recordOf(value);
@@ -207,6 +245,7 @@ const toCheck = (value: unknown): EligibilityCheck => {
     property: toProperty(item.property),
     home: toHome(item.home),
     commercial: toCommercial(item.commercial),
+    lease: toLease(recordOf(item.productData).lease),
     existingEmi: asNumber(item.existingEmi),
     netIncome: asNumber(item.netIncome),
     foirPercent: asNumberOrNull(item.foirPercent),
