@@ -36,11 +36,30 @@ export const Section = ({
   </section>
 );
 
-export const Field = ({ label, value, hint }: { label: string; value: string; hint?: string }) => (
+export const Field = ({
+  label,
+  value,
+  hint,
+  hintTone = "muted",
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  /** "warning" marks a value that stopped the check (score under the floor). */
+  hintTone?: "muted" | "warning";
+}) => (
   <div>
     <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</dt>
     <dd className="mt-1 break-words text-sm font-semibold text-slate-700">{value}</dd>
-    {hint && <p className="mt-0.5 text-[10px] leading-snug text-slate-400">{hint}</p>}
+    {hint && (
+      <p
+        className={`mt-0.5 text-[10px] leading-snug ${
+          hintTone === "warning" ? "font-semibold text-rose-600" : "text-slate-400"
+        }`}
+      >
+        {hint}
+      </p>
+    )}
   </div>
 );
 
