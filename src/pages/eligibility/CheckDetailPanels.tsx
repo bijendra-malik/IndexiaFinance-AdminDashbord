@@ -30,7 +30,9 @@ import {
   calculationSteps,
   collectsOccupation,
   hasIncomeModel,
+  leaseRates,
   loanFormula,
+  paysEmi,
 } from "./checkBreakdown";
 import { Field, Metric, Section } from "./eligibilityDetailParts";
 
@@ -178,9 +180,9 @@ export const ResultCard = ({ check }: { check: EligibilityCheck }) => (
         hint="Repayment period"
       />
       <Metric
-        label={hasIncomeModel(check) ? "Est. EMI" : "Interest"}
+        label={paysEmi(check) ? "Est. EMI" : "Interest"}
         value={check.emi === null ? "—" : formatRupees(check.emi)}
-        hint={hasIncomeModel(check) ? "Per month" : "At full draw"}
+        hint={paysEmi(check) ? "Per month" : "At full draw"}
       />
       <Metric
         label="Bounded by"
@@ -224,9 +226,11 @@ export const BreakdownPanel = ({ check }: { check: EligibilityCheck }) => {
     <Section
       title="How the amount was calculated"
       subtitle={
-        incomeModel
-          ? "Income → FOIR → EMI headroom → amount caps"
-          : "Every cap on the amount, smallest one decides"
+        check.lease
+          ? "Rent → net rent → supported EMI, then the two caps"
+          : incomeModel
+            ? "Income → FOIR → EMI headroom → amount caps"
+            : "Every cap on the amount, smallest one decides"
       }
     >
       <ol className="grid gap-2.5 sm:grid-cols-2">
@@ -275,7 +279,8 @@ export const BreakdownPanel = ({ check }: { check: EligibilityCheck }) => {
 };
 
 export const CapsPanel = ({ check }: { check: EligibilityCheck }) => {
-  if (!hasIncomeModel(check) || check.caps.length === 0) return null;
+  /* LRD me income model nahi hota, par uske rent/property caps hi poora result hain. */
+  if (check.caps.length === 0 || (!hasIncomeModel(check) && !check.lease)) return null;
 
   const maxCap = check.caps.reduce((max, cap) => Math.max(max, cap.value), 0);
 
@@ -406,6 +411,51 @@ export const PropertyPanel = ({ check }: { check: EligibilityCheck }) => {
             hint="Added to existing EMI"
           />
         )}
+      </dl>
+    </Section>
+  );
+};
+
+/* LRD rent par chalta hai, income par nahi. Yahan rent discount ke inputs
+   dikhte hain; rent/property se bane do caps CapsPanel me already hain. */
+export const LeasePanel = ({ check }: { check: EligibilityCheck }) => {
+  const lease = check.lease;
+  if (!lease) return null;
+
+  const { deductionPct, coveragePct } = leaseRates(lease);
+  const years = Math.floor(lease.leaseMonths / 12);
+  const restMonths = lease.leaseMonths % 12;
+  const leaseLeft = years > 0 ? `${years} yr${restMonths ? ` ${restMonths} mo` : ""}` : `${restMonths} mo`;
+
+  return (
+    <Section title="Lease rental discounting" subtitle="Rent, lease left and the property behind it">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 sm:grid-cols-3">
+        <Field
+          label="Monthly rent"
+          value={formatRupees(lease.rent)}
+          hint={`${formatRupees(lease.annualRent)} a year`}
+        />
+        <Field
+          label="Lease left"
+          value={leaseLeft}
+          hint="The loan cannot outrun the lease"
+        />
+        <Field
+          label="Net rent"
+          value={formatRupees(lease.netRent)}
+          hint={`After a ${deductionPct}% deduction`}
+        />
+        <Field
+          label="Supported EMI"
+          value={formatRupees(lease.supportedEmi)}
+          hint={`${coveragePct}% of the net rent`}
+        />
+        <Field label="Property market value" value={formatRupees(lease.propertyValue)} />
+        <Field
+          label="LTV applied"
+          value={`${Math.round(lease.ltv * 100)}%`}
+          hint="Share of the value the bank funds"
+        />
       </dl>
     </Section>
   );
