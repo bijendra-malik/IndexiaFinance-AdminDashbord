@@ -483,7 +483,7 @@ const EligibilityChecks = () => {
     {
       label: "Not eligible",
       value: count(summary.notEligible),
-      sub: "Stopped by income, age or limit rules",
+      sub: "Stopped by credit score, income, age or limit rules",
       icon: XCircle,
       color: "#be123c",
       tint: "#fff1f2",
