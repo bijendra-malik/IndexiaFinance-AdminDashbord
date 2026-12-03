@@ -30,7 +30,7 @@ import {
   type EligibilityProductRow,
   type EligibleFilter,
 } from "../../api/eligibilityChecks";
-import { listSummary, monthlyFigureLabel } from "./checkBreakdown";
+import { collectsOccupation, listSummary, monthlyFigureLabel } from "./checkBreakdown";
 import { KpiCard, Panel } from "../dashboard/components/DashboardCards";
 import TeamWorkBoard from "./TeamWorkBoard";
 import {
@@ -952,7 +952,9 @@ const EligibilityChecks = () => {
                       <p className="font-semibold text-slate-700">
                         {check.age !== null ? `${check.age} yrs` : "—"}
                       </p>
-                      <p className="text-slate-400">{check.occupation || "—"}</p>
+                      {collectsOccupation(check) && check.occupation && (
+                        <p className="text-slate-400">{check.occupation}</p>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <span className="inline-flex rounded-full bg-[rgba(6,106,156,0.08)] px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[rgb(6,106,156)]">
