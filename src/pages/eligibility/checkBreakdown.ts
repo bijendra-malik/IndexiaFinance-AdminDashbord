@@ -144,28 +144,23 @@ Home aur LAP ka formula — saved check ke numbers se, taaki admin wahi rule
 dekhe jo engine ne lagaya: income par FOIR, phir property value par LTV cap.
 */
 export const loanFormula = (check: EligibilityCheck): string | null => {
+  const property = check.home ?? check.property;
+  if (!property) return null;
+
   const foir = check.foirPercent ?? 70;
-  const tenurePart =
+  const tenure =
     check.roi !== null && check.tenureMonths !== null
       ? `, at ${check.roi}% p.a. over ${check.tenureMonths} months`
       : "";
+  /* Rent aur existing loan sirf LAP ke property block me aate hain. */
+  const rent = check.property && check.property.rentCounted > 0 ? " + 75% of the rent" : "";
+  const ltv = property.ltvPercent !== null ? ` × ${property.ltvPercent}% LTV` : "";
+  const existing =
+    check.property && check.property.existingLoan > 0
+      ? `, less the ${formatRupees(check.property.existingLoan)} already borrowed against it`
+      : "";
 
-  if (check.home) {
-    return `Loan = smaller of the loan whose EMI fits ${foir}% of counted income${tenurePart} and ${check.home.ltvPercent || 90}% of the property's market value.`;
-  }
-
-  const property = check.property;
-  if (property) {
-    const rentPart = property.rentCounted > 0 ? " + 75% of the rent" : "";
-    const ltvPart = property.ltvPercent ? `${property.ltvPercent}% of` : "the LTV applied to";
-    const existingPart =
-      property.existingLoan > 0
-        ? `, less the ${formatRupees(property.existingLoan)} already borrowed against it`
-        : "";
-    return `Loan = smaller of the loan whose EMI fits ${foir}% of counted income${rentPart}${tenurePart} and ${ltvPart} the property's market value${existingPart}.`;
-  }
-
-  return null;
+  return `Loan = smaller of the loan whose EMI fits ${foir}% of counted income${rent}${tenure} and the property's market value${ltv}${existing}.`;
 };
 
 /** "How the amount was calculated" — numbered steps, by product. */

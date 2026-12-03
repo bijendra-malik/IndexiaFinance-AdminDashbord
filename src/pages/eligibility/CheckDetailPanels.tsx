@@ -386,7 +386,7 @@ export const PropertyPanel = ({ check }: { check: EligibilityCheck }) => {
             hint={propertyLtvBasis(property)}
           />
         )}
-        {property.usage.trim().toLowerCase() === "rented out" && (
+        {property.rentCounted > 0 && (
           <>
             <Field label="Monthly rent" value={formatRupees(property.monthlyRent)} />
             <Field label="Rent counted (75%)" value={`+${formatRupees(property.rentCounted)}`} />
