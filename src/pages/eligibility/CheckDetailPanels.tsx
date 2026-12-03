@@ -20,6 +20,7 @@ import {
   BRAND_TEXT,
   checkPath,
   cityLabel,
+  creditBand,
   dateTime,
   initialsOf,
   percentOf,
@@ -195,27 +196,32 @@ export const ResultCard = ({ check }: { check: EligibilityCheck }) => (
 );
 
 /* Only fields the form actually asked for are shown — no 0 / default values. */
-export const SnapshotPanel = ({ check }: { check: EligibilityCheck }) => (
-  <Section title="Applicant snapshot" subtitle="What the applicant entered">
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-      {check.age !== null && <Field label="Age" value={`${check.age} yrs`} />}
-      {check.creditScore > 0 && (
-        <Field
-          label="Credit score"
-          value={String(Math.round(check.creditScore))}
-          hint={check.creditScore >= 750 ? "Strong" : "Below 750"}
-        />
-      )}
-      {collectsOccupation(check) && check.occupation && (
-        <Field label="Occupation" value={check.occupation} />
-      )}
-      {check.monthlyIncome > 0 && (
-        <Field label="Monthly income" value={formatRupees(check.monthlyIncome)} />
-      )}
-      {check.product && <Field label="Product code" value={check.product} />}
-    </dl>
-  </Section>
-);
+export const SnapshotPanel = ({ check }: { check: EligibilityCheck }) => {
+  const band = check.creditScore > 0 ? creditBand(check.creditScore) : null;
+
+  return (
+    <Section title="Applicant snapshot" subtitle="What the applicant entered">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+        {check.age !== null && <Field label="Age" value={`${check.age} yrs`} />}
+        {band && (
+          <Field
+            label="Credit score"
+            value={String(Math.round(check.creditScore))}
+            hint={band.label}
+            hintTone={band.stop ? "warning" : "muted"}
+          />
+        )}
+        {collectsOccupation(check) && check.occupation && (
+          <Field label="Occupation" value={check.occupation} />
+        )}
+        {check.monthlyIncome > 0 && (
+          <Field label="Monthly income" value={formatRupees(check.monthlyIncome)} />
+        )}
+        {check.product && <Field label="Product code" value={check.product} />}
+      </dl>
+    </Section>
+  );
+};
 
 export const BreakdownPanel = ({ check }: { check: EligibilityCheck }) => {
   const incomeModel = hasIncomeModel(check);
