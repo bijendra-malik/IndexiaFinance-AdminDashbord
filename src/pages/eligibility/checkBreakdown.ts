@@ -1,4 +1,8 @@
-import { formatRupees, type EligibilityCheck } from "../../api/eligibilityChecks";
+import {
+  formatRupees,
+  type EligibilityCheck,
+  type EligibilityLease,
+} from "../../api/eligibilityChecks";
 
 /*
 ==========================================
@@ -33,10 +37,15 @@ export const hasIncomeModel = (check: EligibilityCheck): boolean =>
 export const collectsOccupation = (check: EligibilityCheck): boolean =>
   check.family === "term";
 
-/* What the monthly figure means: EMI where income is tested, interest at full
-   draw on limits that are not repaid in EMIs (working capital, OD/CC). */
+/* LRD rent discount karke EMI me repay hota hai — income test nahi, par figure
+   EMI hi hai. Working capital / OD-CC limits EMI me repay nahi hoti. */
+export const paysEmi = (check: EligibilityCheck): boolean =>
+  hasIncomeModel(check) || check.lease !== null;
+
+/* What the monthly figure means: EMI where the loan is repaid in EMIs, interest
+   at full draw on limits that are not (working capital, OD/CC). */
 export const monthlyFigureLabel = (check: EligibilityCheck): string =>
-  hasIncomeModel(check) ? "EMI" : "Interest";
+  paysEmi(check) ? "EMI" : "Interest";
 
 /* List rows: income products show income / EMI, the rest show the cap that
    decided the limit instead of a row of zeros the record never used. */
@@ -57,7 +66,7 @@ export const listSummary = (check: EligibilityCheck): { primary: string; seconda
     primary: check.binding || "Indicative limit",
     secondary:
       monthly !== null && monthly > 0
-        ? `Interest ${formatRupees(monthly)}/mo`
+        ? `${monthlyFigureLabel(check)} ${formatRupees(monthly)}/mo`
         : "Turnover / asset based",
   };
 };
@@ -67,6 +76,7 @@ const CAP_HINTS: Record<string, string> = {
   asset: "Property value × sanctioned LTV",
   dscr: "Sized from the rent / cash flow at a 1.25× DSCR",
   foir: "Income × FOIR, less the EMIs already running",
+  lease: "Present value of the covered net rent over the remaining lease",
 };
 
 const incomeSteps = (check: EligibilityCheck): BreakdownStep[] => {
@@ -139,11 +149,51 @@ const capSteps = (check: EligibilityCheck): BreakdownStep[] =>
     hint: CAP_HINTS[cap.key],
   }));
 
+/* LRD ka deduction aur coverage engine ke lease block se, saved numbers par. */
+export const leaseRates = (lease: EligibilityLease) => ({
+  deductionPct: lease.rent > 0 ? Math.round((1 - lease.netRent / lease.rent) * 100) : 0,
+  coveragePct: lease.netRent > 0 ? Math.round((lease.supportedEmi / lease.netRent) * 100) : 0,
+});
+
+/* LRD ke steps sirf rent ke inputs hain — dono caps CapsPanel me alag dikhte hain,
+   warna wahi number do jagah repeat hota. */
+const leaseSteps = (lease: EligibilityLease): BreakdownStep[] => {
+  const { deductionPct, coveragePct } = leaseRates(lease);
+  return [
+    {
+      label: "Monthly rent",
+      value: formatRupees(lease.rent),
+      hint: `${formatRupees(lease.annualRent)} a year`,
+    },
+    {
+      label: "Net rent",
+      value: formatRupees(lease.netRent),
+      hint: `After a ${deductionPct}% deduction`,
+    },
+    {
+      label: "Supported EMI",
+      value: formatRupees(lease.supportedEmi),
+      hint: `${coveragePct}% of the net rent`,
+    },
+  ];
+};
+
 /*
-Home aur LAP ka formula — saved check ke numbers se, taaki admin wahi rule
-dekhe jo engine ne lagaya: income par FOIR, phir property value par LTV cap.
+Home, LAP aur LRD ka formula — saved check ke numbers se, taaki admin wahi rule
+dekhe jo engine ne lagaya: income par FOIR ya rent discount, phir property
+value par LTV cap.
 */
 export const loanFormula = (check: EligibilityCheck): string | null => {
+  const lease = check.lease;
+  if (lease) {
+    const { deductionPct, coveragePct } = leaseRates(lease);
+    const tenure =
+      check.roi !== null && check.tenureMonths !== null
+        ? ` at ${check.roi}% p.a. over ${check.tenureMonths} months`
+        : "";
+    return `Loan = smaller of the present value of ${coveragePct}% of the net rent (${deductionPct}% deducted from the rent) over the remaining lease${tenure} and the property's market value × ${Math.round(lease.ltv * 100)}% LTV.`;
+  }
+
   const property = check.home ?? check.property;
   if (!property) return null;
 
@@ -166,7 +216,11 @@ export const loanFormula = (check: EligibilityCheck): string | null => {
 /** "How the amount was calculated" — numbered steps, by product. */
 export const calculationSteps = (check: EligibilityCheck): BreakdownStep[] => {
   const incomeModel = hasIncomeModel(check);
-  const steps = incomeModel ? incomeSteps(check) : capSteps(check);
+  const steps = check.lease
+    ? leaseSteps(check.lease)
+    : incomeModel
+      ? incomeSteps(check)
+      : capSteps(check);
 
   steps.push({
     label: incomeModel ? "Loan sanctioned capacity" : "Indicative amount",

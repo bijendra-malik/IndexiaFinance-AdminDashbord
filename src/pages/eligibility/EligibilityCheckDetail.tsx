@@ -19,6 +19,7 @@ import {
   CommercialPanel,
   DecisionCard,
   HomePanel,
+  LeasePanel,
   PropertyPanel,
   RecordPanel,
   ResultCard,
@@ -171,6 +172,7 @@ const EligibilityCheckDetail = () => {
               )}
               <HomePanel check={check} />
               <PropertyPanel check={check} />
+              <LeasePanel check={check} />
             </div>
 
             <div className="space-y-4">
