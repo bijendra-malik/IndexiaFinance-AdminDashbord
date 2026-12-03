@@ -38,6 +38,19 @@ const cityNameOf = (value: string) =>
 
 export const cityLabel = (value: string) => cityNameOf(value) || "—";
 
+/*
+Credit score bands: the floor stops the estimate, while the three bands above
+it only label the 70% FOIR the engine applies to every one of them.
+*/
+export const CREDIT_FLOOR = 650;
+
+export const creditBand = (score: number): { label: string; stop: boolean } => {
+  if (score >= 750) return { label: "750 and above · excellent", stop: false };
+  if (score >= 700) return { label: "700 to 749 · good", stop: false };
+  if (score >= CREDIT_FLOOR) return { label: "650 to 699 · fair", stop: false };
+  return { label: `Below ${CREDIT_FLOOR} · no estimate`, stop: true };
+};
+
 const PROPERTY_LTV_BASE: Record<string, number> = {
   Residential: 80,
   Commercial: 70,
