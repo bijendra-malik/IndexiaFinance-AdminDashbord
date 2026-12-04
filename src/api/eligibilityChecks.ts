@@ -61,16 +61,37 @@ export interface EligibilityCommercial {
   coApplicantIncome: number;
 }
 
+/** Credit block from the engine — the band and FOIR cap it actually applied. */
+export interface EligibilityCredit {
+  score: number;
+  /** Band sentence the website showed, e.g. "700 to 749, good". */
+  band: string;
+  /** FOIR cap as the engine took it (0.7 = 70%). */
+  foirCap: number;
+}
+
+/** FOIR figures the engine computed (used is a fraction of income). */
+export interface EligibilityFoir {
+  used: number;
+  headroom: number;
+  income: number;
+  existing: number;
+}
+
 export interface EligibilityCheck {
   id: string;
   checkNo: string;
   name: string;
   mobile: string;
   email: string;
+  /** Date of birth the applicant entered (ISO string); null when not asked. */
+  dateOfBirth: string | null;
   age: number | null;
   occupation: string;
   /** Product code (personal_loan) — the filter/list runs on this. */
   product: string;
+  /** Short product key (personal) — the slug the website used. */
+  productKey: string;
   productLabel: string;
   family: string;
   monthlyIncome: number;
@@ -78,6 +99,10 @@ export interface EligibilityCheck {
   annualIncome: number;
   /** Credit score the applicant entered in the calculator — the FOIR band comes from it. */
   creditScore: number;
+  /** Engine's credit block: the band and FOIR cap it applied (null on old rows). */
+  credit: EligibilityCredit | null;
+  /** Engine's FOIR block (null on products without an income model). */
+  foir: EligibilityFoir | null;
   /** Property detail for Loan Against Property; null on the other products. */
   property: EligibilityProperty | null;
   /** Home-loan asset snapshot; null on the other products. */
@@ -97,7 +122,18 @@ export interface EligibilityCheck {
   roi: number | null;
   tenureMonths: number | null;
   maxLoanAmount: number | null;
-  emi: number | null;
+  /**
+   * Ek hi monthly figure. API `monthly` aur `emi` dono me wahi number bhejta tha
+   * (₹62,996), isliye dashboard ek hi field rakhta hai — `monthly` pehle, warna
+   * `emi`, taaki purane record bhi padh le.
+   */
+  monthlyEmi: number | null;
+  /** The headline the website showed — same number as maxLoanAmount (gold: per gram). */
+  headline: number | null;
+  headlineLabel: string;
+  monthlyLabel: string;
+  /** Machine decision string ("eligible") — mirrors the boolean. */
+  decision: string;
   eligible: boolean;
   reason: string | null;
   /** Machine-readable rule that stopped the check (null when eligible). */
@@ -227,8 +263,30 @@ const toCommercial = (value: unknown): EligibilityCommercial | null => {
   };
 };
 
+const toCredit = (value: unknown): EligibilityCredit | null => {
+  if (value === null || value === undefined || typeof value !== "object") return null;
+  const item = recordOf(value);
+  const score = asNumber(item.score);
+  const band = asText(item.band);
+  const foirCap = asNumber(item.foirCap);
+  if (score <= 0 && !band && foirCap <= 0) return null;
+  return { score, band, foirCap };
+};
+
+const toFoir = (value: unknown): EligibilityFoir | null => {
+  if (value === null || value === undefined || typeof value !== "object") return null;
+  const item = recordOf(value);
+  return {
+    used: asNumber(item.used),
+    headroom: asNumber(item.headroom),
+    income: asNumber(item.income),
+    existing: asNumber(item.existing),
+  };
+};
+
 const toCheck = (value: unknown): EligibilityCheck => {
   const item = recordOf(value);
+  const productData = recordOf(item.productData);
   return {
     id: asText(item.id ?? item._id),
     checkNo: asText(item.checkNo),
@@ -236,16 +294,20 @@ const toCheck = (value: unknown): EligibilityCheck => {
     mobile: asText(item.mobile),
     email: asText(item.email),
     age: asNumberOrNull(item.age),
+    dateOfBirth: asDate(item.dateOfBirth),
     occupation: asText(item.occupation),
     product: asText(item.product),
+    productKey: asText(item.productKey),
     productLabel: asText(item.productLabel) || "—",
     monthlyIncome: asNumber(item.monthlyIncome),
     annualIncome: asNumber(item.annualIncome),
     creditScore: asNumber(item.creditScore),
+    credit: toCredit(productData.credit),
+    foir: toFoir(productData.foir),
     property: toProperty(item.property),
     home: toHome(item.home),
     commercial: toCommercial(item.commercial),
-    lease: toLease(recordOf(item.productData).lease),
+    lease: toLease(productData.lease),
     existingEmi: asNumber(item.existingEmi),
     netIncome: asNumber(item.netIncome),
     foirPercent: asNumberOrNull(item.foirPercent),
@@ -256,7 +318,11 @@ const toCheck = (value: unknown): EligibilityCheck => {
     roi: asNumberOrNull(item.roi),
     tenureMonths: asNumberOrNull(item.tenureMonths),
     maxLoanAmount: asNumberOrNull(item.maxLoanAmount),
-    emi: asNumberOrNull(item.emi),
+    monthlyEmi: asNumberOrNull(item.monthly ?? item.emi),
+    headline: asNumberOrNull(item.headline),
+    headlineLabel: asText(item.headlineLabel),
+    monthlyLabel: asText(item.monthlyLabel),
+    decision: asText(item.decision),
     eligible: Boolean(item.eligible),
     reason: asText(item.reason) || null,
     reasonCode: asText(item.reasonCode) || null,
