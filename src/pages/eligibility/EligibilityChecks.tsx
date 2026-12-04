@@ -988,9 +988,9 @@ const EligibilityChecks = () => {
                       <p className="font-semibold text-slate-800">
                         {check.eligible ? formatRupees(check.maxLoanAmount) : "—"}
                       </p>
-                      {check.emi !== null && (
+                      {check.monthlyEmi !== null && (
                         <p className="text-[11px] text-slate-400">
-                          {monthlyFigureLabel(check)} {formatRupees(check.emi)}/mo
+                          {monthlyFigureLabel(check)} {formatRupees(check.monthlyEmi)}/mo
                         </p>
                       )}
                     </td>
