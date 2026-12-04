@@ -21,6 +21,7 @@ import {
   checkPath,
   cityLabel,
   creditBand,
+  dateOnly,
   dateTime,
   initialsOf,
   percentOf,
@@ -30,10 +31,14 @@ import {
 import {
   calculationSteps,
   collectsOccupation,
+  foirCapPercent,
   hasIncomeModel,
   leaseRates,
   loanFormula,
   paysEmi,
+  sentenceList,
+  tenureText,
+  totalInterest,
 } from "./checkBreakdown";
 import { Field, Metric, Section } from "./eligibilityDetailParts";
 
@@ -130,84 +135,144 @@ export const ApplicantHeader = ({
   </div>
 );
 
-export const ResultCard = ({ check }: { check: EligibilityCheck }) => (
-  <section
-    className={`relative overflow-hidden rounded-2xl border p-5 shadow-sm lg:col-span-2 ${
-      check.eligible ? "border-emerald-200 bg-emerald-50/50" : "border-rose-200 bg-rose-50/50"
-    }`}
-  >
-    <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
-      {check.eligible ? "Eligible up to" : "Why it stopped"}
+const ResultTile = ({ label, value }: { label: string; value: string }) => (
+  <div className="rounded-xl bg-emerald-50/80 px-3.5 py-2.5 ring-1 ring-emerald-100">
+    <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-700">
+      {label}
     </p>
-    <p
-      className={`mt-1 text-3xl font-bold tracking-tight tabular-nums ${
-        check.eligible ? "text-emerald-800" : "text-rose-800"
+    <p className="mt-0.5 text-sm font-bold tabular-nums text-slate-900">{value}</p>
+  </div>
+);
+
+/*
+Website ka result card bilkul wahi fields dikhata hai, isliye dashboard bhi wahi
+order rakhta hai: bank/NBFC badge → approx amount + rate/tenure → eligibility,
+monthly EMI, total interest → "Based on …" line. Har number saved check se aata
+hai (interest = EMI × tenure − principal), dashboard ka apna koi andaaza nahi.
+*/
+export const ResultCard = ({ check }: { check: EligibilityCheck }) => {
+  const headline = check.headline ?? check.maxLoanAmount;
+  const monthly = check.monthlyEmi;
+  const monthlyLabel = check.monthlyLabel || (paysEmi(check) ? "Monthly EMI" : "Interest");
+  const interest = totalInterest(check);
+  const tenure = tenureText(check.tenureMonths);
+
+  /* Wahi footnote jo website par card ke neeche aata hai. */
+  const basis: string[] = [];
+  if (check.monthlyIncome > 0) {
+    basis.push(`${formatRupees(check.monthlyIncome)} monthly net income`);
+  }
+  if (hasIncomeModel(check)) basis.push(`${formatRupees(check.existingEmi)} of EMIs`);
+  if (check.creditScore > 0) basis.push(`a credit score of ${Math.round(check.creditScore)}`);
+
+  return (
+    <section
+      className={`overflow-hidden rounded-2xl border bg-white shadow-sm lg:col-span-2 ${
+        check.eligible ? "border-emerald-200" : "border-rose-200"
       }`}
     >
-      {check.eligible ? formatRupees(check.maxLoanAmount) : check.reason || "Not eligible"}
-    </p>
-    <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600">
-      {check.message || "No message was stored for this check."}
-    </p>
+      <div
+        className="px-5 py-5 text-white sm:px-6"
+        style={{
+          background: check.eligible
+            ? BRAND
+            : "linear-gradient(135deg, rgb(159,18,57), rgb(190,24,93))",
+        }}
+      >
+        <span className="inline-flex rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] ring-1 ring-white/25">
+          {check.eligible ? "A bank or NBFC may offer" : "Not eligible"}
+        </span>
 
-    {check.reasonCode && (
-      <span className="mt-2 inline-flex rounded-md bg-white px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-rose-700 ring-1 ring-rose-200">
-        {reasonCodeLabel(check.reasonCode)}
-      </span>
-    )}
-
-    {check.suggestions.length > 0 && (
-      <div className="mt-3 rounded-xl bg-white/70 px-3.5 py-3 ring-1 ring-white">
-        <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
-          What the applicant was told
+        <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.14em] text-white/75">
+          {check.eligible ? check.headlineLabel || "Approx." : "Why it stopped"}
         </p>
-        <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate-600">
-          {check.suggestions.map((suggestion) => (
-            <li key={suggestion}>{suggestion}</li>
-          ))}
-        </ul>
+        <p className="mt-0.5 text-4xl font-extrabold tracking-tight tabular-nums">
+          {check.eligible ? formatRupees(headline) : check.reason || "Not eligible"}
+        </p>
+        <p className="mt-1 text-xs font-semibold text-white/80">
+          {check.eligible
+            ? [check.roi !== null ? `${check.roi}% p.a.` : null, tenure]
+                .filter(Boolean)
+                .join(" · ") || "Rate and tenure shared by the lender"
+            : check.message || "No message was stored for this check."}
+        </p>
       </div>
-    )}
 
-    <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-      <Metric
-        label="ROI"
-        value={check.roi === null ? "On request" : `${check.roi}%`}
-        hint="p.a."
-      />
-      <Metric
-        label="Tenure"
-        value={check.tenureMonths === null ? "—" : `${check.tenureMonths} mo`}
-        hint="Repayment period"
-      />
-      <Metric
-        label={paysEmi(check) ? "Est. EMI" : "Interest"}
-        value={check.emi === null ? "—" : formatRupees(check.emi)}
-        hint={paysEmi(check) ? "Per month" : "At full draw"}
-      />
-      <Metric
-        label="Bounded by"
-        value={check.binding ?? "—"}
-        hint="Cap that decided the amount"
-        brand
-      />
-    </div>
-  </section>
-);
+      <div className="px-5 py-4 sm:px-6">
+        <div className="grid gap-2.5 sm:grid-cols-3">
+          <ResultTile label="Your eligibility" value={formatRupees(headline)} />
+          <ResultTile
+            label={monthlyLabel}
+            value={monthly === null ? "—" : formatRupees(monthly)}
+          />
+          {interest !== null && (
+            <ResultTile label="Total interest" value={formatRupees(interest)} />
+          )}
+        </div>
+
+        {basis.length > 0 && (
+          <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
+            Based on {sentenceList(basis)}.
+          </p>
+        )}
+
+        {check.eligible && check.message && (
+          <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{check.message}</p>
+        )}
+
+        {check.reasonCode && (
+          <span className="mt-2 inline-flex rounded-md bg-rose-50 px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wide text-rose-700 ring-1 ring-rose-200">
+            {reasonCodeLabel(check.reasonCode)}
+          </span>
+        )}
+
+        {check.suggestions.length > 0 && (
+          <div className="mt-3 rounded-xl bg-slate-50 px-3.5 py-3 ring-1 ring-slate-200">
+            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+              What the applicant was told
+            </p>
+            <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate-600">
+              {check.suggestions.map((suggestion) => (
+                <li key={suggestion}>{suggestion}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {check.binding && (
+          <div className="mt-3.5">
+            <Metric
+              label="Bounded by"
+              value={check.binding}
+              hint="Cap that decided the amount"
+              brand
+            />
+          </div>
+        )}
+      </div>
+    </section>
+  );
+};
 
 /* Only fields the form actually asked for are shown — no 0 / default values. */
 export const SnapshotPanel = ({ check }: { check: EligibilityCheck }) => {
   const band = check.creditScore > 0 ? creditBand(check.creditScore) : null;
+  /* Band and FOIR cap as saved by the engine; the local label is only a fallback. */
+  const foirCap = foirCapPercent(check);
+  const bandHint = [check.credit?.band || band?.label, foirCap !== null ? `${foirCap}% FOIR cap` : ""]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <Section title="Applicant snapshot" subtitle="What the applicant entered">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+        {check.dateOfBirth && <Field label="Date of birth" value={dateOnly(check.dateOfBirth)} />}
         {check.age !== null && <Field label="Age" value={`${check.age} yrs`} />}
         {band && (
           <Field
             label="Credit score"
             value={String(Math.round(check.creditScore))}
-            hint={band.label}
+            hint={bandHint || undefined}
             warning={band.warning}
           />
         )}
@@ -267,7 +332,7 @@ export const BreakdownPanel = ({ check }: { check: EligibilityCheck }) => {
 
       {check.foirIncome > 0 && (
         <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-400">
-          Max EMI = FOIR income × {check.foirPercent ?? 70}% · EMI headroom = Max EMI − existing
+          Max EMI = FOIR income × {foirCapPercent(check) ?? 70}% · EMI headroom = Max EMI − existing
           EMI.
           {check.property && check.property.rentCounted > 0 &&
             " In rented-out LAP, only 75% of the rent is added to counted income."}
@@ -602,7 +667,7 @@ export const CommercialPanel = ({ check }: { check: EligibilityCheck }) => {
             {formatRupees(check.maxLoanAmount)}
           </p>
           <p className="mt-0.5 text-[11px] text-slate-500">
-            {check.emi !== null ? `EMI ${formatRupees(check.emi)}` : "EMI —"}
+            {check.monthlyEmi !== null ? `EMI ${formatRupees(check.monthlyEmi)}` : "EMI —"}
             {tenureHint ? ` · ${tenureHint}` : ""}
           </p>
         </div>
@@ -625,6 +690,13 @@ export const RecordPanel = ({ check }: { check: EligibilityCheck }) => (
       <Field label="Check no." value={check.checkNo || "—"} />
       <Field label="Checked at" value={dateTime(check.checkedAt)} />
       <Field label="Product" value={check.productLabel} />
+      <Field label="Product key" value={check.productKey || check.product || "—"} />
+      {check.decision && (
+        <Field
+          label="Decision"
+          value={check.decision.replace(/\b\w/g, (letter) => letter.toUpperCase())}
+        />
+      )}
       <Field label="Category" value={check.family || "—"} />
       <Field label="Source" value={check.source || "website"} />
       <div>
