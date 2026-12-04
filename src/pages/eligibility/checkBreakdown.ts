@@ -43,6 +43,12 @@ export const collectsOccupation = (check: EligibilityCheck): boolean =>
 export const paysEmi = (check: EligibilityCheck): boolean =>
   hasIncomeModel(check) || check.lease !== null || check.family === "gold";
 
+/* FOIR % the engine applied — the saved foirPercent wins, otherwise the credit
+   block's cap (0.7 = 70%). Both come from the record, never from a local guess. */
+export const foirCapPercent = (check: EligibilityCheck): number | null =>
+  check.foirPercent ??
+  (check.credit && check.credit.foirCap > 0 ? Math.round(check.credit.foirCap * 100) : null);
+
 /* What the monthly figure means: EMI where the loan is repaid in EMIs, interest
    at full draw on limits that are not (working capital, OD/CC). */
 export const monthlyFigureLabel = (check: EligibilityCheck): string =>
@@ -62,7 +68,7 @@ export const listSummary = (check: EligibilityCheck): { primary: string; seconda
     return { primary: `${formatRupees(check.monthlyIncome)}/mo`, secondary };
   }
 
-  const monthly = check.emi;
+  const monthly = check.monthlyEmi;
   return {
     primary: check.binding || "Indicative limit",
     secondary:
@@ -198,7 +204,7 @@ export const loanFormula = (check: EligibilityCheck): string | null => {
   const property = check.home ?? check.property;
   if (!property) return null;
 
-  const foir = check.foirPercent ?? 70;
+  const foir = foirCapPercent(check) ?? 70;
   const tenure =
     check.roi !== null && check.tenureMonths !== null
       ? `, at ${check.roi}% p.a. over ${check.tenureMonths} months`
@@ -213,6 +219,41 @@ export const loanFormula = (check: EligibilityCheck): string | null => {
 
   return `Loan = smaller of the loan whose EMI fits ${foir}% of counted income${rent}${tenure} and the property's market value${ltv}${existing}.`;
 };
+
+/*
+Website ka result card teen figure dikhata hai: eligibility, monthly EMI aur
+total interest. Interest API me nahi aata, par EMI × tenure − principal se exact
+nikalta hai (₹62,996 × 60 − ₹28,32,000 = ₹9,47,760), isliye ek hi jagah compute
+hota hai — dono page yahi use karein.
+*/
+export const totalInterest = (check: EligibilityCheck): number | null => {
+  /* Sirf EMI wale loans par: limits (working capital / OD-CC) me monthly figure
+     interest hota hai, wahan yeh formula galat number deta. */
+  if (!hasIncomeModel(check)) return null;
+  const principal = check.maxLoanAmount;
+  const monthly = check.monthlyEmi;
+  if (!principal || principal <= 0) return null;
+  if (monthly === null || monthly <= 0) return null;
+  if (!check.tenureMonths || check.tenureMonths <= 0) return null;
+  const interest = Math.round(monthly * check.tenureMonths - principal);
+  return interest > 0 ? interest : null;
+};
+
+/* "12% p.a. · 5 years" — tenure waise hi jaisa website headline ke neeche likhta hai. */
+export const tenureText = (months: number | null): string => {
+  if (!months || months <= 0) return "";
+  if (months % 12 === 0) {
+    const years = months / 12;
+    return `${years} year${years === 1 ? "" : "s"}`;
+  }
+  return `${months} months`;
+};
+
+/* "₹90,000 monthly net income, ₹0 of EMIs and a credit score of 700" */
+export const sentenceList = (items: string[]): string =>
+  items.length <= 1
+    ? (items[0] ?? "")
+    : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 
 /** "How the amount was calculated" — numbered steps, by product. */
 export const calculationSteps = (check: EligibilityCheck): BreakdownStep[] => {
