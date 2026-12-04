@@ -177,9 +177,9 @@ const CustomerEligibility = ({ mobile, email }: { mobile: string; email: string 
                     {check.eligible ? formatRupees(check.maxLoanAmount) : "—"}
                   </span>
                   <span className="block text-[10px] text-slate-400">
-                    {check.emi === null
+                    {check.monthlyEmi === null
                       ? "No EMI"
-                      : `${monthlyFigureLabel(check)} ${formatRupees(check.emi)}/mo`}
+                      : `${monthlyFigureLabel(check)} ${formatRupees(check.monthlyEmi)}/mo`}
                   </span>
                 </span>
 
