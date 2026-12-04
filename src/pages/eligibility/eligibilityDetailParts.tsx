@@ -40,13 +40,13 @@ export const Field = ({
   label,
   value,
   hint,
-  hintTone = "muted",
+  warning = false,
 }: {
   label: string;
   value: string;
   hint?: string;
-  /** "warning" marks a value that stopped the check (score under the floor). */
-  hintTone?: "muted" | "warning";
+  /** Marks a value that stopped the check (a score under the floor). */
+  warning?: boolean;
 }) => (
   <div>
     <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</dt>
@@ -54,7 +54,7 @@ export const Field = ({
     {hint && (
       <p
         className={`mt-0.5 text-[10px] leading-snug ${
-          hintTone === "warning" ? "font-semibold text-rose-600" : "text-slate-400"
+          warning ? "font-semibold text-rose-600" : "text-slate-400"
         }`}
       >
         {hint}

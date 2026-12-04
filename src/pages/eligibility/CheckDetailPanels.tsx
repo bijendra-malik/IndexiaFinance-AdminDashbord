@@ -208,7 +208,7 @@ export const SnapshotPanel = ({ check }: { check: EligibilityCheck }) => {
             label="Credit score"
             value={String(Math.round(check.creditScore))}
             hint={band.label}
-            hintTone={band.stop ? "warning" : "muted"}
+            warning={band.warning}
           />
         )}
         {collectsOccupation(check) && check.occupation && (
