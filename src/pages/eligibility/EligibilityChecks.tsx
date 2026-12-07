@@ -32,7 +32,7 @@ import {
 } from "../../api/eligibilityChecks";
 import { collectsOccupation, listSummary, monthlyFigureLabel } from "./checkBreakdown";
 import { KpiCard, Panel } from "../dashboard/components/DashboardCards";
-import TeamWorkBoard from "./TeamWorkBoard";
+
 import {
   BRAND,
   checkPath,
@@ -1084,11 +1084,6 @@ const EligibilityChecks = () => {
         )}
       </div>
 
-      {/* Team work — the eligibility page's other question: which admin did what */}
-      <div className="mt-5">
-        <TeamWorkBoard />
-      </div>
-
       {/* Delete confirm — deleting a record is permanent, so ask once */}
       {pendingDelete && (
         <div
@@ -1138,3 +1133,4 @@ const EligibilityChecks = () => {
 };
 
 export default EligibilityChecks;
+
