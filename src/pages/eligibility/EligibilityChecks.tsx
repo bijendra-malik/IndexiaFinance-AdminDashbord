@@ -315,6 +315,9 @@ const EligibilityChecks = () => {
   const [notice, setNotice] = useState("");
   /* Delete confirm modal — closed when null. */
   const [pendingDelete, setPendingDelete] = useState<EligibilityCheck | null>(null);
+  /* Bulk selection for delete */
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -452,6 +455,53 @@ const EligibilityChecks = () => {
     }
   };
 
+  /* Bulk selection handlers */
+  const toggleSelectAll = () => {
+    if (selectedIds.size === checks.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(checks.map((c) => c.id)));
+    }
+  };
+
+  const toggleSelect = (id: string) => {
+    const newSelected = new Set(selectedIds);
+    if (newSelected.has(id)) {
+      newSelected.delete(id);
+    } else {
+      newSelected.add(id);
+    }
+    setSelectedIds(newSelected);
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.size === 0) return;
+
+    setDeleting(true);
+    setError("");
+    
+    try {
+      await Promise.all(
+        Array.from(selectedIds).map((id) => deleteEligibilityCheck(id))
+      );
+      
+      setShowBulkDeleteConfirm(false);
+      setSelectedIds(new Set());
+      setNotice(`${selectedIds.size} check${selectedIds.size > 1 ? 's' : ''} deleted successfully.`);
+      
+      /* If all rows on page deleted, go back one page */
+      if (selectedIds.size === checks.length && page > 1) {
+        setPage((current) => current - 1);
+      } else {
+        refresh();
+      }
+    } catch (deleteError) {
+      setError(getApiErrorMessage(deleteError, "Could not delete selected checks."));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const pickProduct = (nextProduct: string) => {
     resetPage();
     setProduct(nextProduct);
@@ -527,15 +577,17 @@ const EligibilityChecks = () => {
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={refresh}
-          disabled={loading}
-          className="inline-flex items-center gap-2 self-start rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 sm:self-auto"
-        >
-          <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={loading}
+            className="inline-flex items-center gap-2 self-start rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 sm:self-auto"
+          >
+            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {notice && (
@@ -887,7 +939,36 @@ const EligibilityChecks = () => {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1080px] text-sm">
               <thead>
+                {selectedIds.size > 0 && (
+                  <tr className="border-b border-slate-200 bg-blue-50">
+                    <th colSpan={11} className="px-4 py-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-semibold text-slate-700">
+                          {selectedIds.size} item{selectedIds.size > 1 ? 's' : ''} selected
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setShowBulkDeleteConfirm(true)}
+                          disabled={deleting}
+                          className="inline-flex items-center gap-2 rounded-lg border border-rose-300 bg-rose-500 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-rose-600 disabled:opacity-50"
+                        >
+                          <Trash2 size={14} />
+                          Delete Selected
+                        </button>
+                      </div>
+                    </th>
+                  </tr>
+                )}
                 <tr className="border-b border-slate-100 bg-slate-50/90 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                  <th className="w-12 px-3 py-2.5">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.size === checks.length && checks.length > 0}
+                      onChange={toggleSelectAll}
+                      className="h-4 w-4 cursor-pointer rounded border-slate-300 text-blue-600 focus:ring-2 focus:ring-blue-500"
+                      aria-label="Select all checks"
+                    />
+                  </th>
                   <th className="w-14 px-5 py-2.5">S.No.</th>
                   <th className="px-4 py-2.5">Applicant</th>
                   <th className="px-4 py-2.5">Contact</th>
@@ -904,13 +985,28 @@ const EligibilityChecks = () => {
                 {checks.map((check, index) => (
                   <tr
                     key={check.id}
-                    onClick={() => openCheck(check)}
-                    className="cursor-pointer align-top transition hover:bg-slate-50/70"
+                    className="align-top transition hover:bg-slate-50/70"
                   >
-                    <td className="px-5 py-3 text-[11px] font-semibold text-slate-400">
+                    <td className="px-3 py-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(check.id)}
+                        onChange={(e) => {
+                          e.stopPropagation();
+                          toggleSelect(check.id);
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="h-4 w-4 cursor-pointer rounded border-slate-300 text-blue-600 focus:ring-2 focus:ring-blue-500"
+                        aria-label={`Select ${check.name || 'check'}`}
+                      />
+                    </td>
+                    <td 
+                      className="px-5 py-3 text-[11px] font-semibold text-slate-400 cursor-pointer"
+                      onClick={() => openCheck(check)}
+                    >
                       {(currentPage - 1) * PAGE_SIZE + index + 1}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 cursor-pointer" onClick={() => openCheck(check)}>
                       <div className="flex items-center gap-2.5">
                         <span
                           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
@@ -929,7 +1025,7 @@ const EligibilityChecks = () => {
                         </span>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-slate-600">
+                    <td className="px-4 py-3 cursor-pointer" onClick={() => openCheck(check)}>
                       <a
                         href={`tel:${check.mobile}`}
                         onClick={(event) => event.stopPropagation()}
@@ -948,7 +1044,7 @@ const EligibilityChecks = () => {
                         </a>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-[11px] text-slate-600">
+                    <td className="px-4 py-3 text-[11px] text-slate-600 cursor-pointer" onClick={() => openCheck(check)}>
                       <p className="font-semibold text-slate-700">
                         {check.age !== null ? `${check.age} yrs` : "—"}
                       </p>
@@ -956,16 +1052,16 @@ const EligibilityChecks = () => {
                         <p className="text-slate-400">{check.occupation}</p>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 cursor-pointer" onClick={() => openCheck(check)}>
                       <span className="inline-flex rounded-full bg-[rgba(6,106,156,0.08)] px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[rgb(6,106,156)]">
                         {check.productLabel}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-[11px] text-slate-600">
+                    <td className="px-4 py-3 text-[11px] text-slate-600 cursor-pointer" onClick={() => openCheck(check)}>
                       <p className="font-semibold text-slate-700">{listSummary(check).primary}</p>
                       <p className="text-slate-400">{listSummary(check).secondary}</p>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 cursor-pointer" onClick={() => openCheck(check)}>
                       {check.eligible ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
                           <BadgeCheck size={12} /> Eligible
@@ -984,7 +1080,7 @@ const EligibilityChecks = () => {
                         </p>
                       )}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td className="px-4 py-3 whitespace-nowrap cursor-pointer" onClick={() => openCheck(check)}>
                       <p className="font-semibold text-slate-800">
                         {check.eligible ? formatRupees(check.maxLoanAmount) : "—"}
                       </p>
@@ -994,7 +1090,7 @@ const EligibilityChecks = () => {
                         </p>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 cursor-pointer" onClick={() => openCheck(check)}>
                       <Pricing check={check} />
                     </td>
                     <td className="px-5 py-3 text-right">
@@ -1123,6 +1219,60 @@ const EligibilityChecks = () => {
               >
                 {deleting ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
                 {deleting ? "Deleting…" : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Delete Confirmation Modal */}
+      {showBulkDeleteConfirm && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={() => !deleting && setShowBulkDeleteConfirm(false)}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Delete selected checks"
+            className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+              <Trash2 size={24} />
+            </span>
+            <h2 className="mt-4 text-lg font-bold text-slate-900">
+              Delete {selectedIds.size} check{selectedIds.size > 1 ? 's' : ''}?
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">
+              You are about to permanently delete <span className="font-semibold">{selectedIds.size}</span> eligibility check{selectedIds.size > 1 ? 's' : ''}. This action cannot be undone.
+            </p>
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setShowBulkDeleteConfirm(false)}
+                disabled={deleting}
+                className="flex-1 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBulkDelete()}
+                disabled={deleting}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-60"
+              >
+                {deleting ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 size={16} />
+                    Delete All
+                  </>
+                )}
               </button>
             </div>
           </div>
