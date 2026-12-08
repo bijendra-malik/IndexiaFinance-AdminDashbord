@@ -1,4 +1,5 @@
 import type { EligibilityCheck } from "../../api/eligibilityChecks";
+import { paysEmi } from "./checkBreakdown";
 
 /*
 ==========================================
@@ -126,7 +127,7 @@ export const reasonCodeLabel = (code: string) =>
 All checks of one client — same mobile or email = same client. So the list shows
 one row instead of Ravi Kumar's 15, with all his checks inside.
 */
-type ClientGroup = {
+export type ClientGroup = {
   key: string;
   name: string;
   mobile: string;
@@ -172,6 +173,34 @@ export const groupChecksByClient = (checks: EligibilityCheck[]): ClientGroup[] =
   }
 
   return [...groups.values()];
+};
+
+/* Small money label in the income / EMI sub-lines — "EMI ₹10K · Net ₹90K". */
+export const compactRupees = (value: number): string => {
+  if (!value) return "₹0";
+  if (value >= 100000) {
+    const lakhs = value / 100000;
+    return `₹${lakhs.toFixed(lakhs % 1 === 0 ? 0 : 1)}L`;
+  }
+  if (value >= 1000) return `₹${Math.round(value / 1000)}K`;
+  return `₹${Math.round(value)}`;
+};
+
+/*
+Max loan for every row — eligible or not. The saved amount wins; when a
+rejected check kept no amount but did save the EMI, rate and tenure, the
+principal is derived from that EMI with the same amortisation formula.
+*/
+export const loanAmountOf = (check: EligibilityCheck): number | null => {
+  if (check.maxLoanAmount !== null && check.maxLoanAmount > 0) return check.maxLoanAmount;
+  if (!paysEmi(check)) return null;
+
+  const { monthlyEmi, roi, tenureMonths } = check;
+  if (!monthlyEmi || !roi || !tenureMonths) return null;
+
+  const monthlyRate = roi / 12 / 100;
+  const growth = Math.pow(1 + monthlyRate, tenureMonths);
+  return Math.round((monthlyEmi * (growth - 1)) / (monthlyRate * growth));
 };
 
 /** Makes a route-safe path from the client key (mobile / email / name). */
