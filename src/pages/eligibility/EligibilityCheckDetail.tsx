@@ -1,30 +1,30 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { DollarSign, Loader2, Percent, TrendingUp, Wallet, XCircle } from "lucide-react";
+import { Loader2, XCircle } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import { useAuth } from "../../context/AuthContext";
 import { getApiErrorMessage } from "../../utils/apiError";
 import {
-  formatRupees,
   getEligibilityCheck,
   getEligibilityChecks,
   type EligibilityCheck,
 } from "../../api/eligibilityChecks";
 import { clientKeyOf, clientPath } from "./eligibilityUtils";
 import { DetailTopBar } from "./eligibilityDetailParts";
-import { totalInterest } from "./checkBreakdown";
 import {
   ActivityPanel,
   ApplicantHeader,
-  BreakdownPanel,
+  BindingPanel,
   CapsPanel,
   CommercialPanel,
   DecisionCard,
+  FinancialSummary,
+  FunnelPanel,
   HomePanel,
   LeasePanel,
+  OfferPanel,
   PropertyPanel,
   RecordPanel,
-  ResultCard,
   SnapshotPanel,
 } from "./CheckDetailPanels";
 
@@ -33,110 +33,15 @@ import {
 Eligibility check detail — /eligibility-checks/:checkId
 
 The whole truth for one record: who it was, what result came back, how the
-amount was calculated, and the same client's other checks. This file only loads
-data and wires the panels together — the calculation breakdown lives in
-`checkBreakdown.ts` and each section in its own panel.
+amount was calculated, and the same client's other checks.
+
+Layout is the underwriter view: applicant strip on top, the indicative offer
+next to the binding constraint, then the financial strip, the calculation
+funnel and the cap comparison. Snapshot, record meta, history and actions sit
+in the right rail. This file only loads data and places the panels — each
+section lives in `CheckDetailPanels.tsx`.
 ==========================================
 */
-
-/* Financial Summary Card - shows profit calculations */
-const FinancialSummaryCard = ({ check }: { check: EligibilityCheck }) => {
-  if (!check.eligible || !check.monthlyEmi || !check.tenureMonths || !check.maxLoanAmount) {
-    return null;
-  }
-
-  const principal = check.maxLoanAmount;
-  const monthlyEmi = check.monthlyEmi;
-  const tenure = check.tenureMonths;
-  const roi = check.roi ?? 0;
-
-  const totalPayment = monthlyEmi * tenure;
-  const interest = totalInterest(check) ?? 0;
-  const monthlyInterestIncome = interest / tenure;
-  const profitMargin = (interest / principal) * 100;
-
-  const metrics = [
-    {
-      label: "Total Payment",
-      value: formatRupees(totalPayment),
-      icon: Wallet,
-      color: "from-blue-500 to-blue-600",
-      bgColor: "bg-blue-50",
-      textColor: "text-blue-700",
-    },
-    {
-      label: "Total Interest",
-      value: formatRupees(interest),
-      icon: DollarSign,
-      color: "from-emerald-500 to-emerald-600",
-      bgColor: "bg-emerald-50",
-      textColor: "text-emerald-700",
-    },
-    {
-      label: "Monthly Interest Income",
-      value: formatRupees(monthlyInterestIncome),
-      icon: TrendingUp,
-      color: "from-purple-500 to-purple-600",
-      bgColor: "bg-purple-50",
-      textColor: "text-purple-700",
-    },
-    {
-      label: "Profit Margin",
-      value: `${profitMargin.toFixed(2)}%`,
-      icon: Percent,
-      color: "from-amber-500 to-amber-600",
-      bgColor: "bg-amber-50",
-      textColor: "text-amber-700",
-    },
-  ];
-
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">
-          Financial Summary
-        </h3>
-        <span className="rounded-full bg-gradient-to-r from-emerald-500 to-blue-500 px-3 py-1 text-xs font-bold text-white">
-          Profit Analysis
-        </span>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {metrics.map((metric) => {
-          const Icon = metric.icon;
-          return (
-            <div
-              key={metric.label}
-              className="group relative overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-4 transition-all hover:shadow-lg"
-            >
-              <div
-                className={`absolute right-0 top-0 h-20 w-20 -translate-y-8 translate-x-8 rounded-full bg-gradient-to-br ${metric.color} opacity-10 transition-transform group-hover:scale-150`}
-              />
-              <div className="relative">
-                <div className={`mb-2 inline-flex rounded-lg ${metric.bgColor} p-2`}>
-                  <Icon size={18} className={metric.textColor} />
-                </div>
-                <p className="text-xs font-semibold text-slate-500">{metric.label}</p>
-                <p className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
-                  {metric.value}
-                </p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="mt-4 rounded-lg bg-gradient-to-r from-slate-50 to-blue-50 p-3">
-        <p className="text-xs leading-relaxed text-slate-600">
-          <span className="font-semibold">Loan Details:</span> Principal of{" "}
-          {formatRupees(principal)} at {roi}% p.a. for {tenure} months generates{" "}
-          {formatRupees(interest)} interest income with a {profitMargin.toFixed(2)}% profit
-          margin.
-        </p>
-      </div>
-    </div>
-  );
-};
 
 const EligibilityCheckDetail = () => {
   const { checkId = "" } = useParams<{ checkId: string }>();
@@ -238,10 +143,7 @@ const EligibilityCheckDetail = () => {
         >
           <XCircle size={22} className="mx-auto text-rose-400" />
           <p className="mt-2 text-sm font-semibold text-rose-700">{error}</p>
-          <Link
-            to={listPath}
-            className="mt-2 inline-block text-xs font-semibold text-rose-700 underline"
-          >
+          <Link to={listPath} className="mt-2 inline-block text-xs font-semibold text-rose-700 underline">
             Back to all checks
           </Link>
         </div>
@@ -253,33 +155,39 @@ const EligibilityCheckDetail = () => {
             check={check}
             historyCount={history.length}
             clientHref={clientHref}
+            listPath={listPath}
           />
 
           <div className="grid gap-4 lg:grid-cols-3">
-            <ResultCard check={check} />
-            <SnapshotPanel check={check} />
-          </div>
-
-          {/* Financial Summary Card - Only show for eligible loans */}
-          {check.eligible && <FinancialSummaryCard check={check} />}
-
-          <div className="grid gap-4 lg:grid-cols-3">
             <div className="space-y-4 lg:col-span-2">
+              <div
+                className={`grid gap-4 ${
+                  check.binding ? "xl:grid-cols-[1.7fr_1fr]" : ""
+                }`}
+              >
+                <OfferPanel check={check} />
+                <BindingPanel check={check} />
+              </div>
+
+              <FinancialSummary check={check} />
+
               {check.commercial ? (
                 /* The whole commercial calculation in one panel: income first, LTV/DSCR caps separate. */
                 <CommercialPanel check={check} />
               ) : (
                 <>
-                  <BreakdownPanel check={check} />
+                  <FunnelPanel check={check} />
                   <CapsPanel check={check} />
                 </>
               )}
+
               <HomePanel check={check} />
               <PropertyPanel check={check} />
               <LeasePanel check={check} />
             </div>
 
             <div className="space-y-4">
+              <SnapshotPanel check={check} />
               <RecordPanel check={check} />
               <ActivityPanel
                 history={history}
@@ -288,7 +196,7 @@ const EligibilityCheckDetail = () => {
                 workspacePath={workspacePath}
                 clientHref={clientHref}
               />
-              <DecisionCard workspacePath={workspacePath} />
+              <DecisionCard workspacePath={workspacePath} clientHref={clientHref} />
             </div>
           </div>
         </div>

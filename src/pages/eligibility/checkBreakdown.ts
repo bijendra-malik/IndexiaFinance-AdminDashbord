@@ -86,6 +86,9 @@ const CAP_HINTS: Record<string, string> = {
   lease: "Present value of the covered net rent over the remaining lease",
 };
 
+/* What a cap measures — shown next to each bar in the cap comparison. */
+export const capHint = (key: string): string | null => CAP_HINTS[key] ?? null;
+
 const incomeSteps = (check: EligibilityCheck): BreakdownStep[] => {
   const steps: BreakdownStep[] = [];
 
