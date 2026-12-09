@@ -37,7 +37,6 @@ import {
   hasIncomeModel,
   leaseRates,
   sentenceList,
-  tenureText,
   totalInterest,
 } from "./checkBreakdown";
 import { Field, Section } from "./eligibilityDetailParts";
@@ -146,7 +145,7 @@ export const ApplicantHeader = ({
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
         <Link
           to={clientHref}
           className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[11.5px] font-semibold text-slate-700 transition hover:bg-slate-50"
@@ -167,7 +166,7 @@ export const ApplicantHeader = ({
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
             aria-expanded={menuOpen}
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-[11.5px] font-semibold text-slate-600 transition hover:bg-slate-50"
+            className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-[11.5px] font-semibold text-slate-600 transition hover:bg-slate-50"
           >
             Actions <ChevronDown size={12} className="text-slate-400" />
           </button>
@@ -231,21 +230,22 @@ export const OfferPanel = ({ check }: { check: EligibilityCheck }) => {
   }
 
   const basis: string[] = [];
-  if (check.monthlyIncome > 0) basis.push(`${formatRupees(check.monthlyIncome)} net income`);
+  if (check.monthlyIncome > 0) basis.push(`${formatRupees(check.monthlyIncome)} monthly net income`);
   if (hasIncomeModel(check)) basis.push(`${formatRupees(check.existingEmi)} existing EMIs`);
-  if (check.creditScore > 0) basis.push(`a ${Math.round(check.creditScore)} Credit Score`);
+  if (check.creditScore > 0) basis.push(`${Math.round(check.creditScore)} Credit Score`);
 
-  const tenure = [
-    tenureText(check.tenureMonths) ? `${tenureText(check.tenureMonths)} tenure` : null,
-    check.tenureMonths ? `(${check.tenureMonths} months)` : null,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  /* "11% p.a. · 10-Year Tenure (120 Months)" */
+  const tenure =
+    check.tenureMonths === null
+      ? null
+      : check.tenureMonths % 12 === 0
+        ? `${check.tenureMonths / 12}-Year Tenure (${check.tenureMonths} Months)`
+        : `${check.tenureMonths}-Month Tenure`;
 
   return (
     <section className="flex flex-col overflow-hidden rounded-xl bg-gradient-to-br from-[#0b6b5f] to-[#12a37f] px-5 py-5 text-white">
-      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/80">
-        Indicative Loan Offer Approved
+      <p className="text-[11px] font-semibold tracking-tight text-white/90">
+        Approved Indicative Loan Offer
       </p>
       <p className="mt-1.5 text-[34px] font-extrabold leading-none tracking-tight tabular-nums">
         {formatRupees(headline)}
@@ -258,17 +258,17 @@ export const OfferPanel = ({ check }: { check: EligibilityCheck }) => {
 
       <div className="mt-3.5 flex flex-wrap gap-1.5">
         {monthly !== null && (
-          <span className="rounded-md bg-white/12 px-2.5 py-1 text-[10.5px] font-semibold ring-1 ring-white/15">
+          <span className="rounded-md bg-black/15 px-2.5 py-1 text-[10px] font-semibold text-white/90">
             Monthly EMI: {formatRupees(monthly)}
           </span>
         )}
         {interest !== null && (
-          <span className="rounded-md bg-white/12 px-2.5 py-1 text-[10.5px] font-semibold ring-1 ring-white/15">
+          <span className="rounded-md bg-black/15 px-2.5 py-1 text-[10px] font-semibold text-white/90">
             Total Interest: {formatRupees(interest)}
           </span>
         )}
         {totalPayable !== null && (
-          <span className="rounded-md bg-white/12 px-2.5 py-1 text-[10.5px] font-semibold ring-1 ring-white/15">
+          <span className="rounded-md bg-black/15 px-2.5 py-1 text-[10px] font-semibold text-white/90">
             Total Payable: {formatRupees(totalPayable)}
           </span>
         )}
@@ -283,27 +283,39 @@ export const OfferPanel = ({ check }: { check: EligibilityCheck }) => {
   );
 };
 
-/** The cap that decided the amount, with the FOIR numbers behind it. */
+/** The cap that decided the amount, with the numbers behind it. */
 export const BindingPanel = ({ check }: { check: EligibilityCheck }) => {
   const foir = foirCapPercent(check);
 
   if (!check.binding) return null;
 
+  /* The largest cap that did not bind — what the loan could have reached. */
+  const otherCap = [...check.caps]
+    .filter((cap) => cap.label !== check.binding)
+    .sort((left, right) => right.value - left.value)[0];
+  const capped = check.maxLoanAmount;
+
+  /* A repayment-capacity binding is the FOIR rule winning over collateral. */
+  const byRepayment = /repay|foir|income/i.test(check.binding);
+
   return (
-    <section className="rounded-xl border border-amber-200 border-l-4 border-l-amber-400 bg-amber-50/70 px-4 py-4">
-      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-amber-700">
-        Binding constraint:
+    <section className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-4">
+      <p className="rounded-md bg-amber-100 px-2.5 py-1.5 text-[10.5px] font-bold text-amber-800">
+        <span className="uppercase tracking-[0.06em]">Binding constraint:</span> {check.binding}
       </p>
-      <p className="mt-1 text-[15px] font-bold leading-snug text-slate-900">{check.binding}</p>
-      <p className="mt-2 text-[11px] leading-relaxed text-slate-600">
-        The smallest cap decides the indicative amount.
-        {foir !== null && check.foirIncome > 0
-          ? ` FOIR ${foir}% applied on ${formatRupees(check.foirIncome)} counted income.`
-          : ""}
-        {check.existingEmi > 0
-          ? ` ${formatRupees(check.existingEmi)} of existing EMIs is deducted from the headroom.`
-          : ""}
+
+      <p className="mt-2.5 text-[11px] leading-relaxed text-slate-600">
+        {byRepayment && foir !== null
+          ? `Determined by debt-to-income limits (FOIR ${foir}%) rather than collateral value.`
+          : "The smallest cap decides the indicative amount."}
       </p>
+
+      {otherCap && capped !== null && otherCap.value > capped && (
+        <p className="mt-2 text-[11px] leading-relaxed text-slate-600">
+          {otherCap.label} was {formatRupees(otherCap.value)}, but {check.binding.toLowerCase()} capped
+          the loan at {formatRupees(capped)}.
+        </p>
+      )}
     </section>
   );
 };

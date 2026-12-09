@@ -16,6 +16,9 @@ only size and colours differ.
 ==========================================
 */
 
+/** 87.5 → "87.5%", 100 → "100%" — one format for every figure on this card. */
+const pctLabel = (value: number) => `${Math.round(value * 10) / 10}%`;
+
 /** One ring segment — a full track when no dash is given, else an arc. */
 const Arc = ({
   center,
@@ -45,6 +48,11 @@ const Arc = ({
   />
 );
 
+/**
+ * Two-segment ring: failed part first (from 12 o'clock), then the eligible
+ * part. `gap` is the white space between them, in degrees — 0 for the small
+ * product rings, 2.5 for the donut.
+ */
 const Ring = ({
   size,
   stroke,
@@ -53,7 +61,7 @@ const Ring = ({
   progress,
   className,
   label,
-  rest,
+  gap = 0,
   children,
 }: {
   size: number;
@@ -64,19 +72,32 @@ const Ring = ({
   progress: string;
   className: string;
   label?: string;
-  /** 0..1 failed part — its own arc with a small white gap when given. */
-  rest?: number;
+  gap?: number;
   children?: ReactNode;
 }) => {
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
-  const center = size / 2;
-  const GAP = 2.5; // degrees of white between the two arcs
-  const arc = (degrees: number) => (Math.max(0, degrees) * circumference) / 360;
 
-  /* The donut splits the ring: red failed slice at the top, then the green rest. */
-  const split = rest !== undefined;
-  const restDeg = split ? Math.min(1, Math.max(0, rest)) * 360 : 0;
+  const eligibleDeg = Math.min(1, Math.max(0, share)) * 360;
+  const failedDeg = 360 - eligibleDeg;
+  /* Keep the failed slice visible: a gap never eats more than half of it. */
+  const space = Math.min(gap, failedDeg / 4);
+
+  /* SVG wants user units; the helpers take degrees. */
+  const dash = (degrees: number) => `${(degrees * circumference) / 360} ${circumference}`;
+  const offset = (degrees: number) => -(degrees * circumference) / 360;
+
+  const segment = (color: string, from: number, degrees: number) =>
+    degrees > 0 ? (
+      <Arc
+        center={size / 2}
+        radius={radius}
+        stroke={stroke}
+        color={color}
+        dash={dash(degrees)}
+        offset={offset(from)}
+      />
+    ) : null;
 
   return (
     <div className="relative shrink-0">
@@ -87,43 +108,8 @@ const Ring = ({
         aria-label={label}
         aria-hidden={label ? undefined : true}
       >
-        {split ? (
-          <>
-            {restDeg > GAP * 2 && (
-              <Arc
-                center={center}
-                radius={radius}
-                stroke={stroke}
-                color={track}
-                dash={`${arc(restDeg - GAP * 2)} ${circumference}`}
-                offset={-arc(GAP)}
-              />
-            )}
-            {share > 0 && (
-              <Arc
-                center={center}
-                radius={radius}
-                stroke={stroke}
-                color={progress}
-                dash={`${arc(360 - restDeg - GAP * 2)} ${circumference}`}
-                offset={-arc(restDeg + GAP)}
-              />
-            )}
-          </>
-        ) : (
-          <>
-            <Arc center={center} radius={radius} stroke={stroke} color={track} />
-            {share > 0 && (
-              <Arc
-                center={center}
-                radius={radius}
-                stroke={stroke}
-                color={progress}
-                dash={`${circumference * Math.min(1, share)} ${circumference}`}
-              />
-            )}
-          </>
-        )}
+        {segment(track, space, failedDeg - space * 2)}
+        {segment(progress, failedDeg + space, eligibleDeg - space * 2)}
       </svg>
       {children && (
         <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>
@@ -143,14 +129,14 @@ const RateRing = ({ stats }: { stats: EligibilityCheckStats }) => {
         size={150}
         stroke={22}
         share={eligibleShare / 100}
-        rest={failedShare / 100}
-        track="#fb7185" /* rgb(251, 113, 133) — failed slice */
+        track="#fb7185" /* failed slice */
         progress="#10b981"
+        gap={2.5}
         className="h-[132px] w-[132px] -rotate-90"
         label={`${stats.eligible} of ${total} checks eligible`}
       >
         <span className="text-[24px] font-bold leading-none tracking-tight text-slate-900 tabular-nums">
-          {stats.eligibleRate}%
+          {pctLabel(eligibleShare)}
         </span>
         <span className="mt-1 text-[10px] font-medium text-slate-500">Conversion Rate</span>
       </Ring>
@@ -166,7 +152,7 @@ const RateRing = ({ stats }: { stats: EligibilityCheckStats }) => {
               </span>
             </span>
             <span className="ml-auto font-semibold text-emerald-600 tabular-nums">
-              {eligibleShare.toFixed(1)}%
+              {pctLabel(eligibleShare)}
             </span>
           </li>
           <li className="flex items-center gap-2">
@@ -178,7 +164,7 @@ const RateRing = ({ stats }: { stats: EligibilityCheckStats }) => {
               </span>
             </span>
             <span className="ml-auto font-semibold text-rose-500 tabular-nums">
-              {failedShare.toFixed(1)}%
+              {pctLabel(failedShare)}
             </span>
           </li>
           <li className="flex items-center gap-2">
@@ -241,10 +227,9 @@ const ProductMix = ({
   return (
     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       {rows.map((row) => {
-        const rejected = Math.max(0, row.total - row.eligible);
+        const rejected = row.total - row.eligible;
         const active = selected === row.product;
         const share = row.total > 0 ? (row.eligible / row.total) * 100 : 0;
-        const complete = share >= 100;
 
         return (
           <button
@@ -271,17 +256,17 @@ const ProductMix = ({
             <Ring
               size={34}
               stroke={4}
-              share={row.total > 0 ? row.eligible / row.total : 0}
-              track="#fb7185" /* rgb(251, 113, 133) — rejected part */
+              share={share / 100}
+              track="#fb7185" /* rejected part */
               progress="#10b981"
               className="h-[34px] w-[34px] -rotate-90"
             >
               <span
                 className={`text-[8.5px] font-bold tabular-nums ${
-                  complete ? "text-emerald-600" : "text-rose-500"
+                  share >= 100 ? "text-emerald-600" : "text-rose-500"
                 }`}
               >
-                {share.toFixed(share % 1 === 0 ? 0 : 1)}%
+                {pctLabel(share)}
               </span>
             </Ring>
           </button>
