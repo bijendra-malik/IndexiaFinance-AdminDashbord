@@ -347,36 +347,41 @@ const MiniTrend = ({ color, fill }: { color: string; fill?: string }) => (
   </svg>
 );
 
+/* Tile trends: the line is decorative, so only the palette is named here. */
+const TREND = {
+  slate: { color: "#94a3b8" },
+  teal: { color: "#2dd4bf", fill: "rgba(45,212,191,0.18)" },
+  green: { color: "#22c55e" },
+};
+
+type SummaryMetric = {
+  label: string;
+  value: string;
+  trend: { color: string; fill?: string };
+  highlight?: boolean;
+};
+
 /** What the loan earns over its full tenure — only where the record has a full EMI model. */
 export const FinancialSummary = ({ check }: { check: EligibilityCheck }) => {
-  if (!check.eligible || !check.monthlyEmi || !check.tenureMonths || !check.maxLoanAmount) {
-    return null;
-  }
+  const { monthlyEmi, tenureMonths: tenure, maxLoanAmount: principal } = check;
+  if (!check.eligible || !monthlyEmi || !tenure || !principal) return null;
 
-  const principal = check.maxLoanAmount;
-  const monthlyEmi = check.monthlyEmi;
-  const tenure = check.tenureMonths;
+  /* Null interest (no income model on the record) shows an em dash, not ₹0. */
+  const interest = totalInterest(check);
 
-  const totalPayment = monthlyEmi * tenure;
-  const interest = totalInterest(check) ?? 0;
-  const monthlyInterestIncome = interest / tenure;
-  const profitMargin = principal > 0 ? (interest / principal) * 100 : 0;
-
-  const metrics = [
-    { label: "Total Payable", value: formatRupees(totalPayment), color: "#94a3b8", valueClass: "text-slate-900" },
-    { label: "Total Interest", value: formatRupees(interest), color: "#94a3b8", valueClass: "text-slate-900" },
+  const metrics: SummaryMetric[] = [
+    { label: "Total Payable", value: formatRupees(monthlyEmi * tenure), trend: TREND.slate },
+    { label: "Total Interest", value: formatRupees(interest), trend: TREND.slate },
     {
       label: "Monthly Interest Income",
-      value: formatRupees(monthlyInterestIncome),
-      color: "#2dd4bf",
-      fill: "rgba(45,212,191,0.18)",
-      valueClass: "text-slate-900",
+      value: interest === null ? "—" : formatRupees(interest / tenure),
+      trend: TREND.teal,
     },
     {
       label: "Profit Margin",
-      value: `${profitMargin.toFixed(2)}%`,
-      color: "#22c55e",
-      valueClass: "text-emerald-600",
+      value: interest === null ? "—" : `${((interest / principal) * 100).toFixed(2)}%`,
+      trend: TREND.green,
+      highlight: true,
     },
   ];
 
@@ -388,11 +393,13 @@ export const FinancialSummary = ({ check }: { check: EligibilityCheck }) => {
             <p className="text-[10.5px] font-medium text-slate-500">{metric.label}</p>
             <div className="mt-2 flex items-end justify-between gap-1.5">
               <span
-                className={`text-[19px] font-bold leading-none tracking-tight tabular-nums ${metric.valueClass}`}
+                className={`text-[19px] font-bold leading-none tracking-tight tabular-nums ${
+                  metric.highlight ? "text-emerald-600" : "text-slate-900"
+                }`}
               >
                 {metric.value}
               </span>
-              <MiniTrend color={metric.color} fill={metric.fill} />
+              <MiniTrend {...metric.trend} />
             </div>
           </div>
         ))}
@@ -619,11 +626,11 @@ export const CapsPanel = ({ check }: { check: EligibilityCheck }) => {
   if (check.caps.length === 0 || (!hasIncomeModel(check) && !check.lease)) return null;
 
   const caps = [...check.caps].sort((left, right) => right.value - left.value);
-  const maxCap = caps[0]?.value ?? 0;
+  const maxCap = caps[0].value;
 
   const capCard = (cap: { key: string; label: string; value: number }) => {
-    const isBinding = check.binding !== null && cap.label === check.binding;
-    const pct = maxCap > 0 ? Math.max(1, Math.round((cap.value / maxCap) * 100)) : 0;
+    const isBinding = check.binding === cap.label;
+    const pct = maxCap > 0 ? Math.round((cap.value / maxCap) * 100) : 0;
 
     return (
       <div key={`${cap.key}-${cap.label}`} className="min-w-0">
@@ -673,9 +680,7 @@ export const CapsPanel = ({ check }: { check: EligibilityCheck }) => {
 
   return (
     <Section
-      title={
-        caps.length === 2 ? "Dual Cap Evaluation & Rule Matching" : "Cap Evaluation & Rule Matching"
-      }
+      title={caps.length === 2 ? "Dual Cap Evaluation & Rule Matching" : "Cap Evaluation & Rule Matching"}
     >
       <div className="grid gap-6 sm:grid-cols-2">{caps.map(capCard)}</div>
     </Section>
