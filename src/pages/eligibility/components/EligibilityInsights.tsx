@@ -16,6 +16,35 @@ only size and colours differ.
 ==========================================
 */
 
+/** One ring segment — a full track when no dash is given, else an arc. */
+const Arc = ({
+  center,
+  radius,
+  stroke,
+  color,
+  dash,
+  offset = 0,
+}: {
+  center: number;
+  radius: number;
+  stroke: number;
+  color: string;
+  dash?: string;
+  offset?: number;
+}) => (
+  <circle
+    cx={center}
+    cy={center}
+    r={radius}
+    fill="none"
+    stroke={color}
+    strokeWidth={stroke}
+    strokeLinecap="butt"
+    strokeDasharray={dash}
+    strokeDashoffset={offset}
+  />
+);
+
 const Ring = ({
   size,
   stroke,
@@ -24,6 +53,7 @@ const Ring = ({
   progress,
   className,
   label,
+  rest,
   children,
 }: {
   size: number;
@@ -34,10 +64,19 @@ const Ring = ({
   progress: string;
   className: string;
   label?: string;
+  /** 0..1 failed part — its own arc with a small white gap when given. */
+  rest?: number;
   children?: ReactNode;
 }) => {
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
+  const center = size / 2;
+  const GAP = 2.5; // degrees of white between the two arcs
+  const arc = (degrees: number) => (Math.max(0, degrees) * circumference) / 360;
+
+  /* The donut splits the ring: red failed slice at the top, then the green rest. */
+  const split = rest !== undefined;
+  const restDeg = split ? Math.min(1, Math.max(0, rest)) * 360 : 0;
 
   return (
     <div className="relative shrink-0">
@@ -48,25 +87,42 @@ const Ring = ({
         aria-label={label}
         aria-hidden={label ? undefined : true}
       >
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke={track}
-          strokeWidth={stroke}
-        />
-        {share > 0 && (
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            stroke={progress}
-            strokeWidth={stroke}
-            strokeLinecap="butt"
-            strokeDasharray={`${circumference * Math.min(1, share)} ${circumference}`}
-          />
+        {split ? (
+          <>
+            {restDeg > GAP * 2 && (
+              <Arc
+                center={center}
+                radius={radius}
+                stroke={stroke}
+                color={track}
+                dash={`${arc(restDeg - GAP * 2)} ${circumference}`}
+                offset={-arc(GAP)}
+              />
+            )}
+            {share > 0 && (
+              <Arc
+                center={center}
+                radius={radius}
+                stroke={stroke}
+                color={progress}
+                dash={`${arc(360 - restDeg - GAP * 2)} ${circumference}`}
+                offset={-arc(restDeg + GAP)}
+              />
+            )}
+          </>
+        ) : (
+          <>
+            <Arc center={center} radius={radius} stroke={stroke} color={track} />
+            {share > 0 && (
+              <Arc
+                center={center}
+                radius={radius}
+                stroke={stroke}
+                color={progress}
+                dash={`${circumference * Math.min(1, share)} ${circumference}`}
+              />
+            )}
+          </>
         )}
       </svg>
       {children && (
@@ -87,7 +143,8 @@ const RateRing = ({ stats }: { stats: EligibilityCheckStats }) => {
         size={150}
         stroke={22}
         share={eligibleShare / 100}
-        track="#fb7185"
+        rest={failedShare / 100}
+        track="#fb7185" /* rgb(251, 113, 133) — failed slice */
         progress="#10b981"
         className="h-[132px] w-[132px] -rotate-90"
         label={`${stats.eligible} of ${total} checks eligible`}
@@ -100,38 +157,37 @@ const RateRing = ({ stats }: { stats: EligibilityCheckStats }) => {
 
       <div className="w-full min-w-0 flex-1">
         <ul className="space-y-2.5 text-[12px] text-slate-600">
-          {[
-            {
-              label: "Eligible",
-              value: stats.eligible,
-              pct: eligibleShare,
-              dot: "bg-emerald-500",
-              tone: "text-emerald-600",
-            },
-            {
-              label: "Not Eligible",
-              value: stats.notEligible,
-              pct: failedShare,
-              dot: "bg-rose-500",
-              tone: "text-rose-500",
-            },
-            { label: "Total Checks", value: total, pct: null, dot: "bg-slate-300", tone: "" },
-          ].map((row) => (
-            <li key={row.label} className="flex items-center gap-2">
-              <span className={`h-2 w-2 shrink-0 rounded-full ${row.dot}`} />
-              <span>
-                {row.label}:{" "}
-                <span className="font-semibold text-slate-800 tabular-nums">
-                  {count(row.value)}
-                </span>
+          <li className="flex items-center gap-2">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+            <span>
+              Eligible:{" "}
+              <span className="font-semibold text-slate-800 tabular-nums">
+                {count(stats.eligible)}
               </span>
-              {row.pct !== null && (
-                <span className={`ml-auto font-semibold tabular-nums ${row.tone}`}>
-                  {row.pct.toFixed(1)}%
-                </span>
-              )}
-            </li>
-          ))}
+            </span>
+            <span className="ml-auto font-semibold text-emerald-600 tabular-nums">
+              {eligibleShare.toFixed(1)}%
+            </span>
+          </li>
+          <li className="flex items-center gap-2">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-rose-500" />
+            <span>
+              Not Eligible:{" "}
+              <span className="font-semibold text-slate-800 tabular-nums">
+                {count(stats.notEligible)}
+              </span>
+            </span>
+            <span className="ml-auto font-semibold text-rose-500 tabular-nums">
+              {failedShare.toFixed(1)}%
+            </span>
+          </li>
+          <li className="flex items-center gap-2">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-slate-300" />
+            <span>Total Checks:</span>
+            <span className="ml-auto font-semibold text-slate-800 tabular-nums">
+              {count(total)}
+            </span>
+          </li>
         </ul>
 
         <div className="mt-3 border-t border-slate-100 pt-2.5">
@@ -216,7 +272,7 @@ const ProductMix = ({
               size={34}
               stroke={4}
               share={row.total > 0 ? row.eligible / row.total : 0}
-              track="#fecdd3"
+              track="#fb7185" /* rgb(251, 113, 133) — rejected part */
               progress="#10b981"
               className="h-[34px] w-[34px] -rotate-90"
             >

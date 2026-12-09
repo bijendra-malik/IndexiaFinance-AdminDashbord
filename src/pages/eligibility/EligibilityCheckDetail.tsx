@@ -9,6 +9,7 @@ import {
   getEligibilityChecks,
   type EligibilityCheck,
 } from "../../api/eligibilityChecks";
+import { loanRouteName, resolveLoanSlug } from "../../constants/loanTypes";
 import { clientKeyOf, clientPath } from "./eligibilityUtils";
 import { DetailTopBar } from "./eligibilityDetailParts";
 import {
@@ -122,6 +123,12 @@ const EligibilityCheckDetail = () => {
   const listPath = `${workspacePath}/eligibility-checks`;
   const clientHref = check ? clientPath(workspacePath, clientKeyOf(check)) : listPath;
 
+  /* "Proceed to Application" opens the applications list of this product. */
+  const productRoute = resolveLoanSlug(check?.product);
+  const applicationsHref = productRoute
+    ? `${workspacePath}/${loanRouteName(productRoute)}`
+    : `${workspacePath}/customers`;
+
   return (
     <AdminLayout>
       <DetailTopBar
@@ -155,6 +162,7 @@ const EligibilityCheckDetail = () => {
             check={check}
             historyCount={history.length}
             clientHref={clientHref}
+            applicationsHref={applicationsHref}
             listPath={listPath}
           />
 

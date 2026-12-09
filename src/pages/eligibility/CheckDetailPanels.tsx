@@ -1,10 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowUpRight,
-  BadgeCheck,
-  CalendarClock,
   CalendarDays,
   Check,
   ChevronDown,
@@ -19,7 +17,6 @@ import {
   Percent,
   Phone,
   Users,
-  XCircle,
 } from "lucide-react";
 import { formatRupees, type EligibilityCheck } from "../../api/eligibilityChecks";
 import {
@@ -62,38 +59,17 @@ the cap comparison. Snapshot, record meta, history and actions sit in the rail.
 
 const CARD = "rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]";
 
-const Pill = ({
-  children,
-  tone = "slate",
-}: {
-  children: ReactNode;
-  tone?: "slate" | "emerald" | "rose" | "brand";
-}) => {
-  const tones = {
-    slate: "bg-slate-100 text-slate-600",
-    emerald: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
-    rose: "bg-rose-50 text-rose-700 ring-1 ring-rose-200",
-    brand: "bg-sky-50 text-sky-700 ring-1 ring-sky-200",
-  };
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${tones[tone]}`}
-    >
-      {children}
-    </span>
-  );
-};
-
 export const ApplicantHeader = ({
   check,
   historyCount,
   clientHref,
+  applicationsHref,
   listPath,
 }: {
   check: EligibilityCheck;
   historyCount: number;
   clientHref: string;
+  applicationsHref: string;
   listPath: string;
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -111,10 +87,10 @@ export const ApplicantHeader = ({
   };
 
   return (
-    <div className={`${CARD} flex flex-wrap items-start justify-between gap-4 px-5 py-4`}>
-      <div className="flex min-w-0 items-start gap-3.5">
+    <div className={`${CARD} flex flex-wrap items-center justify-between gap-4 px-5 py-4`}>
+      <div className="flex min-w-0 items-center gap-3.5">
         <span
-          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-violet-500 text-lg font-bold text-white"
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2563eb] to-[#7c3aed] text-lg font-bold text-white"
           aria-hidden
         >
           {initialsOf(check.name)}
@@ -125,59 +101,65 @@ export const ApplicantHeader = ({
             <h1 className="truncate text-xl font-bold tracking-tight text-slate-900">
               {check.name || "Unnamed applicant"}
             </h1>
-            <Pill>{check.productLabel}</Pill>
-            {check.eligible ? (
-              <Pill tone="emerald">
-                <BadgeCheck size={11} /> Eligible
-              </Pill>
-            ) : (
-              <Pill tone="rose">
-                <XCircle size={11} /> Not eligible
-              </Pill>
-            )}
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+              {check.productLabel}
+            </span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                check.eligible
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-rose-50 text-rose-700"
+              }`}
+            >
+              {check.eligible ? "Eligible" : "Not eligible"}
+            </span>
           </div>
 
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-slate-500">
-            <span className="font-mono font-semibold text-slate-600">
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500">
+            <span className="font-semibold text-slate-600">
               {check.checkNo || check.id}
             </span>
             <span className="text-slate-300">·</span>
-            <span className="inline-flex items-center gap-1">
-              <CalendarClock size={11} className="text-slate-400" /> {dateTime(check.checkedAt)}
-            </span>
+            <span>{dateTime(check.checkedAt)}</span>
             <span className="text-slate-300">·</span>
-            <span className="inline-flex items-center gap-1">
-              <Info size={11} className="text-slate-400" /> {check.source || "Website Calculator"}
-            </span>
+            <span>{check.source || "Website Calculator"}</span>
           </p>
 
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]">
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {check.mobile && (
               <a
                 href={`tel:${check.mobile}`}
-                className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900 hover:underline"
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-1.5 py-0.5 text-[10.5px] text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
               >
-                <Phone size={11} className="text-slate-400" /> {check.mobile}
+                <Phone size={10} className="text-slate-400" /> {check.mobile}
               </a>
             )}
             {check.email && (
               <a
                 href={`mailto:${check.email}`}
-                className="inline-flex items-center gap-1 break-all text-slate-600 hover:text-slate-900 hover:underline"
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-1.5 py-0.5 text-[10.5px] break-all text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
               >
-                <Mail size={11} className="text-slate-400" /> {check.email}
+                <Mail size={10} className="text-slate-400" /> {check.email}
               </a>
             )}
-          </p>
+          </div>
         </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
         <Link
           to={clientHref}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f4c4a] px-3.5 py-2 text-[11.5px] font-semibold text-white transition hover:bg-[#0c3e3c]"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[11.5px] font-semibold text-slate-700 transition hover:bg-slate-50"
         >
-          <Users size={13} /> Open Client Profile ({historyCount})
+          <Users size={13} className="text-slate-500" /> Client Profile{" "}
+          <span className="font-normal text-slate-400">({historyCount} Checks)</span>
+        </Link>
+
+        <Link
+          to={applicationsHref}
+          className="inline-flex h-9 items-center rounded-lg bg-[#0f766e] px-3.5 text-[11.5px] font-semibold text-white transition hover:bg-[#115e59]"
+        >
+          Proceed to Application
         </Link>
 
         <div className="relative">
@@ -203,12 +185,6 @@ export const ApplicantHeader = ({
               )}
               {copied ? "Check ID copied" : "Copy check ID"}
             </button>
-            <Link
-              to={clientHref}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[11.5px] font-medium text-slate-600 transition hover:bg-slate-50"
-            >
-              <Users size={12} className="text-slate-400" /> Client profile ({historyCount})
-            </Link>
             <Link
               to={listPath}
               className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[11.5px] font-medium text-slate-600 transition hover:bg-slate-50"
