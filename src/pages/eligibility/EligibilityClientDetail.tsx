@@ -15,7 +15,6 @@ import {
   RefreshCw,
   Search,
   Users,
-  Wallet,
   X,
   XCircle,
 } from "lucide-react";
@@ -27,7 +26,7 @@ import {
   getEligibilityChecks,
   type EligibilityCheck,
 } from "../../api/eligibilityChecks";
-import { hasIncomeModel, tenureText } from "./checkBreakdown";
+import { hasIncomeModel } from "./checkBreakdown";
 import {
   checkPath,
   count,
@@ -58,6 +57,18 @@ const CARD = "rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba
 
 const KPI_LABEL = "text-[9.5px] font-bold uppercase tracking-[0.1em] text-slate-400";
 const CHIP = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold";
+const CONTACT_CHIP =
+  "inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-[10.5px] font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900";
+
+/** A saved mobile as "+91 98765 43210". Other formats stay as they are. */
+const prettyPhone = (value: string) => {
+  const digits = value.replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) {
+    return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
+  }
+  if (digits.length === 10) return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
+  return value;
+};
 
 type ResultTab = "all" | "yes" | "no";
 
@@ -78,7 +89,7 @@ const KpiSpark = () => (
 
 /** Eligible-rate ring — the same geometry as the list page, sized for a KPI tile. */
 const KpiRing = ({ pct }: { pct: number }) => {
-  const size = 46;
+  const size = 38;
   const stroke = 5;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -315,18 +326,28 @@ const EligibilityClientDetail = () => {
     setMenuOpen(false);
   };
 
+  /* "Home Loan · 20 Yrs @ 8.0% p.a." — the line under the best offer. */
+  const tenureShort = (months: number | null) => {
+    if (!months || months <= 0) return null;
+    return months % 12 === 0 ? `${months / 12} Yrs` : `${months} Months`;
+  };
+
   const bestHint = bestCheck
     ? [
         bestCheck.productLabel,
-        tenureText(bestCheck.tenureMonths),
-        bestCheck.roi !== null ? `${bestCheck.roi}% p.a.` : null,
+        [
+          tenureShort(bestCheck.tenureMonths),
+          bestCheck.roi !== null ? `@ ${bestCheck.roi}% p.a.` : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
       ]
         .filter(Boolean)
         .join(" · ")
     : "No eligible offer yet";
 
   const lastTime = latest?.checkedAt
-    ? dateTime(latest.checkedAt).split(",")[1]?.trim() ?? ""
+    ? (dateTime(latest.checkedAt).split(",")[1]?.trim() ?? "").toUpperCase()
     : "";
 
   return (
@@ -359,7 +380,7 @@ const EligibilityClientDetail = () => {
           <div className={`${CARD} flex flex-wrap items-start justify-between gap-4 px-5 py-4`}>
             <div className="flex min-w-0 items-start gap-3.5">
               <span
-                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 text-lg font-bold text-white"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 text-[15px] font-bold text-white"
                 aria-hidden
               >
                 {initialsOf(client.name)}
@@ -367,14 +388,20 @@ const EligibilityClientDetail = () => {
 
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="truncate text-xl font-bold tracking-tight text-slate-900">
+                  <h1 className="truncate text-[17px] font-bold tracking-tight text-slate-900">
                     {client.name || "Unnamed"}
                   </h1>
-                  <span className="text-[9.5px] font-bold uppercase tracking-[0.14em] text-emerald-600">
+                  <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">
                     Eligibility Client
                   </span>
-                  <span className={`${CHIP} bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200`}>
-                    <BadgeCheck size={11} /> {checks.length} Checks · {eligibleRate}% Eligible
+                  <span className={`${CHIP} border border-slate-200 bg-white text-slate-600`}>
+                    <span className="flex h-3 w-3 items-center justify-center rounded-full bg-emerald-500 text-white">
+                      <Check size={8} strokeWidth={3.5} />
+                    </span>
+                    Verified Profile
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600">
+                    <Check size={11} strokeWidth={3} /> {checks.length} Checks · {eligibleRate}% Eligible
                   </span>
                   {rejected > 0 && (
                     <span className={`${CHIP} bg-rose-50 text-rose-700 ring-1 ring-rose-200`}>
@@ -383,22 +410,15 @@ const EligibilityClientDetail = () => {
                   )}
                 </div>
 
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-slate-500">
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
                   {client.mobile && (
-                    <a
-                      href={`tel:${client.mobile}`}
-                      className="inline-flex items-center gap-1 hover:text-slate-900 hover:underline"
-                    >
-                      <Phone size={11} className="text-slate-400" /> {client.mobile}
+                    <a href={`tel:${client.mobile}`} className={CONTACT_CHIP}>
+                      <Phone size={11} className="text-slate-400" /> {prettyPhone(client.mobile)}
                     </a>
                   )}
                   {client.emails.map((email) => (
-                    <a
-                      key={email}
-                      href={`mailto:${email}`}
-                      className="inline-flex items-center gap-1 break-all hover:text-slate-900 hover:underline"
-                    >
-                      <Mail size={11} className="text-slate-400" /> {email}
+                    <a key={email} href={`mailto:${email}`} className={`${CONTACT_CHIP} break-all`}>
+                      <Mail size={11} className="shrink-0 text-slate-400" /> {email}
                     </a>
                   ))}
                   {!client.mobile && client.emails.length === 0 && (
@@ -407,7 +427,7 @@ const EligibilityClientDetail = () => {
 
                   <span
                     title="Checks are grouped by mobile number, or by email when no mobile is saved."
-                    className="text-[10.5px] font-medium text-slate-400"
+                    className="ml-1 text-[10.5px] font-medium text-slate-400"
                   >
                     Primary · Match: {matchLabel}
                   </span>
@@ -431,17 +451,6 @@ const EligibilityClientDetail = () => {
                 <Download size={12} /> Download Client Report
               </button>
 
-              <button
-                type="button"
-                onClick={() => setReloadKey((value) => value + 1)}
-                disabled={loading}
-                title="Refresh"
-                aria-label="Refresh"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 disabled:opacity-50"
-              >
-                <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
-              </button>
-
               <div className="relative">
                 <button
                   type="button"
@@ -453,6 +462,17 @@ const EligibilityClientDetail = () => {
                 </button>
 
                 <Popover open={menuOpen} onClose={() => setMenuOpen(false)} className="right-0 w-52 p-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReloadKey((value) => value + 1);
+                      setMenuOpen(false);
+                    }}
+                    disabled={loading}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[11.5px] font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    <RefreshCw size={12} className={loading ? "animate-spin" : "text-slate-400"} /> Refresh
+                  </button>
                   <button
                     type="button"
                     onClick={() => void copyKey(client.mobile || client.key)}
@@ -488,13 +508,9 @@ const EligibilityClientDetail = () => {
               label="Best Indicative Offer"
               value={bestCheck ? formatRupees(bestCheck.maxLoanAmount) : "—"}
               hint={bestHint}
-            >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
-                <Wallet size={15} />
-              </span>
-            </Kpi>
+            />
             <Kpi
-              label="Last Check Date"
+              label="Last Check"
               value={latest?.checkedAt ? dateOnly(latest.checkedAt) : "—"}
               hint={
                 latest
@@ -502,13 +518,8 @@ const EligibilityClientDetail = () => {
                   : "No activity"
               }
             >
-              <span className="flex flex-col items-end gap-1.5">
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-500">
-                  Latest
-                </span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
-                  <CalendarDays size={15} />
-                </span>
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-500">
+                Latest
               </span>
             </Kpi>
           </div>
@@ -575,9 +586,11 @@ const EligibilityClientDetail = () => {
                     }}
                     aria-pressed={active}
                     className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-semibold transition ${
-                      active
-                        ? "border-emerald-400 bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
-                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                      product.eligible === 0
+                        ? "border-transparent bg-rose-50 text-rose-700 hover:bg-rose-100"
+                        : active
+                          ? "border-emerald-600 bg-emerald-600 text-white"
+                          : "border-transparent bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
                     }`}
                   >
                     <span
