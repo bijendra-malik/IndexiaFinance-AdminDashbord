@@ -5,7 +5,6 @@ import {
   BadgeCheck,
   CalendarDays,
   ChevronDown,
-  ClipboardList,
   Check,
   Copy,
   Download,
@@ -15,7 +14,6 @@ import {
   RefreshCw,
   Search,
   Users,
-  X,
   XCircle,
 } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
@@ -37,6 +35,7 @@ import {
   percentOf,
 } from "./eligibilityUtils";
 import { saveEligibilityCsv } from "./eligibilityCsv";
+import { Breadcrumb } from "./eligibilityDetailParts";
 import { Popover } from "./components/EligibilityUi";
 
 /*
@@ -71,21 +70,6 @@ const prettyPhone = (value: string) => {
 };
 
 type ResultTab = "all" | "yes" | "no";
-
-/** Decorative trend line in the Total Checks tile — no figures are read from it. */
-const KpiSpark = () => (
-  <svg width="64" height="34" viewBox="0 0 64 34" aria-hidden className="shrink-0">
-    <polygon points="0,34 0,26 9,22 18,25 27,17 36,19 45,10 54,13 64,7 64,34" fill="rgba(16,185,129,0.12)" />
-    <polyline
-      points="0,26 9,22 18,25 27,17 36,19 45,10 54,13 64,7"
-      fill="none"
-      stroke="#10b981"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
 
 /** Eligible-rate ring — the same geometry as the list page, sized for a KPI tile. */
 const KpiRing = ({ pct }: { pct: number }) => {
@@ -190,7 +174,6 @@ const EligibilityClientDetail = () => {
   const [tab, setTab] = useState<ResultTab>("all");
   const [search, setSearch] = useState("");
   const [productFilter, setProductFilter] = useState<string | null>(null);
-  const [filterByProduct, setFilterByProduct] = useState(false);
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(10);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -243,12 +226,15 @@ const EligibilityClientDetail = () => {
   const eligibleRate = Math.round(percentOf(eligible, checks.length));
 
   /* Best offer = the highest eligible amount; its product/rate label the tile. */
-  const bestCheck = checks.reduce<EligibilityCheck | null>((best, check) => {
-    if (!check.eligible || check.maxLoanAmount === null) return best;
-    return !best || best.maxLoanAmount === null || check.maxLoanAmount > best.maxLoanAmount
-      ? check
-      : best;
-  }, null);
+  const bestCheck = checks.reduce<EligibilityCheck | null>(
+    (best, check) =>
+      check.eligible &&
+      check.maxLoanAmount !== null &&
+      check.maxLoanAmount > (best?.maxLoanAmount ?? 0)
+        ? check
+        : best,
+    null
+  );
 
   const latest = checks.reduce<EligibilityCheck | null>(
     (last, check) =>
@@ -258,15 +244,20 @@ const EligibilityClientDetail = () => {
     null
   );
 
+  /* One row per product this client has a check for — no empty product rows. */
   const products = useMemo(() => {
-    const map = new Map<string, { label: string; total: number; eligible: number }>();
+    const rows = new Map<string, { label: string; total: number; eligible: number }>();
     checks.forEach((check) => {
-      const row = map.get(check.product) ?? { label: check.productLabel, total: 0, eligible: 0 };
+      const row = rows.get(check.productLabel) ?? { label: check.productLabel, total: 0, eligible: 0 };
+      rows.set(check.productLabel, row);
       row.total += 1;
       if (check.eligible) row.eligible += 1;
-      map.set(check.product, row);
     });
-    return [...map.values()].sort((left, right) => right.total - left.total);
+
+    /* Most checks first, then by name. */
+    return [...rows.values()].sort(
+      (left, right) => right.total - left.total || left.label.localeCompare(right.label)
+    );
   }, [checks]);
 
   /* Earliest → latest check, the range the table covers. */
@@ -308,10 +299,11 @@ const EligibilityClientDetail = () => {
   );
 
   /* How this record's client was matched to the group key. */
-  const matchLabel =
-    client && client.mobile && rawKey === client.mobile
+  const matchLabel = !client
+    ? "Same Name"
+    : client.mobile === rawKey
       ? "Same Mobile"
-      : client && client.emails.some((email) => email.toLowerCase() === rawKey.toLowerCase())
+      : client.emails.some((email) => email.toLowerCase() === rawKey.toLowerCase())
         ? "Same Email"
         : "Same Name";
 
@@ -326,21 +318,15 @@ const EligibilityClientDetail = () => {
     setMenuOpen(false);
   };
 
-  /* "Home Loan · 20 Yrs @ 8.0% p.a." — the line under the best offer. */
-  const tenureShort = (months: number | null) => {
-    if (!months || months <= 0) return null;
-    return months % 12 === 0 ? `${months / 12} Yrs` : `${months} Months`;
-  };
+  /* "Home Loan · 20 Yrs @ 8% p.a." — the line under the best offer. */
+  const tenureShort = (months: number | null) =>
+    !months || months <= 0 ? "" : months % 12 === 0 ? `${months / 12} Yrs` : `${months} Months`;
 
   const bestHint = bestCheck
     ? [
         bestCheck.productLabel,
-        [
-          tenureShort(bestCheck.tenureMonths),
-          bestCheck.roi !== null ? `@ ${bestCheck.roi}% p.a.` : null,
-        ]
-          .filter(Boolean)
-          .join(" "),
+        tenureShort(bestCheck.tenureMonths),
+        bestCheck.roi !== null ? `@ ${bestCheck.roi}% p.a.` : "",
       ]
         .filter(Boolean)
         .join(" · ")
@@ -376,6 +362,8 @@ const EligibilityClientDetail = () => {
 
       {client && (
         <div className="space-y-3.5">
+          <Breadcrumb listPath={listPath} current={`Client: ${client.name || "Unnamed"}`} />
+
           {/* Identity + match clarity + primary actions */}
           <div className={`${CARD} flex flex-wrap items-start justify-between gap-4 px-5 py-4`}>
             <div className="flex min-w-0 items-start gap-3.5">
@@ -481,12 +469,6 @@ const EligibilityClientDetail = () => {
                     <Copy size={12} className="text-slate-400" />
                     {copied ? "Copied" : "Copy mobile / client key"}
                   </button>
-                  <Link
-                    to={listPath}
-                    className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[11.5px] font-medium text-slate-600 transition hover:bg-slate-50"
-                  >
-                    <ClipboardList size={12} className="text-slate-400" /> All eligibility checks
-                  </Link>
                 </Popover>
               </div>
             </div>
@@ -494,9 +476,7 @@ const EligibilityClientDetail = () => {
 
           {/* KPI strip */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Kpi label="Total Checks" value={count(checks.length)} hint="Calculator runs">
-              <KpiSpark />
-            </Kpi>
+            <Kpi label="Total Checks" value={count(checks.length)} hint="Calculator runs" />
             <Kpi
               label="Eligibility Rate"
               value={`${eligibleRate}%`}
@@ -533,54 +513,40 @@ const EligibilityClientDetail = () => {
                   ({products.length} Product{products.length === 1 ? "" : "s"} Tried)
                 </span>
               </h2>
-              <div className="flex items-center gap-3">
-                {filterByProduct && productFilter && (
-                  <button
-                    type="button"
-                    onClick={() => setProductFilter(null)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-700"
-                  >
-                    <X size={11} /> Clear filter
-                  </button>
-                )}
 
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={filterByProduct}
-                  onClick={() => {
-                    const next = !filterByProduct;
-                    setFilterByProduct(next);
-                    if (!next) setProductFilter(null);
+              {/* Filter runs only when a product is picked here. */}
+              <div className="relative shrink-0">
+                <select
+                  value={productFilter ?? "all"}
+                  onChange={(event) => {
+                    setProductFilter(event.target.value === "all" ? null : event.target.value);
                     setPage(1);
                   }}
-                  className="inline-flex items-center gap-2 text-[10.5px] font-medium text-slate-500"
+                  aria-label="Filter table by product"
+                  className="h-8 appearance-none rounded-md border border-slate-200 bg-white pr-7 pl-2.5 text-[11px] font-medium text-slate-600 outline-none focus:border-emerald-400"
                 >
-                  <span
-                    className={`relative h-3.5 w-6 rounded-full transition ${
-                      filterByProduct ? "bg-emerald-500" : "bg-slate-300"
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-white transition-all ${
-                        filterByProduct ? "left-3" : "left-0.5"
-                      }`}
-                    />
-                  </span>
-                  Filter table by product
-                </button>
+                  <option value="all">Product: All</option>
+                  {products.map((product) => (
+                    <option key={product.label} value={product.label}>
+                      {product.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  size={11}
+                  className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-slate-400"
+                />
               </div>
             </div>
 
             <div className="flex flex-wrap gap-2">
               {products.map((product) => {
-                const active = filterByProduct && productFilter === product.label;
+                const active = productFilter === product.label;
                 return (
                   <button
                     key={product.label}
                     type="button"
                     onClick={() => {
-                      setFilterByProduct(true);
                       setProductFilter(active ? null : product.label);
                       setPage(1);
                     }}
@@ -647,7 +613,7 @@ const EligibilityClientDetail = () => {
                   setSearch(event.target.value);
                   setPage(1);
                 }}
-                placeholder="Search check ID, product, amount…"
+                placeholder="Search check ID, product, name, mobile…"
                 aria-label="Search this client's checks"
                 className="h-8 w-full rounded-md border border-slate-200 bg-white pr-2.5 pl-8 text-[11.5px] text-slate-700 outline-none focus:border-emerald-400"
               />
@@ -656,30 +622,6 @@ const EligibilityClientDetail = () => {
             <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-500">
               <CalendarDays size={12} className="text-slate-400" /> {rangeLabel}
             </span>
-
-            <div className="relative shrink-0">
-              <select
-                value={productFilter ?? "all"}
-                onChange={(event) => {
-                  setProductFilter(event.target.value === "all" ? null : event.target.value);
-                  setFilterByProduct(event.target.value !== "all");
-                  setPage(1);
-                }}
-                aria-label="Filter by product"
-                className="h-8 appearance-none rounded-md border border-slate-200 bg-white pr-7 pl-2.5 text-[11px] font-medium text-slate-600 outline-none focus:border-emerald-400"
-              >
-                <option value="all">Product: All</option>
-                {products.map((product) => (
-                  <option key={product.label} value={product.label}>
-                    {product.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                size={11}
-                className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-slate-400"
-              />
-            </div>
 
             <button
               type="button"
