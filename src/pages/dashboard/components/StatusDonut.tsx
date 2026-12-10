@@ -58,13 +58,13 @@ const StatusDonut = ({ slices, total }: { slices: Slice[]; total: number }) => {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-center px-5 pb-5 pt-1">
-      <div className="grid grid-cols-[5.25rem_minmax(0,1fr)_4.5rem] items-center gap-1 sm:grid-cols-[6.25rem_minmax(0,1fr)_5rem] sm:gap-2">
+      <div className="grid grid-cols-[5rem_minmax(0,1fr)_4.25rem] items-center gap-1 sm:grid-cols-[5.75rem_minmax(0,1fr)_4.75rem] sm:gap-2">
         {/* ── Legend ─────────────────────────────────────────────────────── */}
-        <ul className="space-y-3 sm:space-y-3.5">
+        <ul className="space-y-4">
           {slices.map(({ key }) => (
             <li
               key={key}
-              className="flex items-center gap-2 whitespace-nowrap text-[11px] text-slate-600"
+              className="flex items-center gap-2 whitespace-nowrap text-[12px] text-slate-600"
             >
               <span
                 className="h-2 w-2 shrink-0 rounded-full"
@@ -79,7 +79,7 @@ const StatusDonut = ({ slices, total }: { slices: Slice[]; total: number }) => {
         <div className="flex min-w-0 justify-center">
           <svg
             viewBox={`0 0 ${VIEW.width} ${VIEW.height}`}
-            className="h-auto w-full max-w-[310px]"
+            className="h-auto w-full max-w-[360px]"
             role="img"
             aria-label={`Application status: ${slices
               .map((slice) => `${slice.count} ${slice.key.toLowerCase()}`)
@@ -131,7 +131,7 @@ const StatusDonut = ({ slices, total }: { slices: Slice[]; total: number }) => {
                       x={toRight ? labelX + 3 : labelX - 3}
                       y={labelY + 3.5}
                       textAnchor={toRight ? "start" : "end"}
-                      fontSize={10}
+                      fontSize={11}
                       fontWeight={500}
                       fill="#64748b"
                     >
@@ -145,7 +145,7 @@ const StatusDonut = ({ slices, total }: { slices: Slice[]; total: number }) => {
               x={VIEW.cx}
               y={VIEW.cy + 1}
               textAnchor="middle"
-              fontSize={27}
+              fontSize={31}
               fontWeight={700}
               fill="#0f172a"
             >
@@ -153,9 +153,9 @@ const StatusDonut = ({ slices, total }: { slices: Slice[]; total: number }) => {
             </text>
             <text
               x={VIEW.cx}
-              y={VIEW.cy + 19}
+              y={VIEW.cy + 21}
               textAnchor="middle"
-              fontSize={10.5}
+              fontSize={11.5}
               fill="#94a3b8"
             >
               {`Total: ${total.toLocaleString("en-IN")}`}
@@ -164,11 +164,11 @@ const StatusDonut = ({ slices, total }: { slices: Slice[]; total: number }) => {
         </div>
 
         {/* ── Counts + percentages ───────────────────────────────────────── */}
-        <ul className="space-y-3 sm:space-y-3.5">
+        <ul className="space-y-4">
           {slices.map(({ key, count }) => (
             <li
               key={key}
-              className="grid grid-cols-[1fr_3.25rem] items-center gap-2 text-[11px] tabular-nums text-slate-600"
+              className="grid grid-cols-[1fr_3.5rem] items-center gap-2 text-[12px] tabular-nums text-slate-600"
             >
               <span className="text-right">{count.toLocaleString("en-IN")}</span>
               <span className="text-right">{percentOf(count, total).toFixed(1)}%</span>

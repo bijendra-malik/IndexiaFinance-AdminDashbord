@@ -16,8 +16,8 @@ import { BUCKET_ORDER, STATUS, applicationPath, productCount } from "../dashboar
  * list khulti hai.
  */
 
-const MARGIN = { top: 18, right: 16, bottom: 46, left: 40 };
-const PLOT_HEIGHT = 240;
+const MARGIN = { top: 18, right: 16, bottom: 30, left: 40 };
+const PLOT_HEIGHT = 148;
 const MIN_COLUMN = 86;
 const MAX_LABEL = 14;
 
@@ -142,8 +142,8 @@ const ProductBars = ({ products }: { products: ProductStat[] }) => {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col px-5 pb-4 pt-1">
-      {/* Legend — line ka rang kaunsa status hai. */}
-      <div className="mb-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium text-slate-500">
+      {/* Legend — line ka rang kaunsa status hai; dayen me total count. */}
+      <div className="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] font-medium text-slate-500">
         {BUCKET_ORDER.map((bucket) => (
           <span key={bucket} className="inline-flex items-center gap-1.5">
             <span
@@ -154,6 +154,9 @@ const ProductBars = ({ products }: { products: ProductStat[] }) => {
             {bucket}
           </span>
         ))}
+        <span className="ml-auto tabular-nums text-slate-400">
+          {grandTotal.toLocaleString("en-IN")} applications
+        </span>
       </div>
 
       <div ref={wrapRef} className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden">
@@ -192,7 +195,7 @@ const ProductBars = ({ products }: { products: ProductStat[] }) => {
                   x={MARGIN.left - 10}
                   y={y + 3.5}
                   textAnchor="end"
-                  fontSize={10.5}
+                  fontSize={11.5}
                   fill="#94a3b8"
                   className="tabular-nums"
                 >
@@ -283,7 +286,7 @@ const ProductBars = ({ products }: { products: ProductStat[] }) => {
               textAnchor={
                 lastIndex === 0 || index === 0 ? "start" : index === lastIndex ? "end" : "middle"
               }
-              fontSize={10.5}
+              fontSize={11.5}
               fill={hovered === index ? "#334155" : "#64748b"}
               fontWeight={hovered === index ? 600 : 400}
             >
@@ -360,14 +363,6 @@ const ProductBars = ({ products }: { products: ProductStat[] }) => {
             </g>
           )}
         </svg>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-3 text-[11px] text-slate-400">
-        <span>Lines: application status · X axis: products</span>
-        <span className="ml-auto tabular-nums">
-          {ordered.length} product{ordered.length === 1 ? "" : "s"} ·{" "}
-          {grandTotal.toLocaleString("en-IN")} applications
-        </span>
       </div>
     </div>
   );
