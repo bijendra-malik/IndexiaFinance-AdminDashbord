@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle, ArrowRight, CheckCircle2, Clock, FileText, MessageSquare, RefreshCw, ShieldCheck,
-  UserRound, XCircle,
+  UserRound,
 } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import { useAuth } from "../../context/AuthContext";
@@ -19,7 +19,7 @@ import { getLoansBySlug, isFranchiseCustomerLoan, type PersonalLoan } from "../.
 import { getLoanTypeLabel, LOAN_TYPES } from "../../constants/loanTypes";
 import {
   adminLabel, applicationDetailPath, formatCompactCurrency, formatCurrency, formatDateTime,
-  percentOf, roleLabel, shortDateTime, type Bucket,
+  roleLabel, shortDateTime, type Bucket,
 } from "./dashboardUtils";
 import { updateTagLabel } from "../../api/adminUpdates";
 import {
@@ -28,7 +28,7 @@ import {
   type ReviewRecord,
 } from "../../api/adminReviews";
 import { avatarGradient, initialsOf } from "../../utils/auditFormat";
-import { ContextStrip, DataWarning, KpiCard, Panel } from "./components/DashboardCards";
+import { ContextStrip, DataWarning, Panel, SummaryCard } from "./components/DashboardCards";
 import ProductBars from "./components/ProductBars";
 import StatusDonut from "./components/StatusDonut";
 import { AdminUpdatesTable, RecentAccountsTable, RecentApplicationsTable } from "./components/DashboardTables";
@@ -572,6 +572,25 @@ const AdminDashboard = () => {
   const blockingError = error || (franchiseOnlyAdmin ? franchiseLoansError : "");
 
   /*
+  Card ka chhota trend line sirf recent applications ki dates se banta hai
+  (cumulative count, din ke hisaab se). Teen se kam din ho to line nahi dikhti —
+  do points se "growth" dikhana galat hoga.
+  */
+  const applicationTrend = (() => {
+    if (!stats) return undefined;
+    const perDay = new Map<string, number>();
+    stats.recent.forEach((application) => {
+      const date = new Date(application.createdAt);
+      if (Number.isNaN(date.getTime())) return;
+      const key = date.toISOString().slice(0, 10);
+      perDay.set(key, (perDay.get(key) ?? 0) + 1);
+    });
+    if (perDay.size < 3) return undefined;
+    let running = 0;
+    return [...perDay.keys()].sort().map((key) => (running += perDay.get(key) ?? 0));
+  })();
+
+  /*
   "Recent Accounts" lists customer and franchise logins — super-admin context.
   A restricted admin's dashboard is loan products and applications only.
   */
@@ -832,42 +851,40 @@ const AdminDashboard = () => {
             <>
 
           {/* ── Headline numbers ─────────────────────────────────────────── */}
-          <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <KpiCard
+          <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <SummaryCard
               label="Total Applications"
               value={stats.totalApplications.toLocaleString("en-IN")}
-              sub={`Across ${stats.products.length} loan product${stats.products.length === 1 ? "" : "s"}`}
-              icon={FileText}
-              color="rgb(0, 102, 153)"
-              tint="rgba(0, 102, 153, 0.08)"
-              progress={100}
+              sub={`${stats.submitted.toLocaleString("en-IN")} Submitted · ${stats.pending.toLocaleString("en-IN")} Pending`}
+              sparkline={applicationTrend}
             />
-            <KpiCard
-              label="Pending Review"
-              value={stats.pending.toLocaleString("en-IN")}
-              sub={`${percentOf(stats.pending, stats.totalApplications).toFixed(1)}% awaiting a decision`}
-              icon={Clock}
-              color="#b45309"
-              tint="#fffbeb"
-              progress={percentOf(stats.pending, stats.totalApplications)}
+            <SummaryCard
+              label="Approval Rate"
+              value={`${stats.approvalRate.toFixed(1)}%`}
+              sub={`${stats.approved.toLocaleString("en-IN")} Approved · ${stats.rejected.toLocaleString("en-IN")} Rejected`}
+              badge={
+                stats.approved + stats.rejected > 0
+                  ? `${(stats.approved + stats.rejected).toLocaleString("en-IN")} decided`
+                  : undefined
+              }
             />
-            <KpiCard
-              label="Approved"
-              value={stats.approved.toLocaleString("en-IN")}
-              sub={`${stats.approvalRate.toFixed(1)}% approval rate`}
-              icon={CheckCircle2}
-              color="#047857"
-              tint="#ecfdf5"
-              progress={percentOf(stats.approved, stats.totalApplications)}
+            <SummaryCard
+              label="Sanctioned Value"
+              value={formatCompactCurrency(stats.approvedAmount)}
+              sub={`of ${formatCompactCurrency(stats.requestedAmount)} Requested · ${stats.products.length} Product${stats.products.length === 1 ? "" : "s"}`}
             />
-            <KpiCard
-              label="Rejected"
-              value={stats.rejected.toLocaleString("en-IN")}
-              sub={`${percentOf(stats.rejected, stats.totalApplications).toFixed(1)}% of all applications`}
-              icon={XCircle}
-              color="#be123c"
-              tint="#fff1f2"
-              progress={percentOf(stats.rejected, stats.totalApplications)}
+            <SummaryCard
+              label={isSuperAdmin ? "Network & Customers" : "Franchise Customers"}
+              value={
+                isSuperAdmin
+                  ? `${stats.totalCustomers.toLocaleString("en-IN")} Customers`
+                  : stats.franchiseCustomerTotal.toLocaleString("en-IN")
+              }
+              sub={
+                isSuperAdmin
+                  ? `${stats.totalFranchises.toLocaleString("en-IN")} Franchises · ${stats.franchiseCustomerTotal.toLocaleString("en-IN")} Clients`
+                  : `${stats.totalFranchises.toLocaleString("en-IN")} Franchises · Through franchise network`
+              }
             />
           </div>
 
