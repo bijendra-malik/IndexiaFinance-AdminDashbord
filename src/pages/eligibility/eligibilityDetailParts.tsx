@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { BRAND_TEXT } from "./eligibilityUtils";
 
 /*
@@ -88,23 +88,41 @@ export const Metric = ({
   </div>
 );
 
-/** Back link + refresh — the same on both detail pages. */
+/** Admin Panel / Eligibility Checks / <current> — same line on both detail pages. */
+export const Breadcrumb = ({ listPath, current }: { listPath: string; current?: string }) => (
+  <nav
+    aria-label="Breadcrumb"
+    className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-400"
+  >
+    <span>Admin Panel</span>
+    <span className="text-slate-300">/</span>
+    <Link to={listPath} className="font-semibold text-slate-600 hover:text-slate-900">
+      Eligibility Checks
+    </Link>
+    {current && (
+      <>
+        <span className="text-slate-300">/</span>
+        <span className="font-semibold text-slate-700">{current}</span>
+      </>
+    )}
+  </nav>
+);
+
+/** Breadcrumb + refresh. */
 export const DetailTopBar = ({
   listPath,
+  current,
   loading,
   onRefresh,
 }: {
   listPath: string;
+  /** Last crumb — the check number. Hidden while the check loads. */
+  current?: string;
   loading: boolean;
   onRefresh: () => void;
 }) => (
   <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-    <Link
-      to={listPath}
-      className="inline-flex items-center gap-2 text-sm text-slate-500 transition hover:text-slate-800"
-    >
-      <ArrowLeft size={16} /> Eligibility checks
-    </Link>
+    <Breadcrumb listPath={listPath} current={current} />
 
     <button
       type="button"
