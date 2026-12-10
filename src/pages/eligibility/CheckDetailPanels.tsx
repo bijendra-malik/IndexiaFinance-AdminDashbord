@@ -62,13 +62,11 @@ export const ApplicantHeader = ({
   check,
   historyCount,
   clientHref,
-  applicationsHref,
   listPath,
 }: {
   check: EligibilityCheck;
   historyCount: number;
   clientHref: string;
-  applicationsHref: string;
   listPath: string;
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -152,13 +150,6 @@ export const ApplicantHeader = ({
         >
           <Users size={13} className="text-slate-500" /> Client Profile{" "}
           <span className="font-normal text-slate-400">({historyCount} Checks)</span>
-        </Link>
-
-        <Link
-          to={applicationsHref}
-          className="inline-flex h-9 items-center rounded-lg bg-[#0f766e] px-3.5 text-[11.5px] font-semibold text-white transition hover:bg-[#115e59]"
-        >
-          Proceed to Application
         </Link>
 
         <div className="relative">
