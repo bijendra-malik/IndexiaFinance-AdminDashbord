@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from "react";
+import { useId, type ComponentType, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 
 type IconComponent = ComponentType<{ size?: number; className?: string }>;
@@ -125,6 +125,8 @@ export const KpiCard = ({
  * line only goes up — a rising line means applications came in.
  */
 const Sparkline = ({ points }: { points: number[] }) => {
+  // Per-instance id: a fixed id would clash if two cards show a sparkline.
+  const gradientId = useId();
   const width = 74;
   const height = 30;
   const max = Math.max(...points, 1);
@@ -145,7 +147,13 @@ const Sparkline = ({ points }: { points: number[] }) => {
       viewBox={`0 0 ${width} ${height}`}
       className="shrink-0 overflow-visible"
     >
-      <polygon points={area} fill="url(#kpi-spark-fill)" />
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#059669" stopOpacity="0.14" />
+          <stop offset="100%" stopColor="#059669" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon points={area} fill={`url(#${gradientId})`} />
       <polyline
         points={line}
         fill="none"
@@ -162,12 +170,6 @@ const Sparkline = ({ points }: { points: number[] }) => {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <defs>
-        <linearGradient id="kpi-spark-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#059669" stopOpacity="0.14" />
-          <stop offset="100%" stopColor="#059669" stopOpacity="0" />
-        </linearGradient>
-      </defs>
     </svg>
   );
 };
@@ -201,7 +203,7 @@ export const SummaryCard = ({
     </div>
 
     <div className="mt-1.5 flex items-end justify-between gap-3">
-      <p className="truncate text-[26px] font-bold leading-none tracking-tight tabular-nums text-slate-900 sm:text-[28px]">
+      <p className="truncate text-[27px] font-bold leading-none tracking-tight tabular-nums text-slate-900">
         {value}
       </p>
       {sparkline && sparkline.length > 1 && <Sparkline points={sparkline} />}

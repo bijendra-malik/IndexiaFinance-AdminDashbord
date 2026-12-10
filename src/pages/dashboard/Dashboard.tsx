@@ -572,22 +572,22 @@ const AdminDashboard = () => {
   const blockingError = error || (franchiseOnlyAdmin ? franchiseLoansError : "");
 
   /*
-  Card ka chhota trend line sirf recent applications ki dates se banta hai
-  (cumulative count, din ke hisaab se). Teen se kam din ho to line nahi dikhti —
-  do points se "growth" dikhana galat hoga.
+  Card ka trend line recent applications ke dinon ka cumulative count hai.
+  Teen se kam din ho to line nahi dikhti — do points se "growth" dikhana
+  galat hoga.
   */
   const applicationTrend = (() => {
     if (!stats) return undefined;
     const perDay = new Map<string, number>();
-    stats.recent.forEach((application) => {
-      const date = new Date(application.createdAt);
-      if (Number.isNaN(date.getTime())) return;
+    for (const { createdAt } of stats.recent) {
+      const date = new Date(createdAt);
+      if (Number.isNaN(date.getTime())) continue;
       const key = date.toISOString().slice(0, 10);
       perDay.set(key, (perDay.get(key) ?? 0) + 1);
-    });
+    }
     if (perDay.size < 3) return undefined;
     let running = 0;
-    return [...perDay.keys()].sort().map((key) => (running += perDay.get(key) ?? 0));
+    return [...perDay.keys()].sort().map((key) => (running += perDay.get(key)!));
   })();
 
   /*
