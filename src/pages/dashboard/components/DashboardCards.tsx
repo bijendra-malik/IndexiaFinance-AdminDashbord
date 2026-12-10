@@ -121,6 +121,101 @@ export const KpiCard = ({
 );
 
 /**
+ * Small trend line for the summary cards. Points are cumulative counts, so the
+ * line only goes up — a rising line means applications came in.
+ */
+const Sparkline = ({ points }: { points: number[] }) => {
+  const width = 74;
+  const height = 30;
+  const max = Math.max(...points, 1);
+  const step = points.length > 1 ? width / (points.length - 1) : width;
+  const coords = points.map((point, index) => ({
+    x: index * step,
+    y: height - 3 - (point / max) * (height - 8),
+  }));
+  const line = coords.map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const area = `0,${height} ${line} ${width},${height}`;
+  const last = coords[coords.length - 1];
+
+  return (
+    <svg
+      aria-hidden
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className="shrink-0 overflow-visible"
+    >
+      <polygon points={area} fill="url(#kpi-spark-fill)" />
+      <polyline
+        points={line}
+        fill="none"
+        stroke="#059669"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d={`M${last.x - 5} ${last.y + 3} L${last.x} ${last.y - 2.5} L${last.x - 3.5} ${last.y - 2.5}`}
+        fill="none"
+        stroke="#059669"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <defs>
+        <linearGradient id="kpi-spark-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#059669" stopOpacity="0.14" />
+          <stop offset="100%" stopColor="#059669" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+};
+
+/**
+ * Headline summary card — matches the compact dashboard design: quiet label,
+ * one big number, then a small dot-separated detail line.
+ * `sparkline` and `badge` are optional, so a card stays clean without data.
+ */
+export const SummaryCard = ({
+  label,
+  value,
+  sub,
+  badge,
+  sparkline,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  badge?: string;
+  sparkline?: number[];
+}) => (
+  <article className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-slate-300">
+    <div className="flex items-start justify-between gap-2">
+      <p className="text-[13px] font-semibold leading-5 tracking-tight text-slate-800">{label}</p>
+      {badge && (
+        <span className="shrink-0 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold leading-4 text-emerald-600 ring-1 ring-inset ring-emerald-100">
+          {badge}
+        </span>
+      )}
+    </div>
+
+    <div className="mt-1.5 flex items-end justify-between gap-3">
+      <p className="truncate text-[26px] font-bold leading-none tracking-tight tabular-nums text-slate-900 sm:text-[28px]">
+        {value}
+      </p>
+      {sparkline && sparkline.length > 1 && <Sparkline points={sparkline} />}
+    </div>
+
+    {sub && (
+      <p className="mt-2 truncate text-[11.5px] font-medium text-slate-500" title={sub}>
+        {sub}
+      </p>
+    )}
+  </article>
+);
+
+/**
  * Secondary "context" numbers — deliberately quieter than the KPI cards.
  * Cells ke beech ki hairline `gap-px` + background se aati hai, isliye 2, 3 ya
  * 5 column — kisi bhi breakpoint par sahi jagah par rehti hai.
