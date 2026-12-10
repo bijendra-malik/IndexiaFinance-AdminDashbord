@@ -169,7 +169,13 @@ export const groupChecksByClient = (checks: EligibilityCheck[]): ClientGroup[] =
     if (check.productLabel && !group.products.includes(check.productLabel)) {
       group.products.push(check.productLabel);
     }
-    if (!group.lastCheckAt && check.checkedAt) group.lastCheckAt = check.checkedAt;
+    /* Newest check wins — the API order must not decide "last check". */
+    if (
+      check.checkedAt &&
+      (!group.lastCheckAt || new Date(check.checkedAt) > new Date(group.lastCheckAt))
+    ) {
+      group.lastCheckAt = check.checkedAt;
+    }
   }
 
   return [...groups.values()];
