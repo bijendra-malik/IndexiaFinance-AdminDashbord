@@ -137,7 +137,11 @@ what the applicant typed — nothing is marked as verified.
 */
 export type ClientGroup = {
   key: string;
+  /** Name on the newest check — the one the header shows. */
   name: string;
+  /** Every different name saved on this profile, newest first. More than one
+      means the same phone or email was typed with two names. */
+  names: string[];
   /** Main phone (first one seen); other numbers of the same profile follow. */
   mobile: string;
   mobiles: string[];
@@ -238,6 +242,7 @@ export const groupChecksByClient = (checks: EligibilityCheck[]): ClientGroup[] =
     const group: ClientGroup = {
       key: clientKeyOf(latest),
       name: latest.name || "Unnamed",
+      names: [],
       mobile: latest.mobile,
       mobiles: [],
       emails: [],
@@ -247,10 +252,19 @@ export const groupChecksByClient = (checks: EligibilityCheck[]): ClientGroup[] =
       products: [],
     };
     const phones = new Set<string>();
+    const names = new Set<string>();
 
     /* Newest first, the order every table on the page uses. */
     for (const check of ordered) {
       group.checks.push(check);
+
+      /* Keep each name once; the same person may type different casing. */
+      const name = check.name.trim();
+      const nameKey = name.toLowerCase();
+      if (name && !names.has(nameKey)) {
+        names.add(nameKey);
+        group.names.push(name);
+      }
       if (check.eligible) group.eligible += 1;
       if (check.productLabel && !group.products.includes(check.productLabel)) {
         group.products.push(check.productLabel);

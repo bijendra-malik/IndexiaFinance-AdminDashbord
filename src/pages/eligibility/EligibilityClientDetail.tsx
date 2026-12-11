@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
+  AlertTriangle,
   ArrowLeft,
   BadgeCheck,
   CalendarDays,
@@ -250,6 +251,11 @@ const EligibilityClientDetail = () => {
 
   const listPath = `${workspacePath}/eligibility-checks`;
   const client = useMemo(() => groupChecksByClient(checks)[0] ?? null, [checks]);
+  /* Another name on the same phone/email — show it, do not hide it. */
+  const otherNames = useMemo(() => {
+    const primary = (client?.name ?? "").toLowerCase();
+    return (client?.names ?? []).filter((name) => name.toLowerCase() !== primary);
+  }, [client]);
   const eligible = checks.filter((check) => check.eligible).length;
   const rejected = checks.length - eligible;
   const eligibleRate = Math.round(percentOf(eligible, checks.length));
@@ -406,6 +412,14 @@ const EligibilityClientDetail = () => {
                   {rejected > 0 && (
                     <span className={`${CHIP} bg-rose-50 text-rose-700 ring-1 ring-rose-200`}>
                       <XCircle size={11} /> {rejected} Not eligible
+                    </span>
+                  )}
+                  {otherNames.length > 0 && (
+                    <span
+                      title="Another check saved a different name for the same phone or email."
+                      className={`${CHIP} bg-amber-50 text-amber-800 ring-1 ring-amber-200`}
+                    >
+                      <AlertTriangle size={11} /> Also seen as {otherNames.join(", ")}
                     </span>
                   )}
                 </div>
