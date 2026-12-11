@@ -974,15 +974,7 @@ const AdminDashboard = () => {
           {isSuperAdmin && (
             <div className="mb-4 grid gap-4 lg:grid-cols-2">
               {/* Left: Decision Pending Table */}
-              <Panel
-                title="Decision pending"
-                subtitle="Applications awaiting your final decision"
-                action={
-                  <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800 tabular-nums">
-                    {stats.pendingDecisions?.total ?? 0}
-                  </span>
-                }
-              >
+              <Panel title={`Decision pending (${stats.pendingDecisions?.total ?? 0})`}>
                 {(stats.pendingDecisions?.items ?? []).length === 0 ? (
                   <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
                     <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-500">
@@ -999,11 +991,11 @@ const AdminDashboard = () => {
                       <table className="w-full">
                         <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur-sm">
                           <tr className="border-b border-slate-200">
-                            <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Applicant</th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Product</th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Status</th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Last act. date</th>
-                            <th className="px-4 py-3 text-right text-xs font-semibold text-slate-600">Action</th>
+                            <th className="px-5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Applicant</th>
+                            <th className="px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Product</th>
+                            <th className="px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Status</th>
+                            <th className="px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Last Activity</th>
+                            <th className="px-5 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wide text-slate-500">Actions</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -1023,52 +1015,38 @@ const AdminDashboard = () => {
 
                             return (
                               <tr key={`${item.entity}-${item.id}`} className="hover:bg-slate-50/70">
-                                <td className="px-4 py-3">
-                                  <div className="flex items-center gap-2">
-                                    <span
-                                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                                      style={{ background: avatarGradient(item.name || item.referenceNo || item.id) }}
-                                    >
-                                      {initialsOf(item.name || "Record")}
-                                    </span>
-                                    <div className="min-w-0">
-                                      <p className="truncate text-sm font-semibold text-slate-800">
-                                        {item.name || "Unnamed"}
-                                      </p>
-                                      {item.referenceNo && (
-                                        <p className="truncate font-mono text-[10px] text-slate-400">
-                                          {item.referenceNo}
-                                        </p>
-                                      )}
-                                    </div>
-                                  </div>
+                                <td className="max-w-[9rem] px-5 py-2.5">
+                                  <p className="truncate text-[13px] font-semibold text-slate-800">
+                                    {item.name || "Unnamed"}
+                                  </p>
+                                  {item.referenceNo && (
+                                    <p className="truncate font-mono text-[11px] text-slate-400">
+                                      {item.referenceNo}
+                                    </p>
+                                  )}
                                 </td>
-                                <td className="px-4 py-3">
-                                  <span className="inline-block rounded bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
-                                    {item.entity === "loan"
-                                      ? item.productLabel ?? "Loan"
-                                      : item.entity === "customer"
-                                      ? "Customer"
-                                      : "Franchise"}
-                                  </span>
+                                <td className="whitespace-nowrap px-3 py-2.5 text-[12.5px] text-slate-600">
+                                  {item.entity === "loan"
+                                    ? item.productLabel ?? "Loan"
+                                    : item.entity === "customer"
+                                    ? "Customer"
+                                    : "Franchise"}
                                 </td>
-                                <td className="px-4 py-3">
-                                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ring-1 ${statusColor}`}>
+                                <td className="px-3 py-2.5">
+                                  <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${statusColor}`}>
                                     {item.suggestedStatus || item.status || "Pending"}
                                   </span>
                                 </td>
-                                <td className="px-4 py-3">
-                                  <span className="text-xs text-slate-600">
-                                    {item.requestedAt ? shortDateTime(item.requestedAt) : "—"}
-                                  </span>
+                                <td className="whitespace-nowrap px-3 py-2.5 text-[12px] text-slate-500">
+                                  {item.requestedAt ? shortDateTime(item.requestedAt) : "—"}
                                 </td>
-                                <td className="px-4 py-3 text-right">
+                                <td className="px-5 py-2.5 text-right">
                                   <Link
                                     to={reviewPath}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-[rgb(6,106,156)] hover:bg-slate-50 hover:text-[rgb(6,106,156)]"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 transition hover:border-[rgb(6,106,156)] hover:bg-slate-50 hover:text-[rgb(6,106,156)]"
                                   >
                                     Review
-                                    <ArrowRight size={12} />
+                                    <ArrowRight size={11} />
                                   </Link>
                                 </td>
                               </tr>
@@ -1091,7 +1069,6 @@ const AdminDashboard = () => {
               {/* Right: Admin Updates Feed */}
               <Panel
                 title="Admin updates"
-                subtitle="Latest activity from your team"
                 action={
                   <Link
                     to="/activity"
@@ -1116,67 +1093,54 @@ const AdminDashboard = () => {
                     <div className="max-h-[400px] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-slate-100">
                       <ul className="divide-y divide-slate-100">
                         {stats.recentUpdates.map((update) => {
-                          const detailPath = updateTargetPath(update);
                           const who = adminLabel(update.addedByName);
                           const isDecision = update.kind === "status";
                           const isRecommendation = update.kind === "recommendation";
                           
-                          const kindChip = isDecision
-                            ? { text: "Decision", className: "bg-emerald-50 text-emerald-700" }
-                            : isRecommendation
-                            ? { text: "Recommendation", className: "bg-amber-50 text-amber-700" }
-                            : { text: "Note", className: "bg-blue-50 text-blue-700" };
-
                           return (
-                            <li key={update._id} className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50/70">
+                            <li key={update._id} className="flex items-start gap-3 px-5 py-3 hover:bg-slate-50/70">
                               <span
-                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
                                 style={{ background: avatarGradient(who) }}
                               >
                                 {initialsOf(who)}
                               </span>
                               <div className="min-w-0 flex-1">
-                                <div className="flex items-start justify-between gap-2">
-                                  <div className="min-w-0">
-                                    <p className="truncate text-sm font-semibold text-slate-800">
-                                      {who}
-                                    </p>
-                                    <p className="mt-0.5 text-xs text-slate-600">
-                                      {update.fullName || "Applicant"}
-                                      {update.applicationNo && (
-                                        <span className="ml-1 font-mono text-[10px] text-slate-400">
-                                          {update.applicationNo}
-                                        </span>
-                                      )}
-                                    </p>
-                                  </div>
-                                  <span className="shrink-0 text-[10px] text-slate-400">
-                                    {shortDateTime(update.addedAt)}
+                                {/* Ek line ki sentence: kaun, kis record par, kya hua. */}
+                                <p className="text-[13px] leading-5 text-slate-700">
+                                  <span className="font-semibold text-slate-800">{who}</span>{" "}
+                                  {isDecision
+                                    ? "updated"
+                                    : isRecommendation
+                                      ? "suggested a decision on"
+                                      : "added a note on"}{" "}
+                                  <span className="font-semibold text-slate-800">
+                                    {update.fullName || "Applicant"}
                                   </span>
-                                </div>
-                                
-                                <p className="mt-1.5 line-clamp-2 text-sm text-slate-700">
-                                  {update.text || "—"}
-                                </p>
-                                
-                                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${kindChip.className}`}>
-                                    {kindChip.text}
-                                  </span>
-                                  {update.suggestedStatus && (
-                                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                                      {update.suggestedStatus}
+                                  {update.applicationNo && (
+                                    <span className="ml-1 font-mono text-[11px] text-slate-400">
+                                      {update.applicationNo}
                                     </span>
                                   )}
-                                  {detailPath && (
-                                    <Link
-                                      to={detailPath}
-                                      className="ml-auto text-[10px] font-semibold text-sky-700 hover:underline"
-                                    >
-                                      View →
-                                    </Link>
+                                  {isDecision && update.suggestedStatus && (
+                                    <span className="text-slate-500">
+                                      {": "}
+                                      {update.loanStatus} → {update.suggestedStatus}
+                                    </span>
                                   )}
-                                </div>
+                                </p>
+                                
+                                {!isDecision && update.text && (
+                                  <p className="mt-1 line-clamp-2 text-[12px] leading-5 text-slate-600">
+                                    {update.text}
+                                  </p>
+                                )}
+
+                                <p className="mt-0.5 text-[11px] text-slate-400">
+                                  {shortDateTime(update.addedAt)}
+                                </p>
+                                
+
                               </div>
                             </li>
                           );
