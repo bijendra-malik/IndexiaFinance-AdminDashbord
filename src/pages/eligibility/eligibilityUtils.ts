@@ -124,61 +124,170 @@ export const reasonCodeLabel = (code: string) =>
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 /*
-All checks of one client — same mobile or email = same client. So the list shows
-one row instead of Ravi Kumar's 15, with all his checks inside.
+All checks of one customer — the same phone OR the same email means the same
+person, so the list shows one row instead of eight, with every product check
+inside the profile.
+
+Matching is a union: one check may carry the phone and another the email (a
+typo or a second number), and both must still land in one profile. When a check
+has no phone and no email we fall back to the name, but only for that check.
+
+OTP verification is not stored on these rows, so a phone or email here is just
+what the applicant typed — nothing is marked as verified.
 */
 export type ClientGroup = {
   key: string;
   name: string;
+  /** Main phone (first one seen); other numbers of the same profile follow. */
   mobile: string;
+  mobiles: string[];
   emails: string[];
   checks: EligibilityCheck[];
   eligible: number;
+  rejected: number;
   lastCheckAt: string | null;
+  firstCheckAt: string | null;
   products: string[];
 };
 
+/** Phone as digits; a country code is dropped so +91 and 0 prefixes match. */
+export const phoneKeyOf = (value: string) => {
+  const digits = value.replace(/\D/g, "");
+  return digits.length > 10 ? digits.slice(-10) : digits;
+};
+
+export const emailKeyOf = (value: string) => value.trim().toLowerCase();
+
+/** Identity tokens a check can be found by — phone first, then email. */
+export const contactTokensOf = (check: EligibilityCheck): { kind: "mobile" | "email"; value: string }[] => {
+  const tokens: { kind: "mobile" | "email"; value: string }[] = [];
+  const phone = phoneKeyOf(check.mobile);
+  const email = emailKeyOf(check.email);
+  if (phone) tokens.push({ kind: "mobile", value: phone });
+  if (email) tokens.push({ kind: "email", value: email });
+  return tokens;
+};
+
 export const clientKeyOf = (check: EligibilityCheck) =>
-  check.mobile.trim() || check.email.trim().toLowerCase() || check.name.trim().toLowerCase();
+  phoneKeyOf(check.mobile) || emailKeyOf(check.email) || check.name.trim().toLowerCase();
+
+/** True when this check belongs to the profile opened with `key`. */
+export const matchesClientKey = (check: EligibilityCheck, key: string) => {
+  const needle = key.trim().toLowerCase();
+  if (!needle) return false;
+
+  const phone = phoneKeyOf(check.mobile);
+  const email = emailKeyOf(check.email);
+
+  if (needle.includes("@")) return email === needle;
+
+  const phoneNeedle = phoneKeyOf(needle);
+  if (phoneNeedle.length === 10) return phone === phoneNeedle;
+
+  /* Name only groups a check that has no contact detail at all. */
+  return !phone && !email && check.name.trim().toLowerCase() === needle;
+};
+
+const compareNewestFirst = (left: EligibilityCheck, right: EligibilityCheck) => {
+  const leftTime = left.checkedAt ? new Date(left.checkedAt).getTime() : 0;
+  const rightTime = right.checkedAt ? new Date(right.checkedAt).getTime() : 0;
+  return rightTime - leftTime;
+};
 
 export const groupChecksByClient = (checks: EligibilityCheck[]): ClientGroup[] => {
-  const groups = new Map<string, ClientGroup>();
+  /* Union-find: each contact token points at one check, and shared tokens
+     join the two checks into the same profile. */
+  const parent = checks.map((_, index) => index);
 
-  for (const check of checks) {
-    const key = clientKeyOf(check);
-    if (!key) continue;
+  const find = (index: number): number => {
+    let root = index;
+    while (parent[root] !== root) root = parent[root];
+    while (parent[index] !== root) {
+      const next = parent[index];
+      parent[index] = root;
+      index = next;
+    }
+    return root;
+  };
 
-    let group = groups.get(key);
-    if (!group) {
-      group = {
-        key,
-        name: check.name || "Unnamed",
-        mobile: check.mobile,
-        emails: [],
-        checks: [],
-        eligible: 0,
-        lastCheckAt: null,
-        products: [],
-      };
-      groups.set(key, group);
+  const union = (left: number, right: number) => {
+    const leftRoot = find(left);
+    const rightRoot = find(right);
+    if (leftRoot !== rightRoot) parent[rightRoot] = leftRoot;
+  };
+
+  const seen = new Map<string, number>();
+
+  checks.forEach((check, index) => {
+    const tokens: string[] = contactTokensOf(check).map(
+      (token) => `${token.kind === "mobile" ? "m" : "e"}:${token.value}`
+    );
+
+    if (tokens.length === 0) {
+      const name = check.name.trim().toLowerCase();
+      if (name) tokens.push(`n:${name}`);
     }
 
-    group.checks.push(check);
-    if (check.email && !group.emails.includes(check.email)) group.emails.push(check.email);
-    if (check.eligible) group.eligible += 1;
-    if (check.productLabel && !group.products.includes(check.productLabel)) {
-      group.products.push(check.productLabel);
+    for (const token of tokens) {
+      const known = seen.get(token);
+      if (known === undefined) seen.set(token, index);
+      else union(known, index);
     }
-    /* Newest check wins — the API order must not decide "last check". */
-    if (
-      check.checkedAt &&
-      (!group.lastCheckAt || new Date(check.checkedAt) > new Date(group.lastCheckAt))
-    ) {
-      group.lastCheckAt = check.checkedAt;
-    }
-  }
+  });
 
-  return [...groups.values()];
+  const buckets = new Map<number, EligibilityCheck[]>();
+  checks.forEach((check, index) => {
+    const root = find(index);
+    const bucket = buckets.get(root) ?? [];
+    bucket.push(check);
+    buckets.set(root, bucket);
+  });
+
+  return [...buckets.values()].map((rows) => {
+    const ordered = [...rows].sort(compareNewestFirst);
+    const latest = ordered[0];
+    const group: ClientGroup = {
+      key: clientKeyOf(latest),
+      name: latest.name || "Unnamed",
+      mobile: latest.mobile,
+      mobiles: [],
+      emails: [],
+      checks: [],
+      eligible: 0,
+      rejected: 0,
+      lastCheckAt: null,
+      firstCheckAt: null,
+      products: [],
+    };
+
+    /* Newest first, the order every table on the page uses. */
+    for (const check of ordered) {
+      group.checks.push(check);
+      if (check.eligible) group.eligible += 1;
+      else group.rejected += 1;
+      if (check.productLabel && !group.products.includes(check.productLabel)) {
+        group.products.push(check.productLabel);
+      }
+      const phone = check.mobile.trim();
+      if (phone && !group.mobiles.includes(phone)) group.mobiles.push(phone);
+      const email = emailKeyOf(check.email);
+      if (email && !group.emails.includes(email)) group.emails.push(email);
+      if (
+        check.checkedAt &&
+        (!group.lastCheckAt || new Date(check.checkedAt) > new Date(group.lastCheckAt))
+      ) {
+        group.lastCheckAt = check.checkedAt;
+      }
+      if (
+        check.checkedAt &&
+        (!group.firstCheckAt || new Date(check.checkedAt) < new Date(group.firstCheckAt))
+      ) {
+        group.firstCheckAt = check.checkedAt;
+      }
+    }
+
+    return group;
+  });
 };
 
 /* Small money label in the income / EMI sub-lines — "EMI ₹10K · Net ₹90K". */
