@@ -64,8 +64,12 @@ const EligibilityChecks = () => {
   const [perPage, setPerPage] = useState(20);
   const [reloadKey, setReloadKey] = useState(0);
 
-  /* List view: each check separately, or one row per client (same mobile/email). */
-  const [view, setView] = useState<"checks" | "clients">("checks");
+  /*
+  One customer row is the default: the same phone (or email) is one profile,
+  with all of that person's product checks inside. The All Checks tab still
+  lists each calculator run on its own.
+  */
+  const [view, setView] = useState<"checks" | "clients">("clients");
   const [clientChecks, setClientChecks] = useState<EligibilityCheck[]>([]);
   const [clientChecksLoading, setClientChecksLoading] = useState(false);
   const [clientPage, setClientPage] = useState(1);
