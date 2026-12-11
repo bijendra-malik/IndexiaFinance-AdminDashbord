@@ -10,19 +10,31 @@ import { BUCKET_ORDER, STATUS, applicationPath, productCount } from "../dashboar
  * uske neeche halka gradient fill hai. X axis par loan products, Y axis par
  * application count. Light theme hi rakha gaya hai — sirf graph type badla hai.
  *
- * Columns fix width ke hain aur container scroll karta hai, is liye 18 products
- * par bhi labels squeeze nahi hote. Hover par us product ke saare status dots
- * aur ek chhota tooltip dikhta hai; column par click se product ki applications
- * list khulti hai.
+ * Columns fix width ke hain aur container scroll karta hai, is liye 14 products
+ * par bhi labels squeeze nahi hote; lamba naam do line me wrap hota hai. Legend
+ * chip se ek status line on/off hoti hai. Hover par us product ke saare status
+ * dots aur ek chhota tooltip dikhta hai; column par click se product ki
+ * applications list khulti hai.
  */
 
-const MARGIN = { top: 18, right: 16, bottom: 30, left: 40 };
+const MARGIN = { top: 18, right: 16, bottom: 52, left: 40 };
 const PLOT_HEIGHT = 148;
 const MIN_COLUMN = 86;
-const MAX_LABEL = 14;
 
-const truncate = (label: string, max = MAX_LABEL) =>
+const truncate = (label: string, max: number) =>
   label.length > max ? `${label.slice(0, max - 1)}…` : label;
+
+/**
+ * X-axis name poora dikhta hai, do line me tod kar. Ek column ki width kam hoti
+ * hai, is liye lamba naam katna nahi, wrap karna chahiye — warna padosi naam
+ * overlap ho jaate hain.
+ */
+const wrapLabel = (label: string): string[] => {
+  const words = label.split(" ").filter(Boolean);
+  if (label.length <= 12 || words.length < 2) return [label];
+  const half = Math.ceil(words.length / 2);
+  return [words.slice(0, half).join(" "), words.slice(half).join(" ")];
+};
 
 /**
  * Catmull-Rom se cubic Bezier — soft curves, bina kisi chart library ke.
@@ -60,6 +72,12 @@ const ProductBars = ({ products }: { products: ProductStat[] }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [available, setAvailable] = useState(0);
   const [hovered, setHovered] = useState<number | null>(null);
+  /* Legend chip se ek status line band ho sakti hai — overlap kam karne ke liye. */
+  const [hidden, setHidden] = useState<string[]>([]);
+  const toggleSeries = (bucket: string) =>
+    setHidden((previous) =>
+      previous.includes(bucket) ? previous.filter((item) => item !== bucket) : [...previous, bucket]
+    );
 
   // Panel resize par chart available width me phailta hai; columns MIN_COLUMN
   // se chhote nahi hote, us se neeche horizontal scroll aata hai.
@@ -109,6 +127,9 @@ const ProductBars = ({ products }: { products: ProductStat[] }) => {
   const band = lastIndex > 0 ? plotInnerWidth / lastIndex : plotInnerWidth;
   const xOf = (index: number) =>
     lastIndex > 0 ? MARGIN.left + band * index : MARGIN.left + plotInnerWidth / 2;
+  /* Kinare ke labels andar ki taraf anchor hote hain, warna clip ho jaate. */
+  const anchorFor = (index: number) =>
+    lastIndex === 0 || index === 0 ? "start" : index === lastIndex ? "end" : "middle";
 
   const peak = Math.max(
     1,
@@ -125,14 +146,14 @@ const ProductBars = ({ products }: { products: ProductStat[] }) => {
     const points = ordered.map((product, index) => ({
       x: xOf(index),
       y: yOf(productCount(product, bucket)),
-      count: productCount(product, bucket),
-      label: product.label,
     }));
     const line = smoothPath(points, (value) => Math.min(baseline, Math.max(MARGIN.top, value)));
     const area = `${line} L${points[points.length - 1].x},${baseline} L${points[0].x},${baseline} Z`;
     return { bucket, color: STATUS[bucket].hex, points, line, area };
   });
 
+  /* Legend chip se band ki gayi line na area, na line, na dot me aati hai. */
+  const visibleSeries = series.filter(({ bucket }) => !hidden.includes(bucket));
   const hoveredProduct = hovered === null ? null : ordered[hovered];
   const tooltipWidth = 148;
   const tooltipX =
@@ -142,24 +163,41 @@ const ProductBars = ({ products }: { products: ProductStat[] }) => {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col px-5 pb-4 pt-1">
-      {/* Legend — line ka rang kaunsa status hai; dayen me total count. */}
-      <div className="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] font-medium text-slate-500">
-        {BUCKET_ORDER.map((bucket) => (
-          <span key={bucket} className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden
-              className="h-2 w-2 rounded-full"
-              style={{ background: STATUS[bucket].hex }}
-            />
-            {bucket}
-          </span>
-        ))}
-        <span className="ml-auto tabular-nums text-slate-400">
+      {/* Legend — har chip apni line on/off karta hai; dayen me total count. */}
+      <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11.5px] font-medium">
+        {BUCKET_ORDER.map((bucket) => {
+          const off = hidden.includes(bucket);
+          return (
+            <button
+              key={bucket}
+              type="button"
+              onClick={() => toggleSeries(bucket)}
+              aria-pressed={!off}
+              title={off ? `Show ${bucket}` : `Hide ${bucket}`}
+              className={`inline-flex items-center gap-1.5 rounded-full py-0.5 pl-2 pr-2.5 ring-1 transition ${
+                off
+                  ? "bg-slate-50 text-slate-400 ring-slate-200 hover:bg-slate-100"
+                  : "bg-white text-slate-600 ring-slate-200 hover:border-slate-300 hover:bg-slate-50"
+              }`}
+            >
+              <span
+                aria-hidden
+                className="h-2 w-2 rounded-full"
+                style={{ background: off ? "#cbd5e1" : STATUS[bucket].hex }}
+              />
+              {bucket}
+            </button>
+          );
+        })}
+        <span className="ml-auto rounded-full bg-slate-100 px-2.5 py-0.5 text-[11.5px] font-semibold tabular-nums text-slate-600">
           {grandTotal.toLocaleString("en-IN")} applications
         </span>
       </div>
 
-      <div ref={wrapRef} className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden">
+      <div
+        ref={wrapRef}
+        className="scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-transparent min-h-0 flex-1 overflow-x-auto overflow-y-hidden pb-1"
+      >
         <svg
           width={width}
           height={height}
@@ -229,11 +267,11 @@ const ProductBars = ({ products }: { products: ProductStat[] }) => {
           )}
 
           {/* ── Areas (neeche) phir smooth lines (upar) ───────────────── */}
-          {series.map(({ bucket, area }) => (
+          {visibleSeries.map(({ bucket, area }) => (
             <path key={`area-${bucket}`} d={area} fill={`url(#product-area-${bucket})`} />
           ))}
 
-          {series.map(({ bucket, color, line, points }) => (
+          {visibleSeries.map(({ bucket, color, line, points }) => (
             <g key={`line-${bucket}`}>
               <path
                 d={line}
@@ -252,6 +290,7 @@ const ProductBars = ({ products }: { products: ProductStat[] }) => {
                 stroke="#ffffff"
                 strokeWidth={1.75}
               />
+              {/* Column ke hit area par title pehle se hai, is liye dot par nahi. */}
               {hovered !== null && (
                 <circle
                   cx={points[hovered].x}
@@ -260,9 +299,7 @@ const ProductBars = ({ products }: { products: ProductStat[] }) => {
                   fill={color}
                   stroke="#ffffff"
                   strokeWidth={1.75}
-                >
-                  <title>{`${points[hovered].label} — ${bucket}: ${points[hovered].count}`}</title>
-                </circle>
+                />
               )}
             </g>
           ))}
@@ -277,23 +314,40 @@ const ProductBars = ({ products }: { products: ProductStat[] }) => {
             strokeWidth={1}
           />
 
-          {ordered.map((product, index) => (
-            <text
-              key={product.slug?.trim() || product.label || `label-${index}`}
-              x={xOf(index)}
-              y={baseline + 16}
-              /* Kinare ke labels andar ki taraf anchor hote hain, warna clip ho jaate. */
-              textAnchor={
-                lastIndex === 0 || index === 0 ? "start" : index === lastIndex ? "end" : "middle"
-              }
-              fontSize={11.5}
-              fill={hovered === index ? "#334155" : "#64748b"}
-              fontWeight={hovered === index ? 600 : 400}
-            >
-              {truncate(product.label)}
-              <title>{`${product.label} — ${product.total} applications`}</title>
-            </text>
-          ))}
+          {ordered.map((product, index) => {
+            const lines = wrapLabel(product.label);
+            const totalY = baseline + 16 + lines.length * 12 + 4;
+            return (
+              <g key={product.slug?.trim() || product.label || `label-${index}`}>
+                {lines.map((line, row) => (
+                  <text
+                    key={line}
+                    x={xOf(index)}
+                    y={baseline + 16 + row * 12}
+                    textAnchor={anchorFor(index)}
+                    fontSize={11}
+                    fill={hovered === index ? "#334155" : "#64748b"}
+                    fontWeight={hovered === index ? 600 : 400}
+                  >
+                    {line}
+                  </text>
+                ))}
+                {/* Product ka total naam ke neeche — hover ke bina bhi padha ja sake. */}
+                <text
+                  x={xOf(index)}
+                  y={totalY}
+                  textAnchor={anchorFor(index)}
+                  fontSize={10.5}
+                  fontWeight={600}
+                  fill={hovered === index ? "#0f172a" : "#94a3b8"}
+                  className="tabular-nums"
+                >
+                  {product.total.toLocaleString("en-IN")}
+                  <title>{`${product.label} — ${product.total} applications`}</title>
+                </text>
+              </g>
+            );
+          })}
 
           {/* ── Clickable / hoverable columns ─────────────────────────── */}
           {ordered.map((product, index) => {
@@ -304,7 +358,7 @@ const ProductBars = ({ products }: { products: ProductStat[] }) => {
                 x={Math.max(MARGIN.left, xOf(index) - band / 2)}
                 y={MARGIN.top}
                 width={Math.min(band, width - MARGIN.right - Math.max(MARGIN.left, xOf(index) - band / 2))}
-                height={PLOT_HEIGHT + 26}
+                height={PLOT_HEIGHT + 40}
                 fill="transparent"
                 className={path ? "cursor-pointer" : undefined}
                 onMouseEnter={() => setHovered(index)}

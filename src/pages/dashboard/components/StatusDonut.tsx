@@ -14,7 +14,7 @@ import { STATUS, percentOf, type Bucket } from "../dashboardUtils";
  * neeche nahi dikhti.
  */
 
-const VIEW = { width: 320, height: 206, cx: 160, cy: 101, rOuter: 74, rInner: 58, rLabel: 96 };
+const VIEW = { width: 340, height: 216, cx: 170, cy: 108, rOuter: 78, rInner: 60, rLabel: 100 };
 const GAP = 1.1;
 
 interface Slice {
@@ -57,14 +57,16 @@ const StatusDonut = ({ slices, total }: { slices: Slice[]; total: number }) => {
   const ringWidth = VIEW.rOuter - VIEW.rInner;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col justify-center px-5 pb-5 pt-1">
-      <div className="grid grid-cols-[5rem_minmax(0,1fr)_4.25rem] items-center gap-1 sm:grid-cols-[5.75rem_minmax(0,1fr)_4.75rem] sm:gap-2">
+    /* h-full zaroori hai: panel ka body block hai, is liye sirf flex-1 se height
+    nahi milti aur content centre ke bajaye upar chipak jaata hai. */
+    <div className="flex h-full min-h-0 flex-col justify-center px-5 pb-4 pt-2">
+      <div className="grid grid-cols-[5.25rem_minmax(0,1fr)_4.25rem] items-center gap-1 sm:grid-cols-[6rem_minmax(0,1fr)_5rem] sm:gap-2">
         {/* ── Legend ─────────────────────────────────────────────────────── */}
         <ul className="space-y-4">
           {slices.map(({ key }) => (
             <li
               key={key}
-              className="flex items-center gap-2 whitespace-nowrap text-[12px] text-slate-600"
+              className="flex items-center gap-2 whitespace-nowrap text-[14px] text-slate-600"
             >
               <span
                 className="h-2 w-2 shrink-0 rounded-full"
@@ -79,7 +81,7 @@ const StatusDonut = ({ slices, total }: { slices: Slice[]; total: number }) => {
         <div className="flex min-w-0 justify-center">
           <svg
             viewBox={`0 0 ${VIEW.width} ${VIEW.height}`}
-            className="h-auto w-full max-w-[360px]"
+            className="h-auto w-full max-w-[400px]"
             role="img"
             aria-label={`Application status: ${slices
               .map((slice) => `${slice.count} ${slice.key.toLowerCase()}`)
@@ -131,7 +133,7 @@ const StatusDonut = ({ slices, total }: { slices: Slice[]; total: number }) => {
                       x={toRight ? labelX + 3 : labelX - 3}
                       y={labelY + 3.5}
                       textAnchor={toRight ? "start" : "end"}
-                      fontSize={11}
+                      fontSize={13}
                       fontWeight={500}
                       fill="#64748b"
                     >
@@ -143,9 +145,9 @@ const StatusDonut = ({ slices, total }: { slices: Slice[]; total: number }) => {
 
             <text
               x={VIEW.cx}
-              y={VIEW.cy + 1}
+              y={VIEW.cy + 3}
               textAnchor="middle"
-              fontSize={31}
+              fontSize={38}
               fontWeight={700}
               fill="#0f172a"
             >
@@ -153,9 +155,9 @@ const StatusDonut = ({ slices, total }: { slices: Slice[]; total: number }) => {
             </text>
             <text
               x={VIEW.cx}
-              y={VIEW.cy + 21}
+              y={VIEW.cy + 27}
               textAnchor="middle"
-              fontSize={11.5}
+              fontSize={13}
               fill="#94a3b8"
             >
               {`Total: ${total.toLocaleString("en-IN")}`}
@@ -168,7 +170,7 @@ const StatusDonut = ({ slices, total }: { slices: Slice[]; total: number }) => {
           {slices.map(({ key, count }) => (
             <li
               key={key}
-              className="grid grid-cols-[1fr_3.5rem] items-center gap-2 text-[12px] tabular-nums text-slate-600"
+              className="grid grid-cols-[1fr_4rem] items-center gap-2 text-[14px] tabular-nums text-slate-600"
             >
               <span className="text-right">{count.toLocaleString("en-IN")}</span>
               <span className="text-right">{percentOf(count, total).toFixed(1)}%</span>
