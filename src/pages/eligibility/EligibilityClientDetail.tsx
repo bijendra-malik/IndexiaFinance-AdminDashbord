@@ -27,11 +27,13 @@ import {
 import { hasIncomeModel } from "./checkBreakdown";
 import {
   checkPath,
+  contactTokensOf,
   count,
   dateOnly,
   dateTime,
   groupChecksByClient,
   initialsOf,
+  matchesClientKey,
   percentOf,
 } from "./eligibilityUtils";
 import { saveEligibilityCsv } from "./eligibilityCsv";
@@ -178,6 +180,8 @@ const EligibilityClientDetail = () => {
   const [perPage, setPerPage] = useState(10);
   const [menuOpen, setMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  /* The same checks as a table or as a timeline, newest first in both. */
+  const [layout, setLayout] = useState<"table" | "timeline">("table");
 
   useEffect(() => {
     if (!rawKey) {
@@ -189,26 +193,50 @@ const EligibilityClientDetail = () => {
     let cancelled = false;
     setLoading(true);
 
-    const matches = (check: EligibilityCheck) => {
-      const mobile = check.mobile.trim();
-      const email = check.email.trim().toLowerCase();
-      const name = check.name.trim().toLowerCase();
-      const needle = rawKey.toLowerCase();
-      /* Group key = mobile || email || name — so match on all three. */
-      return mobile === rawKey || email === needle || (!mobile && !email && name === needle);
+    /*
+    A profile can hold more than one phone or email: the first check saved a
+    second number, the next one a work email. So we start at the key in the URL
+    and follow every phone/email we meet, one search each (max 8), until the
+    profile stops growing. Then we keep only the profile that the URL names.
+    */
+    const loadProfile = async () => {
+      const collected = new Map<string, EligibilityCheck>();
+      const tried = new Set<string>();
+      const queue = [rawKey];
+
+      while (queue.length > 0 && tried.size < 8) {
+        const needle = (queue.shift() ?? "").trim();
+        const token = needle.toLowerCase();
+        if (!token || tried.has(token)) continue;
+        tried.add(token);
+
+        const list = await getEligibilityChecks({ search: needle, limit: 100 });
+        list.checks.forEach((check) => collected.set(check.id, check));
+
+        for (const check of list.checks) {
+          for (const contact of contactTokensOf(check)) {
+            if (!tried.has(contact.value)) queue.push(contact.value);
+          }
+        }
+      }
+
+      const group = groupChecksByClient([...collected.values()]).find((candidate) =>
+        candidate.checks.some((check) => matchesClientKey(check, rawKey))
+      );
+
+      return group?.checks ?? [];
     };
 
-    getEligibilityChecks({ search: rawKey, limit: 100 })
-      .then((list) => {
+    loadProfile()
+      .then((found) => {
         if (cancelled) return;
-        const found = list.checks.filter(matches);
         setChecks(found);
-        setError(found.length === 0 ? "No eligibility checks found for this client." : "");
+        setError(found.length === 0 ? "No eligibility checks found for this customer." : "");
       })
       .catch((loadError: unknown) => {
         if (cancelled) return;
         setChecks([]);
-        setError(getApiErrorMessage(loadError, "Could not load this client."));
+        setError(getApiErrorMessage(loadError, "Could not load this customer."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -298,15 +326,6 @@ const EligibilityClientDetail = () => {
     (_, index) => Math.max(1, Math.min(currentPage - 2, totalPages - 4)) + index
   );
 
-  /* How this record's client was matched to the group key. */
-  const matchLabel = !client
-    ? "Same Name"
-    : client.mobile === rawKey
-      ? "Same Mobile"
-      : client.emails.some((email) => email.toLowerCase() === rawKey.toLowerCase())
-        ? "Same Email"
-        : "Same Name";
-
   const copyKey = async (value: string) => {
     try {
       await navigator.clipboard.writeText(value);
@@ -383,10 +402,7 @@ const EligibilityClientDetail = () => {
                     Eligibility Client
                   </span>
                   <span className={`${CHIP} border border-slate-200 bg-white text-slate-600`}>
-                    <span className="flex h-3 w-3 items-center justify-center rounded-full bg-emerald-500 text-white">
-                      <Check size={8} strokeWidth={3.5} />
-                    </span>
-                    Verified Profile
+                    Customer Profile
                   </span>
                   <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600">
                     <Check size={11} strokeWidth={3} /> {checks.length} Checks · {eligibleRate}% Eligible
@@ -399,25 +415,25 @@ const EligibilityClientDetail = () => {
                 </div>
 
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                  {client.mobile && (
-                    <a href={`tel:${client.mobile}`} className={CONTACT_CHIP}>
-                      <Phone size={11} className="text-slate-400" /> {prettyPhone(client.mobile)}
+                  {client.mobiles.map((mobile) => (
+                    <a key={mobile} href={`tel:${mobile}`} className={CONTACT_CHIP}>
+                      <Phone size={11} className="text-slate-400" /> {prettyPhone(mobile)}
                     </a>
-                  )}
+                  ))}
                   {client.emails.map((email) => (
                     <a key={email} href={`mailto:${email}`} className={`${CONTACT_CHIP} break-all`}>
                       <Mail size={11} className="shrink-0 text-slate-400" /> {email}
                     </a>
                   ))}
-                  {!client.mobile && client.emails.length === 0 && (
+                  {client.mobiles.length === 0 && client.emails.length === 0 && (
                     <span className="text-slate-400">No contact saved on these checks</span>
                   )}
 
                   <span
-                    title="Checks are grouped by mobile number, or by email when no mobile is saved."
+                    title="Same phone or same email = one profile. Contact details are what the applicant typed; the dashboard does not mark them verified."
                     className="ml-1 text-[10.5px] font-medium text-slate-400"
                   >
-                    Primary · Match: {matchLabel}
+                    Grouped by phone or email · email not verified
                   </span>
                 </div>
               </div>
@@ -640,10 +656,35 @@ const EligibilityClientDetail = () => {
                 All Eligibility Checks
                 <span className="ml-1.5 font-normal text-slate-400">({visibleChecks.length})</span>
               </h2>
-              <span className="text-[10px] text-slate-400">Latest first</span>
+
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1 rounded-md bg-slate-100 p-0.5">
+                  {(
+                    [
+                      { key: "table", label: "Table" },
+                      { key: "timeline", label: "Timeline" },
+                    ] as { key: "table" | "timeline"; label: string }[]
+                  ).map((option) => (
+                    <button
+                      key={option.key}
+                      type="button"
+                      onClick={() => setLayout(option.key)}
+                      aria-pressed={layout === option.key}
+                      className={`rounded px-2 py-1 text-[10.5px] font-semibold transition ${
+                        layout === option.key
+                          ? "bg-white text-slate-800 shadow-sm"
+                          : "text-slate-500 hover:text-slate-700"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[10px] text-slate-400">Latest first</span>
+              </div>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className={layout === "table" ? "overflow-x-auto" : "hidden"}>
               <table className="w-full min-w-[940px] text-[11.5px]">
                 <thead>
                   <tr className="border-b border-slate-100 bg-[#f8fafc] text-left text-[9.5px] font-bold uppercase tracking-[0.06em] text-slate-500">
@@ -739,6 +780,63 @@ const EligibilityClientDetail = () => {
                 </tbody>
               </table>
             </div>
+
+            {layout === "timeline" && pageChecks.length > 0 && (
+              <ol className="relative space-y-3 px-4 py-4">
+                <span
+                  className="absolute top-6 bottom-6 left-[26px] w-px bg-slate-200"
+                  aria-hidden
+                />
+                {pageChecks.map((check) => (
+                  <li key={check.id} className="relative flex gap-3 pl-0">
+                    <span
+                      className={`relative z-10 mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full ring-4 ring-white ${
+                        check.eligible ? "bg-emerald-500" : "bg-rose-400"
+                      }`}
+                      aria-hidden
+                    />
+                    <div className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-sky-700 ring-1 ring-sky-100">
+                          {check.productLabel}
+                        </span>
+                        {check.eligible ? (
+                          <span className={`${CHIP} bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200`}>
+                            <BadgeCheck size={10} /> Eligible
+                          </span>
+                        ) : (
+                          <span className={`${CHIP} bg-rose-50 text-rose-700 ring-1 ring-rose-200`}>
+                            <XCircle size={10} /> Not eligible
+                          </span>
+                        )}
+                        <span className="ml-auto text-[10px] whitespace-nowrap text-slate-400">
+                          {dateTime(check.checkedAt)}
+                        </span>
+                      </div>
+
+                      <p className="mt-1 text-[11px] text-slate-600">
+                        <span className="font-mono text-[10.5px] font-semibold text-slate-500">
+                          {check.checkNo || check.id.slice(-6)}
+                        </span>
+                        {hasIncomeModel(check) ? ` · ${formatRupees(check.monthlyIncome)}/mo` : ""}
+                        {check.maxLoanAmount !== null ? ` · Up to ${formatRupees(check.maxLoanAmount)}` : ""}
+                      </p>
+
+                      {!check.eligible && check.reason && (
+                        <p className="mt-0.5 text-[10px] text-slate-400">{check.reason}</p>
+                      )}
+
+                      <Link
+                        to={checkPath(workspacePath, check.id)}
+                        className="mt-1.5 inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700 hover:underline"
+                      >
+                        View details
+                      </Link>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
 
             {visibleChecks.length === 0 && (
               <p className="px-5 py-10 text-center text-xs text-slate-400">
