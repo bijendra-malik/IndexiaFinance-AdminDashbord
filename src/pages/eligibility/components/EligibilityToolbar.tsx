@@ -108,7 +108,7 @@ export const EligibilityToolbar = ({
     { key: "all", label: "All Checks", total: counts.total, view: "checks", filter: "all" },
     { key: "yes", label: "Eligible", total: counts.eligible, view: "checks", filter: "yes" },
     { key: "no", label: "Not Eligible", total: counts.notEligible, view: "checks", filter: "no" },
-    { key: "clients", label: "Clients", total: counts.clients, view: "clients", filter: "all" },
+    { key: "clients", label: "Customers", total: counts.clients, view: "clients", filter: "all" },
   ];
 
   const quickFilters: { value: EligibleFilter; label: string; count: number }[] = [
@@ -230,7 +230,7 @@ export const EligibilityToolbar = ({
           <input
             value={searchInput}
             onChange={(event) => onSearchInput(event.target.value)}
-            placeholder="Search applicant, phone, ELG no…"
+            placeholder="Search name, phone, email…"
             aria-label="Search checks"
             className={`${inputClass} w-full pl-8`}
           />
