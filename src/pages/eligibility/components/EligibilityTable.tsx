@@ -161,7 +161,7 @@ export const EligibilityTable = ({
             <thead>
               <tr className="border-y border-slate-100 bg-[#f8fafc] text-left text-[10.5px] font-semibold tracking-[0.06em] text-slate-500 uppercase">
                 <th className="w-16 px-4 py-2.5">S.No.</th>
-                <th className="px-3 py-2.5">Client</th>
+                <th className="px-3 py-2.5">Customer</th>
                 <th className="px-3 py-2.5">Contact</th>
                 <th className="px-3 py-2.5">Checks</th>
                 <th className="px-3 py-2.5">Products</th>
@@ -194,6 +194,7 @@ export const EligibilityTable = ({
                         </span>
                         <span className="block text-[11px] text-slate-400">
                           {client.mobile || "—"}
+                          {client.mobiles.length > 1 ? ` +${client.mobiles.length - 1}` : ""}
                         </span>
                       </span>
                     </div>
