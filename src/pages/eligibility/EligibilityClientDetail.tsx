@@ -27,7 +27,7 @@ import {
 import { hasIncomeModel } from "./checkBreakdown";
 import {
   checkPath,
-  contactTokensOf,
+  contactKeysOf,
   count,
   dateOnly,
   dateTime,
@@ -194,15 +194,19 @@ const EligibilityClientDetail = () => {
     setLoading(true);
 
     /*
-    A profile can hold more than one phone or email: the first check saved a
-    second number, the next one a work email. So we start at the key in the URL
-    and follow every phone/email we meet, one search each (max 8), until the
-    profile stops growing. Then we keep only the profile that the URL names.
+    A profile can hold more than one phone or email: one check saved a second
+    number, the next one a work email. Start at the key in the URL, then search
+    each contact of that profile (max 8 searches) until it stops growing.
     */
     const loadProfile = async () => {
       const collected = new Map<string, EligibilityCheck>();
       const tried = new Set<string>();
       const queue = [rawKey];
+
+      const profileOf = () =>
+        groupChecksByClient([...collected.values()]).find((candidate) =>
+          candidate.checks.some((check) => matchesClientKey(check, rawKey))
+        );
 
       while (queue.length > 0 && tried.size < 8) {
         const needle = (queue.shift() ?? "").trim();
@@ -213,18 +217,15 @@ const EligibilityClientDetail = () => {
         const list = await getEligibilityChecks({ search: needle, limit: 100 });
         list.checks.forEach((check) => collected.set(check.id, check));
 
-        for (const check of list.checks) {
-          for (const contact of contactTokensOf(check)) {
-            if (!tried.has(contact.value)) queue.push(contact.value);
+        /* Follow this profile's contacts only, not every result row's. */
+        for (const check of profileOf()?.checks ?? []) {
+          for (const contact of contactKeysOf(check)) {
+            if (!tried.has(contact)) queue.push(contact);
           }
         }
       }
 
-      const group = groupChecksByClient([...collected.values()]).find((candidate) =>
-        candidate.checks.some((check) => matchesClientKey(check, rawKey))
-      );
-
-      return group?.checks ?? [];
+      return profileOf()?.checks ?? [];
     };
 
     loadProfile()
@@ -248,7 +249,7 @@ const EligibilityClientDetail = () => {
   }, [rawKey, reloadKey]);
 
   const listPath = `${workspacePath}/eligibility-checks`;
-  const [client] = groupChecksByClient(checks);
+  const client = useMemo(() => groupChecksByClient(checks)[0] ?? null, [checks]);
   const eligible = checks.filter((check) => check.eligible).length;
   const rejected = checks.length - eligible;
   const eligibleRate = Math.round(percentOf(eligible, checks.length));
@@ -264,13 +265,8 @@ const EligibilityClientDetail = () => {
     null
   );
 
-  const latest = checks.reduce<EligibilityCheck | null>(
-    (last, check) =>
-      check.checkedAt && (!last || new Date(check.checkedAt) > new Date(last.checkedAt ?? 0))
-        ? check
-        : last,
-    null
-  );
+  /* The group is sorted newest first. */
+  const latest = checks[0] ?? null;
 
   /* One row per product this client has a check for — no empty product rows. */
   const products = useMemo(() => {

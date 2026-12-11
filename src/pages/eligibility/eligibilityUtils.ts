@@ -144,9 +144,7 @@ export type ClientGroup = {
   emails: string[];
   checks: EligibilityCheck[];
   eligible: number;
-  rejected: number;
   lastCheckAt: string | null;
-  firstCheckAt: string | null;
   products: string[];
 };
 
@@ -158,15 +156,9 @@ export const phoneKeyOf = (value: string) => {
 
 export const emailKeyOf = (value: string) => value.trim().toLowerCase();
 
-/** Identity tokens a check can be found by — phone first, then email. */
-export const contactTokensOf = (check: EligibilityCheck): { kind: "mobile" | "email"; value: string }[] => {
-  const tokens: { kind: "mobile" | "email"; value: string }[] = [];
-  const phone = phoneKeyOf(check.mobile);
-  const email = emailKeyOf(check.email);
-  if (phone) tokens.push({ kind: "mobile", value: phone });
-  if (email) tokens.push({ kind: "email", value: email });
-  return tokens;
-};
+/** The phone and email a check can be found by, in that order. */
+export const contactKeysOf = (check: EligibilityCheck): string[] =>
+  [phoneKeyOf(check.mobile), emailKeyOf(check.email)].filter(Boolean);
 
 export const clientKeyOf = (check: EligibilityCheck) =>
   phoneKeyOf(check.mobile) || emailKeyOf(check.email) || check.name.trim().toLowerCase();
@@ -219,14 +211,11 @@ export const groupChecksByClient = (checks: EligibilityCheck[]): ClientGroup[] =
   const seen = new Map<string, number>();
 
   checks.forEach((check, index) => {
-    const tokens: string[] = contactTokensOf(check).map(
-      (token) => `${token.kind === "mobile" ? "m" : "e"}:${token.value}`
-    );
-
-    if (tokens.length === 0) {
-      const name = check.name.trim().toLowerCase();
-      if (name) tokens.push(`n:${name}`);
-    }
+    /* Phone and email never collide (one is digits, one has @), so they share
+       one token space. A check with no contact detail can only match a name. */
+    const name = check.name.trim().toLowerCase();
+    const keys = contactKeysOf(check);
+    const tokens = keys.length > 0 ? keys : name ? [`n:${name}`] : [];
 
     for (const token of tokens) {
       const known = seen.get(token);
@@ -254,37 +243,40 @@ export const groupChecksByClient = (checks: EligibilityCheck[]): ClientGroup[] =
       emails: [],
       checks: [],
       eligible: 0,
-      rejected: 0,
       lastCheckAt: null,
-      firstCheckAt: null,
       products: [],
     };
+    const phones = new Set<string>();
 
     /* Newest first, the order every table on the page uses. */
     for (const check of ordered) {
       group.checks.push(check);
       if (check.eligible) group.eligible += 1;
-      else group.rejected += 1;
       if (check.productLabel && !group.products.includes(check.productLabel)) {
         group.products.push(check.productLabel);
       }
+
+      /* One chip per number: +91 98765 43210 and 9876543210 are the same. */
       const phone = check.mobile.trim();
-      if (phone && !group.mobiles.includes(phone)) group.mobiles.push(phone);
+      const phoneKey = phoneKeyOf(phone);
+      if (phoneKey && !phones.has(phoneKey)) {
+        phones.add(phoneKey);
+        group.mobiles.push(phone);
+      }
+
       const email = emailKeyOf(check.email);
       if (email && !group.emails.includes(email)) group.emails.push(email);
+
       if (
         check.checkedAt &&
         (!group.lastCheckAt || new Date(check.checkedAt) > new Date(group.lastCheckAt))
       ) {
         group.lastCheckAt = check.checkedAt;
       }
-      if (
-        check.checkedAt &&
-        (!group.firstCheckAt || new Date(check.checkedAt) < new Date(group.firstCheckAt))
-      ) {
-        group.firstCheckAt = check.checkedAt;
-      }
     }
+
+    /* The first saved number is the one the list and the copy action show. */
+    group.mobile = group.mobiles[0] ?? latest.mobile;
 
     return group;
   });

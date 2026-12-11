@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { RefreshCw, X } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
@@ -169,7 +169,8 @@ const EligibilityChecks = () => {
   const totalPages = data?.pages ?? 1;
   const summary = stats ?? EMPTY_STATS;
 
-  const clients = groupChecksByClient(clientChecks);
+  /* Grouping is not free on 1000 rows — keep it off the typing path. */
+  const clients = useMemo(() => groupChecksByClient(clientChecks), [clientChecks]);
   const clientTotalPages = Math.max(1, Math.ceil(clients.length / perPage));
   const currentClientPage = Math.min(clientPage, clientTotalPages);
   const visibleClients = clients.slice(
