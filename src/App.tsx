@@ -187,11 +187,16 @@ function App() {
                 }
               />
 
-              {/* Website eligibility calculator ke checks — super admin only. */}
+              {/*
+              Website eligibility calculator ke checks. Route sirf Eligibility
+              module wale admin ke liye khulta hai. Super admin sab dekhta hai;
+              Admin/SubAdmin sirf apne assigned checks (server filter karta hai).
+              Assign aur delete phir bhi super admin ke paas hai.
+              */}
               <Route
                 path="eligibility-checks"
                 element={
-                  <ProtectedRoute requireSuperAdmin>
+                  <ProtectedRoute requireModule="eligibility">
                     <EligibilityChecks />
                   </ProtectedRoute>
                 }
@@ -201,7 +206,7 @@ function App() {
               <Route
                 path="eligibility-checks/:checkId"
                 element={
-                  <ProtectedRoute requireSuperAdmin>
+                  <ProtectedRoute requireModule="eligibility">
                     <EligibilityCheckDetail />
                   </ProtectedRoute>
                 }
@@ -211,7 +216,7 @@ function App() {
               <Route
                 path="eligibility-checks/client/:key"
                 element={
-                  <ProtectedRoute requireSuperAdmin>
+                  <ProtectedRoute requireModule="eligibility">
                     <EligibilityClientDetail />
                   </ProtectedRoute>
                 }
