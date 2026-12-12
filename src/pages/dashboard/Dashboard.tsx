@@ -349,8 +349,7 @@ const AdminDashboard = () => {
     fetch karte hain; super admin ke accounts wale call me pehle hi aa jaate hain.
     */
     getDashboardStats({
-      includeAccounts: isSuperAdmin,
-      includeFranchiseLoans: !isSuperAdmin && canSeeFranchises && accessibleLoanTypes.length > 0,
+      includeFranchiseStats: isSuperAdmin || (canSeeFranchises && accessibleLoanTypes.length > 0),
     })
       .then((data) => {
         if (!cancelled) setRawStats(data);
@@ -674,7 +673,6 @@ const AdminDashboard = () => {
     ? [
         franchiseLoansError || undefined,
         stats.franchiseCustomersError && canSeeFranchises ? stats.franchiseCustomersError : undefined,
-        stats.accountsError && canSeeCustomers && canSeeFranchises ? stats.accountsError : undefined,
       ].filter((message): message is string => Boolean(message))
     : [];
 

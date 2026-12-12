@@ -309,11 +309,6 @@ export const RecentAccountsTable = ({ accounts }: { accounts: DashboardAccount[]
                 </td>
                 <td className="px-4 py-3 text-slate-600">
                   <span className="block max-w-[14rem] truncate">{account.location || "—"}</span>
-                  {account.address && (
-                    <span className="block max-w-[14rem] truncate text-xs text-slate-400">
-                      {account.address}
-                    </span>
-                  )}
                 </td>
                 <td className="px-4 py-3 text-slate-600">
                   <span className="block">{account.panNumber || "—"}</span>

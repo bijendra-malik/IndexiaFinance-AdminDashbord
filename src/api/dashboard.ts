@@ -1,8 +1,6 @@
 import axiosInstance from "./axiosInstance";
 import { getFranchiseCustomerStats } from "./franchiseCustomers";
 import { getApiErrorMessage } from "../utils/apiError";
-import { getCustomers } from "./customers";
-import { getFranchises } from "./franchises";
 import { resourceToSlug } from "./personalLoans";
 import { getLoanTypeLabel, resolveLoanSlug } from "../constants/loanTypes";
 
@@ -226,7 +224,6 @@ export interface DashboardAccount {
   email: string;
   mobile: string;
   location: string;
-  address: string;
   panNumber: string;
   packageName: string;
   status: string;
@@ -235,6 +232,50 @@ export interface DashboardAccount {
   lastLogin: string | null;
   createdAt: string;
 }
+
+/**
+ * One "Recent Accounts" row, built from `/dashboard/stats`.
+ * The stats payload already carries the newest customers and franchises
+ * (8 each, newest first), so the dashboard no longer downloads the full
+ * `/customers` list and a separate `/franchises` page to fill this table.
+ */
+const toRecentAccount = (
+  row: Record<string, unknown>,
+  role: "Customer" | "Franchise"
+): DashboardAccount => {
+  const isActive = row.isActive !== false;
+  const rawStatus = String(row.franchiseStatus ?? "").trim();
+  const name =
+    role === "Customer"
+      ? row.name ?? row.fullName ?? "Customer"
+      : row.businessName ?? row.name ?? row.fullName ?? row.contactPerson ?? "Franchise";
+
+  const status =
+    role === "Customer"
+      ? isActive
+        ? "Active"
+        : "Inactive"
+      : !rawStatus || rawStatus.toLowerCase() === "none"
+        ? "Registered"
+        : rawStatus;
+
+  return {
+    id: String(row._id ?? ""),
+    displayId: String(role === "Customer" ? row.customerId : row.franchiseId) || String(row._id ?? ""),
+    role,
+    name: String(name),
+    email: String(row.email ?? ""),
+    mobile: String(row.mobile ?? ""),
+    location: [row.city, row.state, row.country].filter(Boolean).join(", "),
+    panNumber: String(row.panNumber ?? ""),
+    packageName: String(row.package ?? ""),
+    status,
+    isVerified: row.isVerified === true,
+    isActive,
+    lastLogin: row.lastLogin ? String(row.lastLogin) : null,
+    createdAt: String(row.createdAt ?? ""),
+  };
+};
 
 export interface DashboardOverviewAccount {
   id: string;
@@ -370,7 +411,6 @@ export interface DashboardStats {
   activeFranchises?: number;
   recentFranchises?: DashboardOverviewAccount[];
   recentAccounts: DashboardAccount[];
-  accountsError?: string;
 }
 
 interface DashboardStatsResponse {
@@ -409,24 +449,19 @@ interface DashboardStatsResponse {
 }
 
 export const getDashboardStats = async (
-  options: { includeAccounts?: boolean; includeFranchiseLoans?: boolean } = {}
+  options: { includeFranchiseStats?: boolean } = {}
 ): Promise<DashboardStats> => {
   /*
-  Customer / franchise account context belongs to the super admin's dashboard.
-  A restricted admin never asks for it — the three extra calls are skipped
-  entirely instead of being fetched and then hidden. Franchise-customer loans
-  are the exception: assigned admin ko wo numbers chahiye, is liye alag flag.
+  Franchise-customer loan counts come from a second endpoint. The super admin
+  needs them for the accounts view; a restricted admin only when the franchises
+  module and a loan product are assigned. Everyone else skips the call.
   */
-  const includeAccounts = options.includeAccounts !== false;
-  const includeFranchiseStats = includeAccounts || options.includeFranchiseLoans === true;
+  const includeFranchiseStats = options.includeFranchiseStats !== false;
 
-  const [dashboardResult, franchiseCustomersResult, customersResult, franchisesResult] =
-    await Promise.allSettled([
-      axiosInstance.get<DashboardStatsResponse>("/dashboard/stats"),
-      includeFranchiseStats ? getFranchiseCustomerStats() : Promise.resolve(null),
-      includeAccounts ? getCustomers() : Promise.resolve(null),
-      includeAccounts ? getFranchises({ page: 1, limit: 10 }) : Promise.resolve(null),
-    ]);
+  const [dashboardResult, franchiseCustomersResult] = await Promise.allSettled([
+    axiosInstance.get<DashboardStatsResponse>("/dashboard/stats"),
+    includeFranchiseStats ? getFranchiseCustomerStats() : Promise.resolve(null),
+  ]);
 
   if (dashboardResult.status === "rejected") {
     throw dashboardResult.reason;
@@ -523,63 +558,16 @@ export const getDashboardStats = async (
   const products = stats.products.map(toProductStat);
   const recent = stats.recent.map(toRecentApplication);
 
-  const customers =
-    customersResult.status === "fulfilled" && customersResult.value
-      ? customersResult.value.filter((customer) => customer.role.toLowerCase() === "customer")
-      : [];
-  const franchises =
-    franchisesResult.status === "fulfilled" && franchisesResult.value
-      ? franchisesResult.value.franchises
-      : [];
+  /* Both lists come from `/dashboard/stats` (8 newest rows each). */
   const recentAccounts: DashboardAccount[] = [
-    ...customers.map((customer): DashboardAccount => ({
-      id: customer._id,
-      displayId: customer.customerId || customer._id,
-      role: "Customer",
-      name: customer.name || "Customer",
-      email: customer.email,
-      mobile: customer.mobile,
-      location: [customer.city, customer.state, customer.country, customer.continent, customer.pincode]
-        .filter(Boolean).join(", "),
-      address: "",
-      panNumber: customer.panNumber ?? "",
-      packageName: customer.package ?? "",
-      status: customer.isActive ? "Active" : "Inactive",
-      isVerified: customer.isVerified,
-      isActive: customer.isActive,
-      lastLogin: customer.lastLogin,
-      createdAt: customer.createdAt,
-    })),
-    ...franchises.map((franchise): DashboardAccount => ({
-      id: franchise._id,
-      role: "Franchise",
-      name: franchise.businessName || franchise.name || franchise.fullName || franchise.contactPerson || "Franchise",
-      email: franchise.email ?? "",
-      mobile: franchise.mobile || franchise.phone || "",
-      location: [franchise.city, franchise.state, franchise.country, franchise.continent, franchise.pincode]
-        .filter(Boolean).join(", "),
-      address: franchise.address ?? "",
-      panNumber: franchise.panNumber ?? "",
-      packageName: franchise.package ?? "",
-      status: !franchise.status || franchise.status.toLowerCase() === "none"
-        ? "Registered"
-        : franchise.status,
-      isVerified: franchise.isVerified === true,
-      isActive: franchise.isActive !== false,
-      lastLogin: franchise.lastLogin ?? null,
-      createdAt: franchise.createdAt ?? "",
-    })),
-  ].sort((left, right) =>
-    new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()
-  ).slice(0, 10);
-  const accountErrors = [
-    customersResult.status === "rejected"
-      ? getApiErrorMessage(customersResult.reason, "Could not load customer accounts.")
-      : "",
-    franchisesResult.status === "rejected"
-      ? getApiErrorMessage(franchisesResult.reason, "Could not load franchise accounts.")
-      : "",
-  ].filter(Boolean);
+    ...(stats.recentCustomers ?? []).map((row) => toRecentAccount(row, "Customer")),
+    ...(stats.recentFranchises ?? []).map((row) => toRecentAccount(row, "Franchise")),
+  ]
+    .filter((account) => account.id)
+    .sort(
+      (left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()
+    )
+    .slice(0, 10);
   /*
   Ye teen raw shapes neeche map hote hain — spread se pehle nikaal dete hain,
   warna TS unka raw type hi final object me maan leta hai.
@@ -624,12 +612,8 @@ export const getDashboardStats = async (
     phatta aur limit lagte hi KPI galat ho jaata.
     */
     totalCustomers: toCount(stats.totalCustomers),
-    totalFranchises:
-      franchisesResult.status === "fulfilled" && franchisesResult.value
-        ? franchisesResult.value.total
-        : stats.totalFranchises ?? 0,
+    totalFranchises: toCount(stats.totalFranchises),
     recentAccounts,
-    accountsError: accountErrors.join(" "),
     franchiseCustomerTotal:
       franchiseCustomersResult.status === "fulfilled" && franchiseCustomersResult.value
         ? franchiseCustomersResult.value.total
