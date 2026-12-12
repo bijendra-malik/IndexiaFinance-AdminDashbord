@@ -254,8 +254,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             ...(isSuperAdmin || can("contacts.manage")
               ? [{ to: "/contact", label: "Contact", icon: MessageSquare }]
               : []),
-            /* Website eligibility calculator ke checks — sirf super admin. */
-            ...(isSuperAdmin
+            /*
+            Website eligibility calculator ke checks — sirf jise Eligibility
+            module mila ho. Super admin sab dekhta hai; Admin/SubAdmin ko sirf
+            apne assigned checks milte hain.
+            */
+            ...(isSuperAdmin || canAccessModule("eligibility")
               ? [{ to: "/eligibility-checks", label: "Eligibility Checks", icon: ClipboardList }]
               : []),
           ].map(({ to, label, icon: Icon }) => {
