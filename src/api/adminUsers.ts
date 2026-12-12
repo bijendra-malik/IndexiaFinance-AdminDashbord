@@ -16,8 +16,8 @@ export type AdminRole = "super_admin" | "sub_admin" | "admin";
 /** `"all"` means every loan product; otherwise the explicit allowed slugs. */
 export type LoanAccess = "all" | LoanTypeSlug[];
 
-/** Module access keys for customers and franchises */
-export type ModuleKey = "customers" | "franchises";
+/** Module access keys: customers, franchises and the website eligibility checks. */
+export type ModuleKey = "customers" | "franchises" | "eligibility";
 
 /** `"all"` means every module; otherwise the explicit allowed modules. */
 export type ModuleAccess = "all" | ModuleKey[];
