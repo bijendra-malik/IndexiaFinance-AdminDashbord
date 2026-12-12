@@ -35,6 +35,11 @@ export interface AdminFormValues {
 const MODULE_OPTIONS: Array<{ key: ModuleKey; label: string; description: string }> = [
   { key: "customers", label: "Customers", description: "Registered customers list" },
   { key: "franchises", label: "Franchises", description: "Franchises, plans & franchise customers" },
+  {
+    key: "eligibility",
+    label: "Eligibility checks",
+    description: "Website calculator checks — only the ones assigned to this admin",
+  },
 ];
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -723,7 +728,7 @@ const AdminFormModal = ({
 
               <div>
                 <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-slate-700">Customers &amp; Franchises</p>
+                  <p className="text-sm font-semibold text-slate-700">Modules</p>
                   <p className="text-[11px] font-medium text-slate-400">
                     {selectedModules.length} of {MODULE_OPTIONS.length} selected
                   </p>
@@ -752,7 +757,9 @@ const AdminFormModal = ({
                 </div>
                 <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
                   Products and modules can be assigned together. Only the ticked products and
-                  modules appear for this admin — the rest of the app stays hidden.
+                  modules appear for this admin — the rest of the app stays hidden. Eligibility
+                  checks wale admin ko sirf wahi website checks dikhte hain jo super admin ne
+                  assign kiye hain.
                   {selectedModules.includes("franchises") && (
                     <>
                       {" "}
