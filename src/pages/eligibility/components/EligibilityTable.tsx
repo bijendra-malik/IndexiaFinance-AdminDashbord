@@ -65,6 +65,7 @@ export const EligibilityTable = ({
   clientLoading,
   selectedIds,
   deleting,
+  canDelete,
   onToggleAll,
   onToggle,
   onOpenCheck,
@@ -91,6 +92,8 @@ export const EligibilityTable = ({
   clientLoading: boolean;
   selectedIds: Set<string>;
   deleting: boolean;
+  /** Only a super admin may delete a check. */
+  canDelete: boolean;
   onToggleAll: () => void;
   onToggle: (id: string) => void;
   onOpenCheck: (check: EligibilityCheck) => void;
@@ -139,6 +142,7 @@ export const EligibilityTable = ({
       <button
         type="button"
         onClick={onBulkDelete}
+        hidden={!canDelete}
         disabled={selectedIds.size === 0 || deleting}
         className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-slate-600 transition hover:text-rose-600 disabled:opacity-40"
       >
@@ -342,6 +346,11 @@ export const EligibilityTable = ({
                       <span className="block truncate text-[10px] text-slate-400">
                         {check.checkNo || "—"} · {dateTime(check.checkedAt)}
                       </span>
+                      {check.assignedTo && (
+                        <span className="block truncate text-[9.5px] font-semibold text-emerald-600">
+                          → {check.assignedTo.name || check.assignedTo.email}
+                        </span>
+                      )}
                     </span>
                   </div>
                 </td>
@@ -446,6 +455,7 @@ export const EligibilityTable = ({
                         event.stopPropagation();
                         onDelete(check);
                       }}
+                      hidden={!canDelete}
                       disabled={deleting}
                       title="Delete check"
                       aria-label={`Delete ${check.checkNo || check.name}`}
