@@ -39,9 +39,9 @@ export const SCOPE_META: Record<
     permissionHint: "In products ki loan applications par admin ka kaam review hoga.",
   },
   modules: {
-    label: "Customers & Franchises",
-    hint: "Customer aur franchise records",
-    permissionHint: "Customer / franchise records par admin ka kaam review hoga.",
+    label: "Customers, Franchises & Eligibility",
+    hint: "Customer, franchise aur eligibility check records",
+    permissionHint: "Customer / franchise / eligibility records par admin ka kaam review hoga.",
   },
 };
 
