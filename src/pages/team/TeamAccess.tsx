@@ -252,11 +252,9 @@ const AdminDetailDialog = ({
       ? LOAN_TYPES.map((loan) => loan.slug)
       : admin.loanAccess;
   const modules =
-    admin.moduleAccess === "all"
-      ? (["customers", "franchises"] as const)
-      : admin.moduleAccess ?? [];
-  const moduleLabels = modules.map((module) =>
-    module === "customers" ? "Customers" : "Franchises"
+    admin.moduleAccess === "all" ? MODULE_KEYS : admin.moduleAccess ?? [];
+  const moduleLabels = modules.map(
+    (module) => MODULE_LABELS[module as keyof typeof MODULE_LABELS] ?? module
   );
 
   return (
@@ -385,7 +383,13 @@ const AdminDetailDialog = ({
   );
 };
 
-const MODULE_KEYS = ["customers", "franchises"] as const;
+const MODULE_KEYS = ["customers", "franchises", "eligibility"] as const;
+
+const MODULE_LABELS: Record<(typeof MODULE_KEYS)[number], string> = {
+  customers: "Customers",
+  franchises: "Franchises",
+  eligibility: "Eligibility checks",
+};
 
 const TeamAccess = () => {
   const { admin, isSuperAdmin, refreshAccess } = useAuth();
