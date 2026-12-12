@@ -11,6 +11,7 @@ import {
 } from "../../api/eligibilityChecks";
 import { clientKeyOf, clientPath } from "./eligibilityUtils";
 import { DetailTopBar } from "./eligibilityDetailParts";
+import { AssignmentPanel } from "./components/EligibilityAssignment";
 import {
   ActivityPanel,
   ApplicantHeader,
@@ -45,7 +46,7 @@ section lives in `CheckDetailPanels.tsx`.
 
 const EligibilityCheckDetail = () => {
   const { checkId = "" } = useParams<{ checkId: string }>();
-  const { workspacePath } = useAuth();
+  const { workspacePath, isSuperAdmin } = useAuth();
 
   const [check, setCheck] = useState<EligibilityCheck | null>(null);
   const [loading, setLoading] = useState(true);
@@ -188,6 +189,11 @@ const EligibilityCheckDetail = () => {
             </div>
 
             <div className="space-y-4">
+              {/* Assignment belongs to the super admin — the assignee just sees the check. */}
+              {isSuperAdmin && (
+                /* key: dusra check khule to picker apne owner se shuru ho. */
+                <AssignmentPanel key={check.id} check={check} onChanged={setCheck} />
+              )}
               <SnapshotPanel check={check} />
               <RecordPanel check={check} />
               <ActivityPanel
