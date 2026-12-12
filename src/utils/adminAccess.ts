@@ -12,7 +12,7 @@ export const DEFAULT_SUPER_ADMIN_LOGIN = "admin01";
 export const ALL_LOAN_SLUGS: LoanTypeSlug[] = LOAN_TYPES.map((loan) => loan.slug);
 
 const VALID_SLUGS = new Set<string>(ALL_LOAN_SLUGS);
-const VALID_MODULES = new Set<string>(["customers", "franchises"]);
+const VALID_MODULES = new Set<string>(["customers", "franchises", "eligibility"]);
 
 /** Drops unknown / duplicate slugs so a bad payload can never widen access. */
 export const normalizeLoanAccess = (value: unknown): LoanAccess => {
@@ -31,7 +31,7 @@ export const normalizeModuleAccess = (value: unknown): ModuleAccess => {
   if (value === "all") return "all";
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
-  return value.filter((entry): entry is "customers" | "franchises" => {
+  return value.filter((entry): entry is "customers" | "franchises" | "eligibility" => {
     if (typeof entry !== "string" || !VALID_MODULES.has(entry) || seen.has(entry)) return false;
     seen.add(entry);
     return true;
@@ -41,7 +41,7 @@ export const normalizeModuleAccess = (value: unknown): ModuleAccess => {
 export const canAccessModule = (access: ModuleAccess, module?: string): boolean => {
   if (!module) return false;
   if (access === "all") return true;
-  return access.includes(module as "customers" | "franchises");
+  return access.includes(module as "customers" | "franchises" | "eligibility");
 };
 
 export const canAccessLoan = (access: LoanAccess, slug?: string): boolean => {
