@@ -23,7 +23,7 @@ import { BulkDeleteDialog, DeleteCheckDialog } from "./components/EligibilityDia
 
 /*
 ==========================================
-Eligibility checks — /eligibility-checks (super admin only)
+Eligibility checks — /eligibility-checks (Eligibility module)
 
 Every check that comes from the website's /eligibility-calculator lands here:
 who ran it (name, mobile), for which product, when, and whether they were
@@ -52,7 +52,7 @@ const EMPTY_STATS: EligibilityCheckStats = {
 
 const EligibilityChecks = () => {
   const navigate = useNavigate();
-  const { workspacePath } = useAuth();
+  const { workspacePath, isSuperAdmin } = useAuth();
 
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
@@ -440,6 +440,7 @@ const EligibilityChecks = () => {
         clientLoading={clientChecksLoading}
         selectedIds={selectedIds}
         deleting={deleting}
+        canDelete={isSuperAdmin}
         onToggleAll={toggleSelectAll}
         onToggle={toggleSelect}
         onOpenCheck={openCheck}
