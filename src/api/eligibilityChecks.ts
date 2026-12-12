@@ -1,4 +1,5 @@
 import axiosInstance from "./axiosInstance";
+import type { LoanAccess } from "./adminUsers";
 
 /*
 ==========================================
@@ -146,6 +147,26 @@ export interface EligibilityCheck {
   caps: { key: string; label: string; value: number }[];
   source: string;
   checkedAt: string | null;
+  /** Active Admin/SubAdmin working this check; null when nobody owns it. */
+  assignedTo: EligibilityAssignedAdmin | null;
+  /** Super admin who gave the check away. */
+  assignedBy: { id: string; name: string } | null;
+  assignedAt: string | null;
+}
+
+/** A team member who can take a check. */
+export interface EligibilityAssignedAdmin {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
+/** One option in the assignment picker. */
+export interface EligibilityAssignee extends EligibilityAssignedAdmin {
+  loginId: string;
+  /** Loan products the super admin ticked for this admin; "all" = every product. */
+  loanAccess: LoanAccess;
 }
 
 export interface EligibilityProductRow {
@@ -284,9 +305,23 @@ const toFoir = (value: unknown): EligibilityFoir | null => {
   };
 };
 
+const toAssignedAdmin = (value: unknown): EligibilityAssignedAdmin | null => {
+  if (value === null || value === undefined || typeof value !== "object") return null;
+  const item = recordOf(value);
+  const id = asText(item.id ?? item._id);
+  if (!id) return null;
+  return {
+    id,
+    name: asText(item.name),
+    email: asText(item.email),
+    role: asText(item.role),
+  };
+};
+
 const toCheck = (value: unknown): EligibilityCheck => {
   const item = recordOf(value);
   const productData = recordOf(item.productData);
+  const assignedBy = toAssignedAdmin(item.assignedBy);
   return {
     id: asText(item.id ?? item._id),
     checkNo: asText(item.checkNo),
@@ -337,7 +372,49 @@ const toCheck = (value: unknown): EligibilityCheck => {
     }),
     source: asText(item.source),
     checkedAt: asDate(item.checkedAt ?? item.createdAt),
+    assignedTo: toAssignedAdmin(item.assignedTo),
+    assignedBy: assignedBy ? { id: assignedBy.id, name: assignedBy.name } : null,
+    assignedAt: asDate(item.assignedAt),
   };
+};
+
+export const getEligibilityAssignees = async (): Promise<EligibilityAssignee[]> => {
+  const { data } = await axiosInstance.get<{ admins?: unknown }>(
+    "/eligibility-checks/assignees"
+  );
+
+  return (Array.isArray(data.admins) ? data.admins : [])
+    .map((row) => {
+      const item = recordOf(row);
+      const id = asText(item._id ?? item.id);
+      if (!id) return null;
+      return {
+        id,
+        name: asText(item.name),
+        email: asText(item.email),
+        role: asText(item.role),
+        loginId: asText(item.loginId),
+        // Purana backend ye field nahi bhejta — tab sabko eligible maano.
+        loanAccess:
+          item.loanAccess === "all" || Array.isArray(item.loanAccess)
+            ? (item.loanAccess as LoanAccess)
+            : "all",
+      };
+    })
+    .filter((row): row is EligibilityAssignee => row !== null);
+};
+
+/** Give the check to an Admin/SubAdmin, or pass `null` to take it back. */
+export const assignEligibilityCheck = async (
+  id: string,
+  adminId: string | null
+): Promise<EligibilityCheck> => {
+  const { data } = await axiosInstance.patch<{ check?: unknown }>(
+    `/eligibility-checks/${id}/assignment`,
+    { adminId }
+  );
+
+  return toCheck(data.check);
 };
 
 export const getEligibilityChecks = async (
