@@ -23,6 +23,7 @@ export interface AccessShape {
 const MODULE_LABEL: Record<ModuleKey, string> = {
   customers: "Customers",
   franchises: "Franchises",
+  eligibility: "Eligibility checks",
 };
 
 export const ROLE_LABEL: Record<AdminRole, string> = {
@@ -39,7 +40,7 @@ const loanSlugsOf = (access: LoanAccess): string[] =>
   access === "all" ? LOAN_TYPES.map((loan) => loan.slug) : [...access];
 
 const moduleKeysOf = (access?: ModuleAccess): ModuleKey[] =>
-  access === "all" ? ["customers", "franchises"] : [...(access ?? [])];
+  access === "all" ? ["customers", "franchises", "eligibility"] : [...(access ?? [])];
 
 /** "A, B and C" — poora list, bina truncate (sentence ke liye). */
 const joinNatural = (items: string[]): string => {
@@ -90,7 +91,7 @@ const PERMISSION_PHRASE: Array<{ key: AdminPermission; phrase: string }> = [
  */
 export const accessSummary = (access: AccessShape): string => {
   if (access.role === "super_admin") {
-    return `Full access — all ${LOAN_TYPES.length} loan products, Customers and Franchises, the review queue and team management.`;
+    return `Full access — all ${LOAN_TYPES.length} loan products, Customers, Franchises and eligibility checks, the review queue and team management.`;
   }
 
   const scope = scopePhrase(access);
