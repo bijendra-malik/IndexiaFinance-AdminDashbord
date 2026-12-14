@@ -15,6 +15,7 @@ import {
   type PermissionScope,
 } from "../../../constants/adminPermissions";
 import { accessSummary, roleLabel } from "../../../utils/accessSummary";
+import { ADMIN_MODULES } from "../../../constants/adminModules";
 import type { AdminRole, LoanAccess, ManagedAdmin, ModuleAccess, ModuleKey } from "../../../api/adminUsers";
 
 export interface AdminFormValues {
@@ -31,16 +32,6 @@ export interface AdminFormValues {
   /** Sub-admin capabilities; ignored for every other role. */
   permissions: AdminPermission[];
 }
-
-const MODULE_OPTIONS: Array<{ key: ModuleKey; label: string; description: string }> = [
-  { key: "customers", label: "Customers", description: "Registered customers list" },
-  { key: "franchises", label: "Franchises", description: "Franchises, plans & franchise customers" },
-  {
-    key: "eligibility",
-    label: "Eligibility checks",
-    description: "Website calculator checks — only the ones assigned to this admin",
-  },
-];
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LOGIN_ID_REGEX = /^[a-z0-9][a-z0-9._-]{2,23}$/i;
@@ -151,7 +142,7 @@ const buildAutoLoginId = (
   if (role === "super_admin") return withFreeSuffix("super", ID_SUFFIX, takenIds);
   if (role === "sub_admin") return withFreeSuffix("sub", ID_SUFFIX, takenIds);
   if (selected.length === 0) {
-    if (modules.length === MODULE_OPTIONS.length) {
+    if (modules.length === ADMIN_MODULES.length) {
       return withFreeSuffix("all-modules", ID_SUFFIX, takenIds);
     }
     return modules.length === 1 ? withFreeSuffix(modules[0], ID_SUFFIX, takenIds) : "";
@@ -301,7 +292,7 @@ const AdminFormModal = ({
   });
   const [selectedModules, setSelectedModules] = useState<ModuleKey[]>(() => {
     if (!admin || !admin.moduleAccess) return [];
-    return admin.moduleAccess === "all" ? MODULE_OPTIONS.map((m) => m.key) : [...admin.moduleAccess];
+    return admin.moduleAccess === "all" ? ADMIN_MODULES.map((m) => m.key) : [...admin.moduleAccess];
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   // Loan products sit behind one compact dropdown, so the step stays short.
@@ -310,7 +301,7 @@ const AdminFormModal = ({
   const isSuperRole = role === "super_admin";
   const isSubRole = role === "sub_admin";
   const allSelected = selected.length === LOAN_TYPES.length;
-  const allModulesSelected = selectedModules.length === MODULE_OPTIONS.length;
+  const allModulesSelected = selectedModules.length === ADMIN_MODULES.length;
 
   const takenIds = existing
     .filter((record) => record.id !== admin?.id)
@@ -730,11 +721,11 @@ const AdminFormModal = ({
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-slate-700">Modules</p>
                   <p className="text-[11px] font-medium text-slate-400">
-                    {selectedModules.length} of {MODULE_OPTIONS.length} selected
+                    {selectedModules.length} of {ADMIN_MODULES.length} selected
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {MODULE_OPTIONS.map((mod) => {
+                  {ADMIN_MODULES.map((mod) => {
                     const checked = selectedModules.includes(mod.key);
                     return (
                       <button

@@ -12,6 +12,7 @@ import { getApiErrorMessage } from "../../utils/apiError";
 import { LOAN_TYPES, getLoanTypeLabel } from "../../constants/loanTypes";
 import { permissionShortLabel } from "../../constants/adminPermissions";
 import { accessSummary, roleLabel, scopeChips } from "../../utils/accessSummary";
+import { MODULE_KEYS, MODULE_LABEL } from "../../constants/adminModules";
 import {
   claimSuperAdminRecord,
   createManagedAdmin,
@@ -253,9 +254,7 @@ const AdminDetailDialog = ({
       : admin.loanAccess;
   const modules =
     admin.moduleAccess === "all" ? MODULE_KEYS : admin.moduleAccess ?? [];
-  const moduleLabels = modules.map(
-    (module) => MODULE_LABELS[module as keyof typeof MODULE_LABELS] ?? module
-  );
+  const moduleLabels = modules.map((module) => MODULE_LABEL[module]);
 
   return (
     <div
@@ -381,14 +380,6 @@ const AdminDetailDialog = ({
       </div>
     </div>
   );
-};
-
-const MODULE_KEYS = ["customers", "franchises", "eligibility"] as const;
-
-const MODULE_LABELS: Record<(typeof MODULE_KEYS)[number], string> = {
-  customers: "Customers",
-  franchises: "Franchises",
-  eligibility: "Eligibility checks",
 };
 
 const TeamAccess = () => {

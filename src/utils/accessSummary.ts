@@ -11,7 +11,8 @@ mismatch na ho.
 
 import { LOAN_TYPES, getLoanTypeLabel } from "../constants/loanTypes";
 import type { AdminPermission } from "../constants/adminPermissions";
-import type { AdminRole, LoanAccess, ModuleAccess, ModuleKey } from "../api/adminUsers";
+import type { AdminRole, LoanAccess, ModuleAccess } from "../api/adminUsers";
+import { MODULE_KEYS, MODULE_LABEL, type ModuleKey } from "../constants/adminModules";
 
 export interface AccessShape {
   role: AdminRole;
@@ -19,12 +20,6 @@ export interface AccessShape {
   moduleAccess?: ModuleAccess;
   permissions?: AdminPermission[];
 }
-
-const MODULE_LABEL: Record<ModuleKey, string> = {
-  customers: "Customers",
-  franchises: "Franchises",
-  eligibility: "Eligibility checks",
-};
 
 export const ROLE_LABEL: Record<AdminRole, string> = {
   super_admin: "Super admin",
@@ -40,7 +35,7 @@ const loanSlugsOf = (access: LoanAccess): string[] =>
   access === "all" ? LOAN_TYPES.map((loan) => loan.slug) : [...access];
 
 const moduleKeysOf = (access?: ModuleAccess): ModuleKey[] =>
-  access === "all" ? ["customers", "franchises", "eligibility"] : [...(access ?? [])];
+  access === "all" ? [...MODULE_KEYS] : [...(access ?? [])];
 
 /** "A, B and C" — poora list, bina truncate (sentence ke liye). */
 const joinNatural = (items: string[]): string => {

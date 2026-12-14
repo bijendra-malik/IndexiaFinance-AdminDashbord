@@ -14,6 +14,7 @@ import AdminLayout from "../../components/layout/AdminLayout";
 import { useAuth } from "../../context/AuthContext";
 import { getApiErrorMessage } from "../../utils/apiError";
 import { ADMIN_PERMISSION_DEFS } from "../../constants/adminPermissions";
+import { MODULE_LABEL } from "../../constants/adminModules";
 import {
   REVIEW_STATE_META,
   fetchReceivedReviews,
@@ -52,11 +53,6 @@ bade data par adhoore nahi hote.
 */
 
 const BRAND_GRADIENT = "linear-gradient(135deg, rgb(49,46,129), rgb(6,106,156), rgb(38,174,144))";
-
-const MODULE_LABELS: Record<"customers" | "franchises", string> = {
-  customers: "Customers",
-  franchises: "Franchises",
-};
 
 const StatCard = ({
   icon: Icon,
@@ -462,7 +458,7 @@ const SupervisorDashboard = () => {
                         key={module}
                         className="rounded-md bg-[rgba(6,106,156,0.08)] px-1.5 py-0.5 text-[10px] font-semibold text-[rgb(6,106,156)]"
                       >
-                        {MODULE_LABELS[module]}
+                        {MODULE_LABEL[module]}
                       </span>
                     ))}
                   </div>
