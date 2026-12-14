@@ -1,12 +1,9 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
-  ArrowLeft, Briefcase, Building2, Calendar, Check, Copy, CreditCard, Hash,
-  IndianRupee, LayoutList, Mail, MapPin, Phone, RefreshCw, Send, ShieldAlert, Trash2,
-  TrendingDown, User, Users, XCircle,
+  ArrowLeft, Check, Copy, Mail, Phone, RefreshCw, Send, ShieldAlert, Trash2, XCircle,
 } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
-import ConfirmDialog from "../../components/common/ConfirmDialog";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { getLoanTypeLabel, loanSlugFromRouteParam } from "../../constants/loanTypes";
@@ -20,29 +17,22 @@ import {
   type LoanStatus,
   type PersonalLoan,
 } from "../../api/personalLoans";
-import { fetchReviews, reviewKey, type ReviewRecord } from "../../api/adminReviews";
+import { fetchReviews, type ReviewRecord } from "../../api/adminReviews";
 import type { AdminActivityUpdate } from "../../api/adminActivity";
-import ReviewDialog from "../review/components/ReviewDialog";
-import { roleLabel } from "../../utils/auditFormat";
 import AdminUpdatesCard from "./loanDetail/AdminUpdatesCard";
-import RejectionBanner from "./loanDetail/RejectionBanner";
+import ApplicationHero from "./loanDetail/ApplicationHero";
+import StatusPanel from "./loanDetail/StatusPanel";
+import TimelineCard from "./loanDetail/TimelineCard";
+import DecisionDialogs from "./loanDetail/DecisionDialogs";
 import { buildDisplayedFields, buildNavItems } from "./loanDetail/fields";
-import {
-  DataField, DT, Fields, INR, InfoSection, KpiTile, LOAN_ICON, STATUS_MAP, TagList, V,
-  flattenDetail, initials, otherValue, toLabel, useActiveSection, type FieldSpec, type IconComponent,
-} from "./loanDetail/ui";
-
-
-type SectionSpec = {
-  id: string;
-  icon: IconComponent;
-  accent: string;
-  title: string;
-  subtitle: string;
-  fields: FieldSpec[];
-  tags?: { label: string; items: string[] }[];
-  when?: boolean;
-};
+import { ApplicantSections } from "./loanDetail/sections/ApplicantSections";
+import { EmploymentSections, ProfessionalSections } from "./loanDetail/sections/EmploymentSections";
+import { BusinessSections, BusinessLoanSections } from "./loanDetail/sections/BusinessSections";
+import { PropertySections } from "./loanDetail/sections/PropertySections";
+import { LiabilitiesSection } from "./loanDetail/sections/LiabilitiesSection";
+import { AdditionalDetails } from "./loanDetail/sections/AdditionalDetails";
+import type { SectionProps } from "./loanDetail/sections/shared";
+import { DT, STATUS_MAP, V, flattenDetail, toLabel, useActiveSection } from "./loanDetail/ui";
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 const LoanApplicationDetail = () => {
@@ -225,7 +215,6 @@ const LoanApplicationDetail = () => {
   const isBiz   = loanType === "business-loan";
   const sCfg    = loan ? (STATUS_MAP[loan.status] ?? STATUS_MAP.Submitted) : null;
   const StatusIcon = sCfg?.icon ?? Send;
-  const LoanIcon   = LOAN_ICON[loanType ?? ""] ?? LayoutList;
 
   const existingBanks = loan ? [...(loan.existingBanks ?? []), ...(loan.otherBankList ?? [])].filter(Boolean) : [];
   const existingLoans = loan ? [...(loan.existingLoanTypes ?? []), ...(loan.otherLoanList ?? [])].filter(Boolean) : [];
@@ -277,7 +266,6 @@ const LoanApplicationDetail = () => {
     ),
   };
 
-
   const displayedFields = buildDisplayedFields(loan, sectionFlags);
 
   const extraFields = loan
@@ -289,142 +277,20 @@ const LoanApplicationDetail = () => {
   const flags = { ...sectionFlags, extra: extraFields.length > 0 };
   const navItems = buildNavItems(flags);
 
-  /*
-  Har detail card ek hi list se banti hai — pehle har section ka apna JSX
-  block tha. "Other —" text, money format aur links Fields handle karta hai.
-  */
-  const detailSections: SectionSpec[] = [
-    {
-      id: "applicant", icon: User, accent: "#066a9c", title: "Applicant Information", subtitle: "Personal identification and contact details", fields: [
-        { label: "Full Name", value: loan!.fullName },
-        { label: "Mobile Number", value: loan!.mobile, mono: true, tel: true },
-        { label: "Email Address", value: loan!.email, mail: true },
-        { label: "Date of Birth", value: DT(loan!.dob) },
-        { label: "PAN Number", value: loan!.panNumber, mono: true },
-        { label: "Residence Status", value: loan!.residenceStatus },
-        { label: "State", value: loan!.state },
-        { label: "City", value: loan!.city },
-        { label: "Pincode", value: loan!.pincode, mono: true },
-        { label: "Credit Score (at apply)", value: creditScoreText, highlight: true },
-        { label: "Credit Eligibility", value: creditEligibilityText },
-        { label: "Score Checked On", value: DT(loan!.creditScoreCheckedAt) },
-        { label: "Eligibility Valid Until", value: creditExpiryText },
-        { label: "Application Source", value: channelText },
-        { label: "Application No", value: applicationNo, mono: true },
-      ],
-    },
-    {
-      id: "co-applicant", icon: Users, accent: "#7c3aed", title: "Co-applicant Details", subtitle: "Details shared for this application", when: flags.coApplicant, fields: [
-        { label: "Full Name", value: loan!.coApplicantFullName },
-        { label: "Mobile Number", value: loan!.coApplicantMobile, mono: true, tel: true },
-        { label: "Email Address", value: loan!.coApplicantEmail, mail: true },
-        { label: "Date of Birth", value: DT(loan!.coApplicantDob) },
-        { label: "PAN Number", value: loan!.coApplicantPan, mono: true },
-        { label: "Monthly Income", value: loan!.coApplicantIncome, money: true, highlight: true },
-        { label: "Existing EMI", value: loan!.coApplicantEmi, money: true },
-      ],
-    },
-    {
-      id: "employment", icon: Briefcase, accent: "#0d9488", title: "Employment & Salary", subtitle: "Salaried employment details", when: flags.salaried, fields: [
-        { label: "Employment Type", value: loan!.employmentType },
-        { label: "Company Name", value: loan!.companyName },
-        { label: "Company Type", value: loan!.companyType, other: loan!.companyTypeOther },
-        { label: "Monthly Salary", value: loan!.monthlySalary, money: true, highlight: true },
-        { label: "Salary Received As", value: loan!.salaryReceivedAs, other: loan!.salaryReceivedAsOther },
-        { label: "Salary Bank", value: loan!.salaryBankName, other: loan!.salaryBankOther },
-      ],
-    },
-    {
-      id: "business", icon: Building2, accent: "#0d9488", title: "Business Details", subtitle: "Self-employed business information", when: flags.business,
-      tags: [{ label: "Transaction Banks", items: transactionBanks }], fields: [
-        { label: "Employment Type", value: loan!.employmentType },
-        { label: "Business Name", value: loan!.businessName },
-        { label: "Business Type", value: loan!.businessType, other: loan!.businessTypeOther },
-        { label: "Nature of Business", value: loan!.natureOfBusiness, other: loan!.natureOfBusinessOther },
-        { label: "Industry Type", value: loan!.industryType, other: loan!.industryTypeOther },
-        { label: "Sub Industry", value: loan!.subIndustry, show: Boolean(V(loan!.subIndustry)) },
-        { label: "GST Number", value: loan!.gstNumber, mono: true },
-        { label: "Company PAN", value: loan!.companyPanNumber, mono: true },
-        { label: "Business Established", value: DT(loan!.businessEstablishedDate) },
-        { label: "Business Place Status", value: loan!.businessPlaceStatus, other: loan!.businessPlaceStatusOther },
-        { label: "Business State", value: loan!.businessState },
-        { label: "Business City", value: loan!.businessCity },
-        { label: "Business Pincode", value: loan!.businessPincode, mono: true },
-        { label: "Transaction Bank Selection", value: transactionBankDisplayName },
-      ],
-    },
-    {
-      id: "business-financials", icon: TrendingDown, accent: "#d97706", title: "Business Financials", subtitle: "Annual turnover and net income", when: flags.business, fields: [
-        { label: "Last Year Turnover", value: loan!.lastYearTurnover, money: true, highlight: true },
-        { label: "Last 2 Years Turnover", value: loan!.last2YearsTurnover, money: true },
-        { label: "Last Year Net Income", value: loan!.lastYearNetIncome, money: true, highlight: true },
-        { label: "Last 2 Years Net Income", value: loan!.last2YearsNetIncome, money: true },
-      ],
-    },
-    {
-      id: "professional", icon: Briefcase, accent: "#0d9488", title: "Professional Details", subtitle: "Self-employed professional information", when: flags.professional,
-      tags: [{ label: "Transaction Banks", items: transactionBanks }], fields: [
-        { label: "Employment Type", value: loan!.employmentType },
-        { label: "Profession", value: loan!.profession },
-        { label: "Business Place Status", value: loan!.businessPlaceStatus, other: loan!.businessPlaceStatusOther, otherFallback: "Not specified" },
-        { label: "Business State", value: loan!.businessState },
-        { label: "Business City", value: loan!.businessCity },
-        { label: "Business Pincode", value: otherValue(loan!.businessPincode, loan!.businessPincodeOther, "Not specified") ?? V(loan!.businessPincodeOther), mono: true },
-        { label: "Transaction Bank Selection", value: transactionBankDisplayName },
-        { label: "Other Transaction Bank", value: loan!.transactionBankOther, show: Boolean(V(loan!.transactionBankOther)) },
-      ],
-    },
-    {
-      id: "professional-financials", icon: TrendingDown, accent: "#d97706", title: "Professional Financials", subtitle: "Annual turnover and net income", when: flags.professional, fields: [
-        { label: "Current Year Turnover", value: loan!.currentYearTurnover, money: true, highlight: true },
-        { label: "Prior Year Turnover", value: loan!.priorYearTurnover, money: true },
-        { label: "Current Year Net Income", value: loan!.currentYearNetIncome, money: true, highlight: true },
-        { label: "Previous Year Net Income", value: loan!.previousYearNetIncome, money: true },
-      ],
-    },
-    {
-      id: "lease-property", icon: Building2, accent: "#0891b2", title: "Lease Property Details", subtitle: "Property being leased and rental income", when: flags.lease, fields: [
-        { label: "Monthly Lease Income", value: loan!.monthlyLeaseIncome, money: true, highlight: true },
-        { label: "Total Lease Amount", value: loan!.totalLeaseAmount, money: true },
-        { label: "Lease Duration", value: loan!.leasePropertyDuration ? `${loan!.leasePropertyDuration} years` : null },
-        { label: "Property Market Value", value: loan!.leasePropertyMarketValue, money: true, highlight: true },
-        { label: "Property Age", value: loan!.leasePropertyAge ? `${loan!.leasePropertyAge} years` : null },
-        { label: "Property State", value: loan!.leasePropertyState },
-        { label: "Property City", value: loan!.leasePropertyCity },
-        { label: "Property Pincode", value: loan!.leasePropertyPincode, mono: true },
-      ],
-    },
-    {
-      id: "buying-property", icon: Building2, accent: "#7c3aed", title: "Property Details", subtitle: "Property being purchased / mortgaged", when: flags.buyingProperty, fields: [
-        { label: "Property Type", value: loan!.buyingPropertyType, other: loan!.buyingPropertyTypeOther },
-        { label: "Market Value", value: loan!.buyingPropertyMarketValue, money: true, highlight: true },
-        { label: "Property Age", value: V(loan!.buyingPropertyAge) ? `${loan!.buyingPropertyAge} years` : null },
-        { label: "State", value: loan!.buyingPropertyState },
-        { label: "City", value: loan!.buyingPropertyCity },
-        { label: "Pincode", value: loan!.buyingPropertyPincode, mono: true },
-      ],
-    },
-    {
-      id: "biz-info", icon: Building2, accent: "#0d9488", title: "Business Information", subtitle: "Company and registration details", when: flags.isBiz, fields: [
-        { label: "Business Name", value: loan!.businessName },
-        { label: "Business Type", value: loan!.businessType },
-        { label: "Business Vintage", value: loan!.businessVintage },
-        { label: "GST Number", value: loan!.gstNumber, mono: true },
-        { label: "Udyam Number", value: loan!.udyamNumber, mono: true },
-        { label: "Company Name", value: loan!.companyName },
-        { label: "Company Type", value: loan!.companyType, other: loan!.companyTypeOther },
-      ],
-    },
-    {
-      id: "biz-financials", icon: TrendingDown, accent: "#d97706", title: "Financial Details", subtitle: "Annual turnover and net income", when: flags.isBiz, fields: [
-        { label: "Current Year Turnover", value: loan!.currentYearTurnover, money: true, highlight: true },
-        { label: "Prior Year Turnover", value: loan!.priorYearTurnover, money: true },
-        { label: "Last Year Turnover", value: loan!.lastYearTurnover, money: true },
-        { label: "Current Year Net Income", value: loan!.currentYearNetIncome, money: true, highlight: true },
-        { label: "Previous Year Net Income", value: loan!.previousYearNetIncome, money: true },
-      ],
-    },
-  ];
+  /* Section components ko ek hi set of values chahiye. */
+  const sectionProps: SectionProps = {
+    loan: loan!,
+    flags,
+    transactionBanks,
+    transactionBankDisplayName,
+    existingBanks,
+    existingLoans,
+    creditScoreText,
+    creditEligibilityText,
+    creditExpiryText,
+    channelText,
+    applicationNo,
+  };
 
   const activeSection = useActiveSection(navItems.map((n) => n.id));
 
@@ -527,96 +393,14 @@ const LoanApplicationDetail = () => {
 
       <div className="space-y-5">
 
-        {/* ════════════ REJECTION REASON — page ka sabse pehla block ═══════ */}
-        {loan!.status === "Rejected" && (
-          <RejectionBanner note={loan!.adminNote} decidedAt={decidedAt} />
-        )}
-
-        {loan?.statusRecommendation?.status &&
-          (loan.status === "Submitted" || loan.status === "Pending") && (
-            <section className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 shadow-sm">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="text-sm font-semibold text-amber-900">Admin recommendation</h3>
-                  <p className="mt-1 text-xs text-amber-800">
-                    <span className="font-semibold">
-                      {loan.statusRecommendation.recommendedByName || "An admin"}
-                    </span>{" "}
-                    <span className="rounded bg-white/70 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-200">
-                      {roleLabel(loan.statusRecommendation.recommendedByRole) || "Normal admin"}
-                    </span>{" "}
-                    recommended marking this application{" "}
-                    <span className="font-semibold">{loan.statusRecommendation.status}</span>
-                    {loan.statusRecommendation.recommendedAt
-                      ? ` on ${DT(loan.statusRecommendation.recommendedAt)}`
-                      : ""}
-                    .
-                  </p>
-                  {loan.statusRecommendation.note && (
-                    <p className="mt-2 whitespace-pre-wrap break-words text-sm text-amber-900">
-                      {loan.statusRecommendation.note}
-                    </p>
-                  )}
-                </div>
-                <div className="flex flex-col gap-2">
-                  <span className="rounded-full border border-amber-200 bg-white px-3 py-1 text-xs font-bold text-amber-800">
-                    Awaiting decision
-                  </span>
-                  <span className="text-[10px] text-amber-700 text-center">
-                    Can be decided by a super admin or sub admin
-                  </span>
-                </div>
-              </div>
-            </section>
-          )}
-
-        {canUpdateStatus ? (
-          <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-800">Application status</h3>
-              <p className="mt-1 text-xs text-slate-500">
-                {nextStatuses.length
-                  ? "Choose a permitted next status. Approved and rejected decisions cannot be changed."
-                  : "This application has a final status and can no longer be changed."}
-              </p>
-              {!canDecide && nextStatuses.length > 0 && (
-                <p className="mt-1 text-[11px] text-slate-400">
-                  Saved on the application immediately — the sub admin and super admin are notified.
-                </p>
-              )}
-            </div>
-            {nextStatuses.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {nextStatuses.map((status) => (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => setPendingStatus(status)}
-                    className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                      status === "Rejected"
-                        ? "border border-red-200 text-red-700 hover:bg-red-50"
-                        : status === "Approved"
-                          ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                          : "border border-amber-200 text-amber-800 hover:bg-amber-50"
-                    }`}
-                  >
-                    {status === "Pending" ? "Mark Pending" : status}
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
-        ) : (
-          <section className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-5 shadow-sm">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-800">Application status</h3>
-              <p className="mt-1 text-xs text-slate-500">
-                Sub admins review admin work; recording a decision needs the final-decision
-                permission. A super admin can also take this decision.
-              </p>
-            </div>
-          </section>
-        )}
+        <StatusPanel
+          loan={loan!}
+          decidedAt={decidedAt}
+          canDecide={canDecide}
+          canUpdateStatus={canUpdateStatus}
+          nextStatuses={nextStatuses}
+          onPickStatus={setPendingStatus}
+        />
 
         {/*
         Admin updates. Super admin reviews the full history only — adding
@@ -642,84 +426,7 @@ const LoanApplicationDetail = () => {
           />
         )}
 
-        {/* ════════════ HERO ════════════════════════════════════════════════ */}
-        <div className="rounded-3xl overflow-hidden shadow-lg"
-          style={{ background: "linear-gradient(135deg,#03405e 0%,#055a84 45%,#0c8a7c 100%)" }}>
-          <div className="relative px-8 py-8 overflow-hidden">
-            <div className="absolute -top-16 -right-16 w-64 h-64 rounded-full bg-white/[0.04] pointer-events-none" />
-            <div className="absolute top-4 right-48 w-32 h-32 rounded-full bg-white/[0.04] pointer-events-none" />
-            <div className="absolute -bottom-12 left-1/3 w-48 h-48 rounded-full bg-white/[0.04] pointer-events-none" />
-
-            <div className="relative z-10 flex items-center gap-6">
-              <div className="relative shrink-0">
-                <div className="w-20 h-20 rounded-2xl flex items-center justify-center text-3xl font-black text-white border-2 border-white/25 shadow-2xl"
-                  style={{ background: "rgba(255,255,255,0.12)", backdropFilter: "blur(16px)" }}>
-                  {initials(loan!.fullName)}
-                </div>
-                {sCfg && (
-                  <div className="absolute -bottom-2 -right-2 w-6 h-6 rounded-full border-[2.5px] border-white flex items-center justify-center shadow-lg"
-                    style={{ background: sCfg.glow }}>
-                    <StatusIcon size={10} className="text-white" />
-                  </div>
-                )}
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <h2 className="text-white text-2xl font-extrabold leading-tight">{loan!.fullName ?? "—"}</h2>
-                <div className="flex flex-wrap gap-x-6 gap-y-1.5 mt-3">
-                  {loan!.mobile && (
-                    <a href={`tel:${loan!.mobile}`} className="flex items-center gap-1.5 text-white/65 text-[13px] hover:text-white transition">
-                      <Phone size={11} className="shrink-0" />{loan!.mobile}
-                    </a>
-                  )}
-                  {loan!.email && (
-                    <a href={`mailto:${loan!.email}`} className="flex items-center gap-1.5 text-white/65 text-[13px] hover:text-white transition">
-                      <Mail size={11} className="shrink-0" />{loan!.email}
-                    </a>
-                  )}
-                  {loan!.panNumber && (
-                    <span className="flex items-center gap-1.5 text-white/50 text-[13px] font-mono">
-                      <Hash size={11} className="shrink-0" />{loan!.panNumber}
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {(loan!.city || loan!.state) && (
-                    <span className="flex items-center gap-1.5 bg-white/10 text-white/75 text-[11px] font-semibold px-3 py-1 rounded-full border border-white/10">
-                      <MapPin size={9} />{[loan!.city, loan!.state, loan!.pincode].filter(Boolean).join(", ")}
-                    </span>
-                  )}
-                  {loan!.residenceStatus && (
-                    <span className="bg-white/10 text-white/75 text-[11px] font-semibold px-3 py-1 rounded-full border border-white/10">
-                      {loan!.residenceStatus}
-                    </span>
-                  )}
-                  {loan!.dob && (
-                    <span className="flex items-center gap-1.5 bg-white/10 text-white/75 text-[11px] font-semibold px-3 py-1 rounded-full border border-white/10">
-                      <Calendar size={9} />{DT(loan!.dob)}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="hidden xl:flex flex-col items-end gap-2 shrink-0 text-right">
-                <div className="bg-white/10 border border-white/15 rounded-2xl px-4 py-3">
-                  <p className="text-white/40 text-[10px] font-bold uppercase tracking-widest">Applied</p>
-                  <p className="text-white font-bold text-sm mt-0.5">{DT(loan!.createdAt) ?? "—"}</p>
-                </div>
-                <p className="text-white/30 text-[11px]">Updated {DT(loan!.updatedAt) ?? "—"}</p>
-              </div>
-            </div>
-          </div>
-
-          {/* KPI row */}
-          <div className="px-6 pb-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <KpiTile label="Loan Amount" value={INR(loan!.loanAmount) ?? "—"} icon={IndianRupee} color="#22d3ee" sub="Requested" />
-            <KpiTile label="Tenure"      value={loan!.loanTenure ? `${loan!.loanTenure} mo` : "—"} icon={Calendar} color="#4ade80" sub="Months" />
-            <KpiTile label="Loan Type"   value={V(loan!.loanType) ?? "—"} icon={LoanIcon} color="#c084fc" sub="Category" />
-            <KpiTile label="App. ID"     value={`#${loan!._id.slice(-8).toUpperCase()}`} icon={Hash} color="#fbbf24" sub="Reference" />
-          </div>
-        </div>
+        <ApplicationHero loan={loan!} loanType={loanType} />
 
         {/* ── Section navigation (sticky) ── */}
         <nav className="sticky top-0 z-20">
@@ -752,92 +459,22 @@ const LoanApplicationDetail = () => {
           </div>
         </nav>
 
-        {/*
-        Detail cards — ek hi list se render hoti hain. Fields, tags aur
-        condition (when) sab yahin defined hain.
-        */}
-        {detailSections.filter((section) => section.when !== false).map(({ id, icon, accent, title, subtitle, fields, tags }) => (
-          <InfoSection key={id} id={id} icon={icon} accent={accent} title={title} subtitle={subtitle}>
-            <Fields items={fields} />
-            {tags?.map((tag) => <TagList key={tag.label} label={tag.label} items={tag.items} />)}
-          </InfoSection>
-        ))}
+        <ApplicantSections {...sectionProps} />
+        <EmploymentSections {...sectionProps} />
+        <BusinessSections {...sectionProps} />
+        <ProfessionalSections {...sectionProps} />
+        <PropertySections {...sectionProps} />
+        <BusinessLoanSections {...sectionProps} />
 
-        {/* ════════════ EXTRA FIELDS (loan-type specific) ════════════════════
-            Dynamically renders any field returned by the API that is not
-            already shown in the sections above — covers project loan,
-            car loan, education loan, LAP, balance transfer, etc.          */}
-        {extraFields.length > 0 && (
-          <InfoSection id="additional" icon={LayoutList} accent="#7c3aed" title="Additional Details" subtitle={`${label}-specific information`}>
-            {extraFields.map(({ label: fieldLabel, value }) => {
-              if (Array.isArray(value)) {
-                return (
-                  <TagList
-                    key={fieldLabel}
-                    label={fieldLabel}
-                    items={value.map(String).filter(Boolean)}
-                  />
-                );
-              }
-              const formatted =
-                typeof value === "number" && /amount|value|cost|price/i.test(fieldLabel) ? INR(value)
-                : V(value as string | number | boolean);
-              return (
-                <DataField
-                  key={fieldLabel}
-                  label={fieldLabel}
-                  value={formatted}
-                  mono={typeof value === "number"}
-                />
-              );
-            })}
-          </InfoSection>
-        )}
+        <AdditionalDetails label={label} fields={extraFields} />
+        <LiabilitiesSection {...sectionProps} />
 
-        {/* ════════════ LIABILITIES ═════════════════════════════════════════ */}
-        {flags.liabilities && (
-          <InfoSection id="liabilities" icon={CreditCard} accent="#dc2626" title="Existing Liabilities" subtitle="Current running loans and monthly EMI obligations">
-            <DataField label="Monthly EMI"            value={INR(loan!.existingEMI)} />
-            <DataField label="Total Loan Outstanding" value={INR(loan!.existingLoanAmount)} />
-            <TagList label="Banks with Existing Loans" items={existingBanks} />
-            <TagList label="Existing Loan Types"        items={existingLoans} />
-          </InfoSection>
-        )}
-
-        {/* ════════════ FOOTER META ═════════════════════════════════════════ */}
-        <div id="timeline" className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden scroll-mt-28">
-          <div className="px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white">
-            <p className="text-xs font-bold uppercase tracking-widest text-slate-400">Application Timeline</p>
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-slate-100">
-            {[
-              { icon: Hash,       label: "Application No", value: applicationNo,                    mono: true  },
-              { icon: Hash,       label: "Application ID", value: loan!._id,                  mono: true  },
-              { icon: Calendar,   label: "Applied On",     value: DT(loan!.createdAt) ?? "—", mono: false },
-              ...(decidedAt ? [{ icon: StatusIcon, label: "Decision On", value: DT(decidedAt) ?? "—", mono: false }] : []),
-              { icon: RefreshCw,  label: "Last Updated",   value: DT(loan!.updatedAt) ?? "—", mono: false },
-              { icon: StatusIcon, label: "Current Status", value: loan!.status,               mono: false },
-            ].map(({ icon: Icon, label: l, value: v, mono }) => (
-              <div key={l} className="px-5 py-4 flex items-start gap-3">
-                <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 mt-0.5">
-                  <Icon size={13} className="text-slate-400" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">{l}</p>
-                  <p className={`text-xs font-semibold text-slate-700 break-all ${mono ? "font-mono" : ""}`}>{v}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-          {V(loan!.adminNote) && (
-            <div className="border-t border-slate-100 px-6 py-4">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
-                {loan!.status === "Rejected" ? "Rejection note" : "Review note"}
-              </p>
-              <p className="text-sm text-slate-700 leading-relaxed">{loan!.adminNote}</p>
-            </div>
-          )}
-        </div>
+        <TimelineCard
+          loan={loan!}
+          applicationNo={applicationNo}
+          decidedAt={decidedAt}
+          statusIcon={StatusIcon}
+        />
 
         {/* ════════════ DANGER ZONE ═════════════════════════════════════════ */}
         {isSuperAdmin && (
@@ -860,87 +497,33 @@ const LoanApplicationDetail = () => {
 
       </div>
 
-      {pendingDelete && loan && (
-        <ConfirmDialog
-          title={`Delete ${label} application?`}
-          message={`Applicant: ${loan.fullName ?? "—"} · ID: ${loan._id}. Their saved form details will be removed permanently.`}
-          confirmText={loan._id.slice(-8).toUpperCase()}
-          confirmLabel="Delete Application"
-          isSubmitting={isDeleting}
-          onConfirm={handleDelete}
-          onCancel={() => setPendingDelete(false)}
-        />
-      )}
-      {reviewing && (
-        <ReviewDialog
-          update={reviewing}
-          existing={reviews[reviewKey(reviewing)]}
-          onClose={() => setReviewing(null)}
-          onSaved={(records) => {
-            setReviews(records);
-            setReviewing(null);
-            /* Decision ke baad status/timeline server se refresh. */
-            void load();
-          }}
-        />
-      )}
-      {pendingStatus && pendingStatus !== "Rejected" && (
-        <ConfirmDialog
-          title={`Set application to ${pendingStatus.toLowerCase()}?`}
-          message={`This records the application as ${pendingStatus.toLowerCase()}. This decision cannot be changed later.`}
-          confirmLabel={`Set ${pendingStatus}`}
-          danger={false}
-          isSubmitting={isUpdatingStatus}
-          onConfirm={() => void handleStatusUpdate()}
-          onCancel={() => setPendingStatus(null)}
-        />
-      )}
-      {pendingStatus === "Rejected" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void handleStatusUpdate();
-            }}
-            className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl"
-          >
-            <h2 className="text-lg font-semibold text-slate-800">Reject application?</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              This decision is final. Add an optional note for the rejection record.
-            </p>
-            <textarea
-              autoFocus
-              value={statusNote}
-              onChange={(event) => setStatusNote(event.target.value)}
-              maxLength={500}
-              rows={4}
-              placeholder="Reason for rejection (optional)"
-              className="mt-4 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-100"
-            />
-            <p className="mt-1 text-right text-xs text-slate-400">{statusNote.length}/500</p>
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                disabled={isUpdatingStatus}
-                onClick={() => {
-                  setPendingStatus(null);
-                  setStatusNote("");
-                }}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isUpdatingStatus}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
-              >
-                {isUpdatingStatus ? "Please wait..." : "Reject application"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <DecisionDialogs
+        loan={loan}
+        label={label}
+        pendingDelete={pendingDelete}
+        isDeleting={isDeleting}
+        onConfirmDelete={() => void handleDelete()}
+        onCancelDelete={() => setPendingDelete(false)}
+        reviewing={reviewing}
+        reviews={reviews}
+        onCloseReview={() => setReviewing(null)}
+        onReviewsSaved={(records) => {
+          setReviews(records);
+          setReviewing(null);
+          /* Decision ke baad status/timeline server se refresh. */
+          void load();
+        }}
+        pendingStatus={pendingStatus}
+        isUpdatingStatus={isUpdatingStatus}
+        statusNote={statusNote}
+        onStatusNoteChange={setStatusNote}
+        onConfirmStatus={() => void handleStatusUpdate()}
+        onCancelStatus={() => {
+          /* Note sirf reject dialog clear karta hai — pehle bhi wahi hota tha. */
+          if (pendingStatus === "Rejected") setStatusNote("");
+          setPendingStatus(null);
+        }}
+      />
     </AdminLayout>
   );
 };
