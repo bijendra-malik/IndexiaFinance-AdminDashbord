@@ -28,10 +28,21 @@ import AdminUpdatesCard from "./loanDetail/AdminUpdatesCard";
 import RejectionBanner from "./loanDetail/RejectionBanner";
 import { buildDisplayedFields, buildNavItems } from "./loanDetail/fields";
 import {
-  DataField, DT, INR, InfoSection, KpiTile, LOAN_ICON, STATUS_MAP, TagList, V,
-  flattenDetail, initials, toLabel, useActiveSection,
+  DataField, DT, Fields, INR, InfoSection, KpiTile, LOAN_ICON, STATUS_MAP, TagList, V,
+  flattenDetail, initials, otherValue, toLabel, useActiveSection, type FieldSpec, type IconComponent,
 } from "./loanDetail/ui";
 
+
+type SectionSpec = {
+  id: string;
+  icon: IconComponent;
+  accent: string;
+  title: string;
+  subtitle: string;
+  fields: FieldSpec[];
+  tags?: { label: string; items: string[] }[];
+  when?: boolean;
+};
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 const LoanApplicationDetail = () => {
@@ -277,6 +288,143 @@ const LoanApplicationDetail = () => {
 
   const flags = { ...sectionFlags, extra: extraFields.length > 0 };
   const navItems = buildNavItems(flags);
+
+  /*
+  Har detail card ek hi list se banti hai — pehle har section ka apna JSX
+  block tha. "Other —" text, money format aur links Fields handle karta hai.
+  */
+  const detailSections: SectionSpec[] = [
+    {
+      id: "applicant", icon: User, accent: "#066a9c", title: "Applicant Information", subtitle: "Personal identification and contact details", fields: [
+        { label: "Full Name", value: loan!.fullName },
+        { label: "Mobile Number", value: loan!.mobile, mono: true, tel: true },
+        { label: "Email Address", value: loan!.email, mail: true },
+        { label: "Date of Birth", value: DT(loan!.dob) },
+        { label: "PAN Number", value: loan!.panNumber, mono: true },
+        { label: "Residence Status", value: loan!.residenceStatus },
+        { label: "State", value: loan!.state },
+        { label: "City", value: loan!.city },
+        { label: "Pincode", value: loan!.pincode, mono: true },
+        { label: "Credit Score (at apply)", value: creditScoreText, highlight: true },
+        { label: "Credit Eligibility", value: creditEligibilityText },
+        { label: "Score Checked On", value: DT(loan!.creditScoreCheckedAt) },
+        { label: "Eligibility Valid Until", value: creditExpiryText },
+        { label: "Application Source", value: channelText },
+        { label: "Application No", value: applicationNo, mono: true },
+      ],
+    },
+    {
+      id: "co-applicant", icon: Users, accent: "#7c3aed", title: "Co-applicant Details", subtitle: "Details shared for this application", when: flags.coApplicant, fields: [
+        { label: "Full Name", value: loan!.coApplicantFullName },
+        { label: "Mobile Number", value: loan!.coApplicantMobile, mono: true, tel: true },
+        { label: "Email Address", value: loan!.coApplicantEmail, mail: true },
+        { label: "Date of Birth", value: DT(loan!.coApplicantDob) },
+        { label: "PAN Number", value: loan!.coApplicantPan, mono: true },
+        { label: "Monthly Income", value: loan!.coApplicantIncome, money: true, highlight: true },
+        { label: "Existing EMI", value: loan!.coApplicantEmi, money: true },
+      ],
+    },
+    {
+      id: "employment", icon: Briefcase, accent: "#0d9488", title: "Employment & Salary", subtitle: "Salaried employment details", when: flags.salaried, fields: [
+        { label: "Employment Type", value: loan!.employmentType },
+        { label: "Company Name", value: loan!.companyName },
+        { label: "Company Type", value: loan!.companyType, other: loan!.companyTypeOther },
+        { label: "Monthly Salary", value: loan!.monthlySalary, money: true, highlight: true },
+        { label: "Salary Received As", value: loan!.salaryReceivedAs, other: loan!.salaryReceivedAsOther },
+        { label: "Salary Bank", value: loan!.salaryBankName, other: loan!.salaryBankOther },
+      ],
+    },
+    {
+      id: "business", icon: Building2, accent: "#0d9488", title: "Business Details", subtitle: "Self-employed business information", when: flags.business,
+      tags: [{ label: "Transaction Banks", items: transactionBanks }], fields: [
+        { label: "Employment Type", value: loan!.employmentType },
+        { label: "Business Name", value: loan!.businessName },
+        { label: "Business Type", value: loan!.businessType, other: loan!.businessTypeOther },
+        { label: "Nature of Business", value: loan!.natureOfBusiness, other: loan!.natureOfBusinessOther },
+        { label: "Industry Type", value: loan!.industryType, other: loan!.industryTypeOther },
+        { label: "Sub Industry", value: loan!.subIndustry, show: Boolean(V(loan!.subIndustry)) },
+        { label: "GST Number", value: loan!.gstNumber, mono: true },
+        { label: "Company PAN", value: loan!.companyPanNumber, mono: true },
+        { label: "Business Established", value: DT(loan!.businessEstablishedDate) },
+        { label: "Business Place Status", value: loan!.businessPlaceStatus, other: loan!.businessPlaceStatusOther },
+        { label: "Business State", value: loan!.businessState },
+        { label: "Business City", value: loan!.businessCity },
+        { label: "Business Pincode", value: loan!.businessPincode, mono: true },
+        { label: "Transaction Bank Selection", value: transactionBankDisplayName },
+      ],
+    },
+    {
+      id: "business-financials", icon: TrendingDown, accent: "#d97706", title: "Business Financials", subtitle: "Annual turnover and net income", when: flags.business, fields: [
+        { label: "Last Year Turnover", value: loan!.lastYearTurnover, money: true, highlight: true },
+        { label: "Last 2 Years Turnover", value: loan!.last2YearsTurnover, money: true },
+        { label: "Last Year Net Income", value: loan!.lastYearNetIncome, money: true, highlight: true },
+        { label: "Last 2 Years Net Income", value: loan!.last2YearsNetIncome, money: true },
+      ],
+    },
+    {
+      id: "professional", icon: Briefcase, accent: "#0d9488", title: "Professional Details", subtitle: "Self-employed professional information", when: flags.professional,
+      tags: [{ label: "Transaction Banks", items: transactionBanks }], fields: [
+        { label: "Employment Type", value: loan!.employmentType },
+        { label: "Profession", value: loan!.profession },
+        { label: "Business Place Status", value: loan!.businessPlaceStatus, other: loan!.businessPlaceStatusOther, otherFallback: "Not specified" },
+        { label: "Business State", value: loan!.businessState },
+        { label: "Business City", value: loan!.businessCity },
+        { label: "Business Pincode", value: otherValue(loan!.businessPincode, loan!.businessPincodeOther, "Not specified") ?? V(loan!.businessPincodeOther), mono: true },
+        { label: "Transaction Bank Selection", value: transactionBankDisplayName },
+        { label: "Other Transaction Bank", value: loan!.transactionBankOther, show: Boolean(V(loan!.transactionBankOther)) },
+      ],
+    },
+    {
+      id: "professional-financials", icon: TrendingDown, accent: "#d97706", title: "Professional Financials", subtitle: "Annual turnover and net income", when: flags.professional, fields: [
+        { label: "Current Year Turnover", value: loan!.currentYearTurnover, money: true, highlight: true },
+        { label: "Prior Year Turnover", value: loan!.priorYearTurnover, money: true },
+        { label: "Current Year Net Income", value: loan!.currentYearNetIncome, money: true, highlight: true },
+        { label: "Previous Year Net Income", value: loan!.previousYearNetIncome, money: true },
+      ],
+    },
+    {
+      id: "lease-property", icon: Building2, accent: "#0891b2", title: "Lease Property Details", subtitle: "Property being leased and rental income", when: flags.lease, fields: [
+        { label: "Monthly Lease Income", value: loan!.monthlyLeaseIncome, money: true, highlight: true },
+        { label: "Total Lease Amount", value: loan!.totalLeaseAmount, money: true },
+        { label: "Lease Duration", value: loan!.leasePropertyDuration ? `${loan!.leasePropertyDuration} years` : null },
+        { label: "Property Market Value", value: loan!.leasePropertyMarketValue, money: true, highlight: true },
+        { label: "Property Age", value: loan!.leasePropertyAge ? `${loan!.leasePropertyAge} years` : null },
+        { label: "Property State", value: loan!.leasePropertyState },
+        { label: "Property City", value: loan!.leasePropertyCity },
+        { label: "Property Pincode", value: loan!.leasePropertyPincode, mono: true },
+      ],
+    },
+    {
+      id: "buying-property", icon: Building2, accent: "#7c3aed", title: "Property Details", subtitle: "Property being purchased / mortgaged", when: flags.buyingProperty, fields: [
+        { label: "Property Type", value: loan!.buyingPropertyType, other: loan!.buyingPropertyTypeOther },
+        { label: "Market Value", value: loan!.buyingPropertyMarketValue, money: true, highlight: true },
+        { label: "Property Age", value: V(loan!.buyingPropertyAge) ? `${loan!.buyingPropertyAge} years` : null },
+        { label: "State", value: loan!.buyingPropertyState },
+        { label: "City", value: loan!.buyingPropertyCity },
+        { label: "Pincode", value: loan!.buyingPropertyPincode, mono: true },
+      ],
+    },
+    {
+      id: "biz-info", icon: Building2, accent: "#0d9488", title: "Business Information", subtitle: "Company and registration details", when: flags.isBiz, fields: [
+        { label: "Business Name", value: loan!.businessName },
+        { label: "Business Type", value: loan!.businessType },
+        { label: "Business Vintage", value: loan!.businessVintage },
+        { label: "GST Number", value: loan!.gstNumber, mono: true },
+        { label: "Udyam Number", value: loan!.udyamNumber, mono: true },
+        { label: "Company Name", value: loan!.companyName },
+        { label: "Company Type", value: loan!.companyType, other: loan!.companyTypeOther },
+      ],
+    },
+    {
+      id: "biz-financials", icon: TrendingDown, accent: "#d97706", title: "Financial Details", subtitle: "Annual turnover and net income", when: flags.isBiz, fields: [
+        { label: "Current Year Turnover", value: loan!.currentYearTurnover, money: true, highlight: true },
+        { label: "Prior Year Turnover", value: loan!.priorYearTurnover, money: true },
+        { label: "Last Year Turnover", value: loan!.lastYearTurnover, money: true },
+        { label: "Current Year Net Income", value: loan!.currentYearNetIncome, money: true, highlight: true },
+        { label: "Previous Year Net Income", value: loan!.previousYearNetIncome, money: true },
+      ],
+    },
+  ];
 
   const activeSection = useActiveSection(navItems.map((n) => n.id));
 
@@ -604,164 +752,16 @@ const LoanApplicationDetail = () => {
           </div>
         </nav>
 
-        {/* ════════════ APPLICANT INFO ═══════════════════════════════════════ */}
-        <InfoSection id="applicant" icon={User} accent="#066a9c" title="Applicant Information" subtitle="Personal identification and contact details">
-          <DataField label="Full Name"         value={V(loan!.fullName)} />
-          <DataField label="Mobile Number"     value={V(loan!.mobile)} mono href={loan!.mobile ? `tel:${loan!.mobile}` : undefined} />
-          <DataField label="Email Address"     value={V(loan!.email)} href={loan!.email ? `mailto:${loan!.email}` : undefined} />
-          <DataField label="Date of Birth"     value={DT(loan!.dob)} />
-          <DataField label="PAN Number"        value={V(loan!.panNumber)} mono />
-          <DataField label="Residence Status"  value={V(loan!.residenceStatus)} />
-          <DataField label="State"             value={V(loan!.state)} />
-          <DataField label="City"              value={V(loan!.city)} />
-          <DataField label="Pincode"           value={V(loan!.pincode)} mono />
-          <DataField label="Credit Score (at apply)" value={creditScoreText} highlight />
-          <DataField label="Credit Eligibility"      value={creditEligibilityText} />
-          <DataField label="Score Checked On"        value={DT(loan!.creditScoreCheckedAt)} />
-          <DataField label="Eligibility Valid Until" value={creditExpiryText} />
-          <DataField label="Application Source"      value={channelText} />
-          <DataField label="Application No"          value={applicationNo} mono />
-        </InfoSection>
-
-        {/* ════════════ CO-APPLICANT — only when the product collected it ═══ */}
-        {flags.coApplicant && (
-          <InfoSection id="co-applicant" icon={Users} accent="#7c3aed" title="Co-applicant Details" subtitle="Details shared for this application">
-            <DataField label="Full Name"      value={V(loan!.coApplicantFullName)} />
-            <DataField label="Mobile Number"  value={V(loan!.coApplicantMobile)} mono href={loan!.coApplicantMobile ? `tel:${loan!.coApplicantMobile}` : undefined} />
-            <DataField label="Email Address"  value={V(loan!.coApplicantEmail)} href={loan!.coApplicantEmail ? `mailto:${loan!.coApplicantEmail}` : undefined} />
-            <DataField label="Date of Birth"  value={DT(loan!.coApplicantDob)} />
-            <DataField label="PAN Number"     value={V(loan!.coApplicantPan)} mono />
-            <DataField label="Monthly Income" value={INR(loan!.coApplicantIncome)} highlight />
-            <DataField label="Existing EMI"   value={INR(loan!.coApplicantEmi)} />
+        {/*
+        Detail cards — ek hi list se render hoti hain. Fields, tags aur
+        condition (when) sab yahin defined hain.
+        */}
+        {detailSections.filter((section) => section.when !== false).map(({ id, icon, accent, title, subtitle, fields, tags }) => (
+          <InfoSection key={id} id={id} icon={icon} accent={accent} title={title} subtitle={subtitle}>
+            <Fields items={fields} />
+            {tags?.map((tag) => <TagList key={tag.label} label={tag.label} items={tag.items} />)}
           </InfoSection>
-        )}
-
-        {/* ════════════ EMPLOYMENT — adapts to employmentType ══════════════ */}
-        {flags.salaried && (
-          <InfoSection id="employment" icon={Briefcase} accent="#0d9488" title="Employment & Salary" subtitle="Salaried employment details">
-            <DataField label="Employment Type"    value={V(loan!.employmentType)} />
-            <DataField label="Company Name"       value={V(loan!.companyName)} />
-            <DataField label="Company Type"
-              value={loan!.companyType === "Other" ? `Other — ${V(loan!.companyTypeOther) ?? ""}` : V(loan!.companyType)} />
-            <DataField label="Monthly Salary"     value={INR(loan!.monthlySalary)} highlight />
-            <DataField label="Salary Received As"
-              value={loan!.salaryReceivedAs === "Other" ? `Other — ${V(loan!.salaryReceivedAsOther) ?? ""}` : V(loan!.salaryReceivedAs)} />
-            <DataField label="Salary Bank"
-              value={loan!.salaryBankName === "Other" ? `Other — ${V(loan!.salaryBankOther) ?? ""}` : V(loan!.salaryBankName)} />
-          </InfoSection>
-        )}
-
-        {flags.business && (
-          <>
-            <InfoSection id="business" icon={Building2} accent="#0d9488" title="Business Details" subtitle="Self-employed business information">
-              <DataField label="Employment Type"          value={V(loan!.employmentType)} />
-              <DataField label="Business Name"            value={V(loan!.businessName)} />
-              <DataField label="Business Type"
-                value={loan!.businessType === "Other" ? `Other — ${V(loan!.businessTypeOther) ?? ""}` : V(loan!.businessType)} />
-              <DataField label="Nature of Business"
-                value={loan!.natureOfBusiness === "Other" ? `Other — ${V(loan!.natureOfBusinessOther) ?? ""}` : V(loan!.natureOfBusiness)} />
-              <DataField label="Industry Type"
-                value={loan!.industryType === "Other" ? `Other — ${V(loan!.industryTypeOther) ?? ""}` : V(loan!.industryType)} />
-              {V(loan!.subIndustry) && <DataField label="Sub Industry" value={V(loan!.subIndustry)} />}
-              <DataField label="GST Number"               value={V(loan!.gstNumber)} mono />
-              <DataField label="Company PAN"              value={V(loan!.companyPanNumber)} mono />
-              <DataField label="Business Established"     value={DT(loan!.businessEstablishedDate)} />
-              <DataField label="Business Place Status"
-                value={loan!.businessPlaceStatus === "Other" ? `Other — ${V(loan!.businessPlaceStatusOther) ?? ""}` : V(loan!.businessPlaceStatus)} />
-              <DataField label="Business State"           value={V(loan!.businessState)} />
-              <DataField label="Business City"            value={V(loan!.businessCity)} />
-              <DataField label="Business Pincode"         value={V(loan!.businessPincode)} mono />
-              <DataField label="Transaction Bank Selection" value={V(transactionBankDisplayName)} />
-              <TagList   label="Transaction Banks"        items={transactionBanks} />
-            </InfoSection>
-            <InfoSection id="business-financials" icon={TrendingDown} accent="#d97706" title="Business Financials" subtitle="Annual turnover and net income">
-              <DataField label="Last Year Turnover"       value={INR(loan!.lastYearTurnover)} highlight />
-              <DataField label="Last 2 Years Turnover"    value={INR(loan!.last2YearsTurnover)} />
-              <DataField label="Last Year Net Income"     value={INR(loan!.lastYearNetIncome)} highlight />
-              <DataField label="Last 2 Years Net Income"  value={INR(loan!.last2YearsNetIncome)} />
-            </InfoSection>
-          </>
-        )}
-
-        {flags.professional && (
-          <>
-            <InfoSection id="professional" icon={Briefcase} accent="#0d9488" title="Professional Details" subtitle="Self-employed professional information">
-              <DataField label="Employment Type"       value={V(loan!.employmentType)} />
-              <DataField label="Profession" value={V(loan!.profession)} />
-              <DataField label="Business Place Status"
-                value={loan!.businessPlaceStatus === "Other"
-                  ? `Other — ${V(loan!.businessPlaceStatusOther) ?? "Not specified"}`
-                  : V(loan!.businessPlaceStatus)} />
-              <DataField label="Business State"        value={V(loan!.businessState)} />
-              <DataField label="Business City"         value={V(loan!.businessCity)} />
-              <DataField label="Business Pincode"
-                value={loan!.businessPincode === "Other"
-                  ? `Other — ${V(loan!.businessPincodeOther) ?? "Not specified"}`
-                  : V(loan!.businessPincode) ?? V(loan!.businessPincodeOther)} mono />
-              <DataField label="Transaction Bank Selection" value={V(transactionBankDisplayName)} />
-              <TagList   label="Transaction Banks"     items={transactionBanks} />
-              {V(loan!.transactionBankOther) && (
-                <DataField label="Other Transaction Bank" value={V(loan!.transactionBankOther)} />
-              )}
-            </InfoSection>
-            <InfoSection id="professional-financials" icon={TrendingDown} accent="#d97706" title="Professional Financials" subtitle="Annual turnover and net income">
-              <DataField label="Current Year Turnover"    value={INR(loan!.currentYearTurnover)} highlight />
-              <DataField label="Prior Year Turnover"      value={INR(loan!.priorYearTurnover)} />
-              <DataField label="Current Year Net Income"  value={INR(loan!.currentYearNetIncome)} highlight />
-              <DataField label="Previous Year Net Income" value={INR(loan!.previousYearNetIncome)} />
-            </InfoSection>
-          </>
-        )}
-
-        {/* ════════════ LEASE PROPERTY (Lease Rental Discounting) ══════════ */}
-        {flags.lease && (
-          <InfoSection id="lease-property" icon={Building2} accent="#0891b2" title="Lease Property Details" subtitle="Property being leased and rental income">
-            <DataField label="Monthly Lease Income"   value={INR(loan!.monthlyLeaseIncome)} highlight />
-            <DataField label="Total Lease Amount"     value={INR(loan!.totalLeaseAmount)} />
-            <DataField label="Lease Duration"         value={loan!.leasePropertyDuration ? `${loan!.leasePropertyDuration} years` : null} />
-            <DataField label="Property Market Value"  value={INR(loan!.leasePropertyMarketValue)} highlight />
-            <DataField label="Property Age"           value={loan!.leasePropertyAge ? `${loan!.leasePropertyAge} years` : null} />
-            <DataField label="Property State"         value={V(loan!.leasePropertyState)} />
-            <DataField label="Property City"          value={V(loan!.leasePropertyCity)} />
-            <DataField label="Property Pincode"       value={V(loan!.leasePropertyPincode)} mono />
-          </InfoSection>
-        )}
-
-        {/* ════════════ BUYING PROPERTY (commercial purchase / LAP) ═════════ */}
-        {flags.buyingProperty && (
-          <InfoSection id="buying-property" icon={Building2} accent="#7c3aed" title="Property Details" subtitle="Property being purchased / mortgaged">
-            <DataField label="Property Type"
-              value={loan!.buyingPropertyType === "Other" ? `Other — ${V(loan!.buyingPropertyTypeOther) ?? ""}` : V(loan!.buyingPropertyType)} />
-            <DataField label="Market Value"   value={INR(loan!.buyingPropertyMarketValue)} highlight />
-            <DataField label="Property Age"   value={V(loan!.buyingPropertyAge) ? `${loan!.buyingPropertyAge} years` : null} />
-            <DataField label="State"          value={V(loan!.buyingPropertyState)} />
-            <DataField label="City"           value={V(loan!.buyingPropertyCity)} />
-            <DataField label="Pincode"        value={V(loan!.buyingPropertyPincode)} mono />
-          </InfoSection>
-        )}
-
-        {/* ════════════ BUSINESS (standalone business-loan type) ════════════ */}
-        {flags.isBiz && (
-          <>
-            <InfoSection id="biz-info" icon={Building2} accent="#0d9488" title="Business Information" subtitle="Company and registration details">
-              <DataField label="Business Name"    value={V(loan!.businessName)} />
-              <DataField label="Business Type"    value={V(loan!.businessType)} />
-              <DataField label="Business Vintage" value={V(loan!.businessVintage)} />
-              <DataField label="GST Number"       value={V(loan!.gstNumber)} mono />
-              <DataField label="Udyam Number"     value={V(loan!.udyamNumber)} mono />
-              <DataField label="Company Name"     value={V(loan!.companyName)} />
-              <DataField label="Company Type"
-                value={loan!.companyType === "Other" ? `Other — ${V(loan!.companyTypeOther) ?? ""}` : V(loan!.companyType)} />
-            </InfoSection>
-            <InfoSection id="biz-financials" icon={TrendingDown} accent="#d97706" title="Financial Details" subtitle="Annual turnover and net income">
-              <DataField label="Current Year Turnover"    value={INR(loan!.currentYearTurnover)} highlight />
-              <DataField label="Prior Year Turnover"      value={INR(loan!.priorYearTurnover)} />
-              <DataField label="Last Year Turnover"       value={INR(loan!.lastYearTurnover)} />
-              <DataField label="Current Year Net Income"  value={INR(loan!.currentYearNetIncome)} highlight />
-              <DataField label="Previous Year Net Income" value={INR(loan!.previousYearNetIncome)} />
-            </InfoSection>
-          </>
-        )}
+        ))}
 
         {/* ════════════ EXTRA FIELDS (loan-type specific) ════════════════════
             Dynamically renders any field returned by the API that is not

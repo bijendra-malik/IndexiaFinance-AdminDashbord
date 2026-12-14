@@ -7,6 +7,19 @@ import { getLoanTypeLabel } from "../../../constants/loanTypes";
 import type { AdminPermission } from "../../../constants/adminPermissions";
 import type { AdminUpdate } from "../../../types/admin.types";
 
+const REVIEW_TONE: Record<string, string> = {
+  verified: "bg-emerald-50 text-emerald-700 border border-emerald-200",
+  returned: "bg-orange-50 text-orange-700 border border-orange-200",
+  escalated: "bg-purple-50 text-purple-700 border border-purple-200",
+  decided: "bg-blue-50 text-blue-700 border border-blue-200",
+};
+
+const SUGGEST_TONE: Record<string, string> = {
+  status: "bg-slate-800 text-white",
+  Approved: "bg-emerald-100 text-emerald-700",
+  Rejected: "bg-red-100 text-red-700",
+};
+
 type Props = {
   loan: PersonalLoan;
   loanType: string;
@@ -153,13 +166,8 @@ const AdminUpdatesCard = ({
                     {update.suggestedStatus && (
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                          update.kind === "status"
-                            ? "bg-slate-800 text-white"
-                            : update.suggestedStatus === "Approved"
-                              ? "bg-emerald-100 text-emerald-700"
-                              : update.suggestedStatus === "Rejected"
-                                ? "bg-red-100 text-red-700"
-                                : "bg-amber-100 text-amber-800"
+                          update.kind === "status" ? SUGGEST_TONE.status
+                            : SUGGEST_TONE[update.suggestedStatus] ?? "bg-amber-100 text-amber-800"
                         }`}
                       >
                         {update.kind === "status" ? "Status" : "Recommends"}{" "}
@@ -168,11 +176,7 @@ const AdminUpdatesCard = ({
                     )}
                     {review && (
                       <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                        review.state === "verified" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" :
-                        review.state === "returned" ? "bg-orange-50 text-orange-700 border border-orange-200" :
-                        review.state === "escalated" ? "bg-purple-50 text-purple-700 border border-purple-200" :
-                        review.state === "decided" ? "bg-blue-50 text-blue-700 border border-blue-200" :
-                        "bg-slate-100 text-slate-600"
+                        REVIEW_TONE[review.state] ?? "bg-slate-100 text-slate-600"
                       }`}>
                         <ShieldCheck size={10} />
                         {review.state === "verified" ? "Verified" :

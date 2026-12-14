@@ -70,6 +70,10 @@ export const flattenDetail = (label: string, value: unknown): { label: string; v
   return [{ label, value }];
 };
 
+/* "Other" option ke saath free-text value — ek hi jagah se render hoti hai. */
+export const otherValue = (value?: string | null, other?: string | null, fallback = "") =>
+  value === "Other" ? `Other — ${V(other) ?? fallback}` : V(value);
+
 export type IconComponent = React.ComponentType<{ size?: number; className?: string }>;
 export type StatusConfig = {
   bg: string;
@@ -180,6 +184,23 @@ export const InfoSection = ({
       {children}
     </div>
   </div>
+);
+
+export type FieldSpec = {
+  label: string; value?: string | number | null; other?: string | null; otherFallback?: string;
+  money?: boolean; mono?: boolean; highlight?: boolean; tel?: boolean; mail?: boolean; show?: boolean;
+};
+
+/* "Other — …" text, money format aur links ek hi jagah. */
+export const Fields = ({ items }: { items: FieldSpec[] }) => (
+  <>
+    {items.filter((item) => item.show !== false).map((item) => (
+      <DataField key={item.label} label={item.label} mono={item.mono} highlight={item.highlight}
+        value={item.other !== undefined ? otherValue(item.value == null ? null : String(item.value), item.other, item.otherFallback)
+          : item.money ? INR(typeof item.value === "number" ? item.value : null) : V(item.value)}
+        href={item.tel && item.value ? `tel:${item.value}` : item.mail && item.value ? `mailto:${item.value}` : undefined} />
+    ))}
+  </>
 );
 
 type KpiTileProps = {
