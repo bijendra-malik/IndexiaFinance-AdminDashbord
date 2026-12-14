@@ -95,7 +95,8 @@ export const workspacePathForScope = (scope: DashboardScope): string =>
  *
  * Role decides the top of the tree — super admin ka plain `/dashboard` hi rehta
  * hai. Normal admin ka URL wahi slice batata hai jo super admin ne assign kiya:
- * sirf customers, sirf franchises, ya baaki sab (loan products) `/dashboard/admin`.
+ * sirf customers, sirf franchises, ya baaki sab (loan products + Eligibility
+ * checks) `/dashboard/admin`.
  */
 export const dashboardScopeFor = ({
   role,
@@ -108,10 +109,11 @@ export const dashboardScopeFor = ({
   if (role === "sub_admin") return "sub-admin";
 
   const modules = moduleAccess === "all" ? [] : moduleAccess;
-  if (modules.length === 1) return modules[0] === "customers" ? "customer" : "franchise";
+  if (modules.length === 1 && modules[0] === "customers") return "customer";
+  if (modules.length === 1 && modules[0] === "franchises") return "franchise";
   /*
-  Sirf loan products wala admin — uske liye alag scope nahi. Wo `/dashboard/admin`
-  par rehta hai, aur uske products `/dashboard/admin/<loan-name>` par khulte hain.
+  Sirf loan products, sirf Eligibility checks, ya dono wala admin — uske liye
+  alag scope nahi. Wo `/dashboard/admin` par rehta hai.
   */
   return "admin";
 };
