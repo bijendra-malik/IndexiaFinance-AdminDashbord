@@ -1,5 +1,6 @@
 import axiosInstance from "./axiosInstance";
 import type { AdminPermission } from "../constants/adminPermissions";
+import { MODULE_KEYS, type ModuleKey } from "../constants/adminModules";
 import type {
   AdminActivityAdmin,
   AdminActivityKind,
@@ -19,7 +20,7 @@ Payload me ek hi jagah se aata hai:
   counts       -> needs review / verified / returned / escalated / decided
   pending[]    -> review ke liye pending rows (scope ke andar)
   products[]   -> assigned loan products
-  modules[]    -> assigned modules (customers / franchises)
+  modules[]    -> assigned modules (customers / franchises / eligibility)
   permissions  -> server-side granted capabilities
 ==========================================
 */
@@ -36,7 +37,7 @@ export interface SupervisorCounts {
 
 export interface SupervisorStats {
   scope: SupervisorScope;
-  modules: Array<"customers" | "franchises">;
+  modules: ModuleKey[];
   products: AdminActivityProduct[];
   permissions: AdminPermission[];
   windowDays: number;
@@ -131,12 +132,9 @@ const toScope = (value: unknown): SupervisorScope => {
   return null;
 };
 
-const toModules = (value: unknown): Array<"customers" | "franchises"> => {
+const toModules = (value: unknown): ModuleKey[] => {
   if (!Array.isArray(value)) return [];
-  return value.filter(
-    (entry): entry is "customers" | "franchises" =>
-      entry === "customers" || entry === "franchises"
-  );
+  return value.filter((entry): entry is ModuleKey => MODULE_KEYS.includes(entry as ModuleKey));
 };
 
 export const getSupervisorStats = async (): Promise<SupervisorStats> => {
