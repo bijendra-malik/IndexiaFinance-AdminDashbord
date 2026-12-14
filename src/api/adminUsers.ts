@@ -1,5 +1,6 @@
 import axiosInstance from "./axiosInstance";
 import type { LoanTypeSlug } from "../constants/loanTypes";
+import type { ModuleKey } from "../constants/adminModules";
 import { normalizePermissions, type AdminPermission } from "../constants/adminPermissions";
 
 /**
@@ -16,8 +17,8 @@ export type AdminRole = "super_admin" | "sub_admin" | "admin";
 /** `"all"` means every loan product; otherwise the explicit allowed slugs. */
 export type LoanAccess = "all" | LoanTypeSlug[];
 
-/** Module access keys: customers, franchises and the website eligibility checks. */
-export type ModuleKey = "customers" | "franchises" | "eligibility";
+/** Module access keys live in one place — see `constants/adminModules.ts`. */
+export type { ModuleKey } from "../constants/adminModules";
 
 /** `"all"` means every module; otherwise the explicit allowed modules. */
 export type ModuleAccess = "all" | ModuleKey[];
