@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
-  ArrowLeft, Briefcase, Building2, Calendar,
-  Check, CheckCircle2, Clock, Copy, CreditCard, Hash,
-  IndianRupee, Mail, MapPin, MessageSquarePlus, Phone,
-  RefreshCw, Send, ShieldAlert, ShieldCheck, TrendingDown, Trash2, User, XCircle,
-  Car, Coins, FileText, GraduationCap, Home, Landmark, LayoutList, Users,
+  ArrowLeft, Briefcase, Building2, Calendar, Check, Copy, CreditCard, Hash,
+  IndianRupee, LayoutList, Mail, MapPin, Phone, RefreshCw, Send, ShieldAlert, Trash2,
+  TrendingDown, User, Users, XCircle,
 } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
@@ -26,211 +24,14 @@ import { fetchReviews, reviewKey, type ReviewRecord } from "../../api/adminRevie
 import type { AdminActivityUpdate } from "../../api/adminActivity";
 import ReviewDialog from "../review/components/ReviewDialog";
 import { roleLabel } from "../../utils/auditFormat";
+import AdminUpdatesCard from "./loanDetail/AdminUpdatesCard";
+import RejectionBanner from "./loanDetail/RejectionBanner";
+import { buildDisplayedFields, buildNavItems } from "./loanDetail/fields";
+import {
+  DataField, DT, INR, InfoSection, KpiTile, LOAN_ICON, STATUS_MAP, TagList, V,
+  flattenDetail, initials, toLabel, useActiveSection,
+} from "./loanDetail/ui";
 
-// ── Formatters ────────────────────────────────────────────────────────────────
-const INR = (v?: number | null) =>
-  v != null ? new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(v) : null;
-
-const DT = (iso?: string | null) =>
-  iso ? new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : null;
-
-const V = (v?: string | number | boolean | null): string | null => {
-  if (v === undefined || v === null) return null;
-  if (typeof v === "boolean") return v ? "Yes" : "No";
-  return String(v).trim() || null;
-};
-
-const initials = (n?: string) =>
-  n ? n.split(" ").slice(0, 2).map(w => w[0]?.toUpperCase() ?? "").join("") : "?";
-
-// Label formatter — camelCase → Title Case
-const toLabel = (key: string) =>
-  key
-    .replace(/([A-Z])/g, " $1")
-    .replace(/^./, s => s.toUpperCase())
-    .trim();
-
-// ── Scroll-spy for the in-page section navigation ────────────────────────────
-const useActiveSection = (ids: string[]) => {
-  const key = ids.join("|");
-  const [active, setActive] = useState<string | null>(ids[0] ?? null);
-
-  useEffect(() => {
-    if (!key) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]) setActive(visible[0].target.id);
-      },
-      { rootMargin: "-90px 0px -60% 0px", threshold: 0 }
-    );
-    key.split("|").forEach((sectionId) => {
-      const el = document.getElementById(sectionId);
-      if (el) observer.observe(el);
-    });
-    return () => observer.disconnect();
-  }, [key]);
-
-  return active;
-};
-
-const flattenDetail = (label: string, value: unknown): { label: string; value: unknown }[] => {
-  if (value === null || value === undefined || value === "") return [];
-  if (Array.isArray(value)) {
-    if (!value.length) return [];
-    if (value.every((item) => item === null || ["string", "number", "boolean"].includes(typeof item))) {
-      return [{ label, value: value.filter((item) => item !== null) }];
-    }
-    return value.flatMap((item, index) => flattenDetail(`${label} ${index + 1}`, item));
-  }
-  if (typeof value === "object") {
-    return Object.entries(value as Record<string, unknown>)
-      .flatMap(([key, item]) => flattenDetail(`${label} / ${toLabel(key)}`, item));
-  }
-  return [{ label, value }];
-};
-
-type IconComponent = React.ComponentType<{ size?: number; className?: string }>;
-type StatusConfig = {
-  bg: string;
-  text: string;
-  ring: string;
-  dot: string;
-  icon: IconComponent;
-  glow: string;
-};
-
-// ── Status config ─────────────────────────────────────────────────────────────
-const STATUS_MAP: Record<string, StatusConfig> = {
-  Submitted: { bg: "#eff6ff", text: "#1d4ed8", ring: "#bfdbfe", dot: "#3b82f6", icon: Send,         glow: "#3b82f6" },
-  Pending:   { bg: "#fffbeb", text: "#b45309", ring: "#fde68a", dot: "#f59e0b", icon: Clock,         glow: "#f59e0b" },
-  Approved:  { bg: "#f0fdf4", text: "#15803d", ring: "#bbf7d0", dot: "#22c55e", icon: CheckCircle2,  glow: "#22c55e" },
-  Rejected:  { bg: "#fff1f2", text: "#be123c", ring: "#fecdd3", dot: "#f43f5e", icon: XCircle,       glow: "#f43f5e" },
-};
-
-// ── Loan type icon ────────────────────────────────────────────────────────────
-const LOAN_ICON: Record<string, IconComponent> = {
-  "personal-loan":         User,
-  "business-loan":         Briefcase,
-  "home-loan":             Home,
-  "loan-against-property": Landmark,
-  "project-loan":          Building2,
-  "car-loan":              Car,
-  "education-loan":        GraduationCap,
-  "credit-card":           CreditCard,
-  "balance-transfer":      TrendingDown,
-  "npa-loan":              FileText,
-  "gold-loan":             Coins,
-  "fdi-loan":              Landmark,
-};
-
-// ── Sub-components ────────────────────────────────────────────────────────────
-
-type DataFieldProps = {
-  label: string;
-  value?: string | null;
-  mono?: boolean;
-  highlight?: boolean;
-  className?: string;
-  /** `tel:` / `mailto:` — value clickable ho jaati hai. */
-  href?: string;
-};
-
-const DataField = ({
-  label, value, mono = false, highlight = false, className = "", href,
-}: DataFieldProps) => (
-  <div className={`rounded-2xl border border-slate-200 bg-slate-50/80 p-3 shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50 ${className}`}>
-    <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{label}</span>
-    {value
-      ? href
-        ? <a
-            href={href}
-            className={`mt-2 flex items-center gap-1.5 break-words text-sm leading-snug text-[#066a9c] transition hover:underline ${mono ? "font-mono" : "font-semibold"}`}
-          >
-            {label === "Mobile Number" ? <Phone size={12} className="shrink-0" /> : null}
-            {label === "Email Address" ? <Mail size={12} className="shrink-0" /> : null}
-            {value}
-          </a>
-        : <span className={`mt-2 block text-sm leading-snug break-words ${mono ? "font-mono" : "font-semibold"} ${highlight ? "text-[#066a9c]" : "text-slate-800"}`}>{value}</span>
-      : <span className="mt-2 block text-sm text-slate-300 font-light">Not provided</span>}
-  </div>
-);
-
-type TagListProps = {
-  label: string;
-  items: string[];
-};
-
-const TagList = ({ label, items }: TagListProps) => (
-  <div className="col-span-full flex flex-col gap-2">
-    <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{label}</span>
-    <div className="flex flex-wrap gap-2">
-      {items.length > 0
-        ? items.map((item, i) => (
-            <span key={i} className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-200">
-              {item}
-            </span>
-          ))
-        : <span className="text-sm text-slate-300 font-light">None</span>}
-    </div>
-  </div>
-);
-
-type InfoSectionProps = {
-  id?: string;
-  title: string;
-  subtitle: string;
-  icon: IconComponent;
-  accent: string;
-  children: React.ReactNode;
-};
-
-const InfoSection = ({
-  id, title, subtitle, icon: Icon, accent, children,
-}: InfoSectionProps) => (
-  <div id={id} className="overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.04)] scroll-mt-28">
-    <div className="flex items-center gap-4 border-b border-slate-100 px-6 py-4"
-      style={{ background: "linear-gradient(90deg,#f8fafc 0%,#f1f5f9 100%)" }}>
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/60 shadow-sm"
-        style={{ background: `${accent}18`, color: accent }}>
-        <Icon size={18} />
-      </div>
-      <div>
-        <p className="text-sm font-bold text-slate-800">{title}</p>
-        <p className="mt-0.5 text-xs text-slate-400">{subtitle}</p>
-      </div>
-    </div>
-    <div className="grid grid-cols-1 gap-x-8 gap-y-5 px-6 py-6 sm:grid-cols-2 lg:grid-cols-3">
-      {children}
-    </div>
-  </div>
-);
-
-type KpiTileProps = {
-  label: string;
-  value: string;
-  icon: IconComponent;
-  color: string;
-  sub?: string;
-};
-
-const KpiTile = ({
-  label, value, icon: Icon, color, sub,
-}: KpiTileProps) => (
-  <div className="flex flex-col gap-2 rounded-2xl border border-white/15 bg-white/10 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-sm transition-transform duration-200 hover:-translate-y-0.5">
-    <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10"
-      style={{ background: `${color}22`, color }}>
-      <Icon size={17} />
-    </div>
-    <div>
-      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-200">{label}</p>
-      <p className="mt-1 text-lg font-extrabold leading-tight text-white">{value}</p>
-      {sub && <p className="mt-0.5 text-[11px] text-slate-200">{sub}</p>}
-    </div>
-  </div>
-);
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 const LoanApplicationDetail = () => {
@@ -275,11 +76,6 @@ const LoanApplicationDetail = () => {
   Queue me hai, isliye kaam dekhne ke liye page badalna nahi padta.
   */
   const [reviewing, setReviewing] = useState<AdminActivityUpdate | null>(null);
-  /*
-  Updates card bahut lamba ho jaata tha (6-10 rows), isliye page par sirf latest
-  do dikhte hain aur "View all" par poora timeline khulta hai.
-  */
-  const [showAllUpdates, setShowAllUpdates] = useState(false);
 
   const load = async () => {
     if (!id || !loanType || !allowed) return;
@@ -341,44 +137,6 @@ const LoanApplicationDetail = () => {
   const adminUpdates = [...(loan?.adminUpdates ?? [])].sort(
     (a, b) => new Date(b.addedAt || 0).getTime() - new Date(a.addedAt || 0).getTime()
   );
-
-  /*
-  Loan ka update row → review dialog ka shape. Product/slug yahin se bharti hai,
-  warna "Record decision" par loan status PATCH ka rasta nahi milta.
-  */
-  /*
-  Review key backend ke activity row jaisi hi honi chahiye: activity/queue me
-  update ka id `${loanId}-${updateId}` hota hai, isliye review usi par save hota
-  hai. Pehle yahan sirf `update._id` use hota tha, isliye loan page par koi
-  Verified/Returned badge match nahi karta tha (dashboard par dikhta tha).
-  */
-  const reviewIdOf = (update: (typeof adminUpdates)[number]) =>
-    `${loan?._id ?? ""}-${update._id || update.addedAt || ""}`;
-
-  /* Apna hi note review nahi hota — backend bhi yahi rok lagata hai. */
-  const isOwnUpdate = (update: (typeof adminUpdates)[number]) =>
-    !isSuperAdmin &&
-    (update.addedByName ?? "").trim().toLowerCase() === (admin?.name ?? "").trim().toLowerCase();
-
-  const asActivityUpdate = (update: (typeof adminUpdates)[number]): AdminActivityUpdate => ({
-    id: reviewIdOf(update),
-    applicationId: loan?._id ?? "",
-    productKey: loanType ?? "",
-    slug: loanType ?? "",
-    label: getLoanTypeLabel(loanType ?? ""),
-    customerName: loan?.fullName ?? "",
-    mobile: loan?.mobile ?? "",
-    applicationNo: loan?.applicationNo ?? null,
-    loanStatus: loan?.status ?? "Submitted",
-    loanAmount: loan?.loanAmount ?? null,
-    text: update.text ?? "",
-    kind: update.kind === "recommendation" || update.kind === "status" ? update.kind : "note",
-    suggestedStatus: update.suggestedStatus ?? null,
-    adminId: update.addedBy ?? null,
-    adminName: update.addedByName || "Admin",
-    adminRole: update.addedByRole || "",
-    addedAt: update.addedAt || "",
-  });
 
   const copyId = async () => {
     if (!loan) return;
@@ -509,55 +267,7 @@ const LoanApplicationDetail = () => {
   };
 
 
-  const displayedFields = new Set([
-    "_id", "user", "__v", "loanType", "loanAmount", "loanTenure", "status", "createdAt", "updatedAt",
-    "fullName", "mobile", "email", "dob", "panNumber", "state", "city", "pincode", "residenceStatus",
-    /* Co-applicant apne section me dikhta hai — "Additional" me dobara nahi. */
-    "coApplicantFullName", "coApplicantMobile", "coApplicantEmail", "coApplicantDob",
-    "coApplicantPan", "coApplicantIncome", "coApplicantEmi",
-    // Curated above (credit block, channel, timeline) — keep them out of "Additional".
-    "creditScore", "creditEligible", "creditScoreCheckedAt", "creditEligibilityExpiresAt",
-    "applicationNo", "franchise", "franchiseCode", "adminNote", "approvedBy", "approvedAt", "rejectedAt",
-    ...(sectionFlags.salaried ? [
-      "employmentType", "companyName", "companyType", "monthlySalary", "salaryReceivedAs", "salaryBankName",
-      ...(loan?.companyType === "Other" ? ["companyTypeOther"] : []),
-      ...(loan?.salaryReceivedAs === "Other" ? ["salaryReceivedAsOther"] : []),
-      ...(loan?.salaryBankName === "Other" ? ["salaryBankOther"] : []),
-    ] : []),
-    ...(sectionFlags.business ? [
-      "employmentType", "businessName", "businessType", "natureOfBusiness", "industryType", "subIndustry",
-      "gstNumber", "companyPanNumber", "businessEstablishedDate", "businessPlaceStatus", "businessState",
-      "businessCity", "businessPincode", "transactionBankName", "transactionBanks",
-      ...(loan?.businessType === "Other" ? ["businessTypeOther"] : []),
-      ...(loan?.natureOfBusiness === "Other" ? ["natureOfBusinessOther"] : []),
-      ...(loan?.industryType === "Other" ? ["industryTypeOther"] : []),
-      ...(loan?.businessPlaceStatus === "Other" ? ["businessPlaceStatusOther"] : []),
-      "lastYearTurnover", "last2YearsTurnover", "lastYearNetIncome", "last2YearsNetIncome",
-    ] : []),
-    ...(sectionFlags.professional ? [
-      "employmentType", "profession", "businessPlaceStatus", "businessPlaceStatusOther",
-      "businessState", "businessCity", "businessPincode", "businessPincodeOther",
-      "transactionBankName", "transactionBankDisplayName", "transactionBankOther", "transactionBanks",
-      "currentYearTurnover", "priorYearTurnover", "currentYearNetIncome", "previousYearNetIncome",
-    ] : []),
-    ...(sectionFlags.lease ? [
-      "monthlyLeaseIncome", "totalLeaseAmount", "leasePropertyDuration", "leasePropertyMarketValue",
-      "leasePropertyAge", "leasePropertyState", "leasePropertyCity", "leasePropertyPincode",
-    ] : []),
-    ...(sectionFlags.buyingProperty ? [
-      "buyingPropertyType", "buyingPropertyMarketValue", "buyingPropertyAge", "buyingPropertyState",
-      "buyingPropertyCity", "buyingPropertyPincode",
-      ...(loan?.buyingPropertyType === "Other" ? ["buyingPropertyTypeOther"] : []),
-    ] : []),
-    ...(sectionFlags.isBiz ? [
-      "businessName", "businessType", "businessVintage", "gstNumber", "udyamNumber", "companyName", "companyType",
-      "currentYearTurnover", "priorYearTurnover", "lastYearTurnover", "currentYearNetIncome", "previousYearNetIncome",
-      ...(loan?.companyType === "Other" ? ["companyTypeOther"] : []),
-    ] : []),
-    ...(sectionFlags.liabilities ? [
-      "existingEMI", "existingLoanAmount", "existingBanks", "otherBankList", "existingLoanTypes", "otherLoanList",
-    ] : []),
-  ]);
+  const displayedFields = buildDisplayedFields(loan, sectionFlags);
 
   const extraFields = loan
     ? Object.entries(loan)
@@ -566,25 +276,7 @@ const LoanApplicationDetail = () => {
     : [];
 
   const flags = { ...sectionFlags, extra: extraFields.length > 0 };
-  const navItems: { id: string; label: string }[] = [
-    { id: "applicant", label: "Applicant" },
-    ...(flags.coApplicant ? [{ id: "co-applicant", label: "Co-applicant" }] : []),
-    ...(flags.salaried ? [{ id: "employment", label: "Employment" }] : []),
-    ...(flags.business
-      ? [{ id: "business", label: "Business" }, { id: "business-financials", label: "Financials" }]
-      : []),
-    ...(flags.professional
-      ? [{ id: "professional", label: "Professional" }, { id: "professional-financials", label: "Financials" }]
-      : []),
-    ...(flags.lease ? [{ id: "lease-property", label: "Lease Property" }] : []),
-    ...(flags.buyingProperty ? [{ id: "buying-property", label: "Property" }] : []),
-    ...(flags.isBiz
-      ? [{ id: "biz-info", label: "Business Info" }, { id: "biz-financials", label: "Financial Details" }]
-      : []),
-    ...(flags.extra ? [{ id: "additional", label: "Additional" }] : []),
-    ...(flags.liabilities ? [{ id: "liabilities", label: "Liabilities" }] : []),
-    { id: "timeline", label: "Timeline" },
-  ];
+  const navItems = buildNavItems(flags);
 
   const activeSection = useActiveSection(navItems.map((n) => n.id));
 
@@ -689,31 +381,7 @@ const LoanApplicationDetail = () => {
 
         {/* ════════════ REJECTION REASON — page ka sabse pehla block ═══════ */}
         {loan!.status === "Rejected" && (
-          <section aria-label="Rejection reason" className="rounded-2xl border-l-[6px] border-rose-500 bg-rose-50 px-5 py-4 ring-1 ring-rose-200 shadow-sm">
-            <div className="flex items-start gap-3">
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
-                <ShieldAlert size={18} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-white">
-                    Rejected
-                  </span>
-                  <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-rose-700">
-                    Reason
-                  </span>
-                  {decidedAt && (
-                    <span className="ml-auto text-[11px] font-semibold text-rose-700/60">
-                      {DT(decidedAt)}
-                    </span>
-                  )}
-                </div>
-                <p className="mt-2 rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm font-bold leading-relaxed text-rose-900 break-words">
-                  {V(loan!.adminNote) ?? "No rejection reason was saved for this application."}
-                </p>
-              </div>
-            </div>
-          </section>
+          <RejectionBanner note={loan!.adminNote} decidedAt={decidedAt} />
         )}
 
         {loan?.statusRecommendation?.status &&
@@ -808,181 +476,22 @@ const LoanApplicationDetail = () => {
         super admin when no admin has touched the application yet.
         */}
         {(!isSuperAdmin || adminUpdates.length > 0) && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-800">
-                {isSuperAdmin ? "Admin updates" : "Application Updates"}
-                {adminUpdates.length > 0 && (
-                  <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                    {adminUpdates.length}
-                  </span>
-                )}
-              </h3>
-              <p className="mt-1 text-xs text-slate-500">
-                {isSuperAdmin
-                  ? "Full history of notes, status recommendations and final decisions on this application."
-                  : "Add follow-ups (call done, documents verified, etc.) and recommend a status — your sub admin sees it instantly and reviews it."}
-              </p>
-            </div>
-          </div>
-
-          {!isSuperAdmin && (
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <input
-              type="text"
-              value={updateText}
-              onChange={(e) => setUpdateText(e.target.value)}
-              placeholder="Add an update (e.g. Called customer, Verified documents...)"
-              maxLength={500}
-              className="flex-1 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[rgb(6,106,156)] focus:outline-none focus:ring-2 focus:ring-[rgba(6,106,156,0.2)]"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void handleAddUpdate();
-                }
-              }}
-            />
-            {!isSuperAdmin && (
-              <select
-                value={updateSuggestedStatus}
-                onChange={(e) => setUpdateSuggestedStatus(e.target.value as LoanStatus | "")}
-                aria-label="Recommend a status with this update"
-                className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-700 focus:border-[rgb(6,106,156)] focus:outline-none focus:ring-2 focus:ring-[rgba(6,106,156,0.2)]"
-              >
-                <option value="">No status recommendation</option>
-                <option value="Pending">Recommend: Under review</option>
-                <option value="Approved">Recommend: Approve</option>
-                <option value="Rejected">Recommend: Reject</option>
-              </select>
-            )}
-            <button
-              type="button"
-              onClick={() => void handleAddUpdate()}
-              disabled={isAddingUpdate || (!updateText.trim() && !updateSuggestedStatus)}
-              className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60"
-              style={{ background: "linear-gradient(135deg,rgb(6,106,156),rgb(38,174,144))" }}
-            >
-              <MessageSquarePlus size={16} />
-              {isAddingUpdate ? "Adding..." : "Add Update"}
-            </button>
-          </div>
-          )}
-
-          <div className="mt-4 space-y-3">
-            {adminUpdates.length === 0 ? (
-              <p className="text-xs text-slate-400">No updates added yet.</p>
-            ) : (
-              (showAllUpdates ? adminUpdates : adminUpdates.slice(0, 2)).map((update, idx) => {
-                const updateReviewKey = reviewKey({ id: reviewIdOf(update), applicationId: loan?._id, entity: 'loan' });
-                const review = reviews[updateReviewKey];
-                return (
-                  <div
-                    key={update._id || `${update.addedAt}-${idx}`}
-                    className="rounded-xl border border-slate-100 bg-slate-50/70 p-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-700">
-                          {update.addedByName || "Admin"}
-                        </span>
-                        {update.addedByRole && (
-                          <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 border border-slate-200">
-                            {String(update.addedByRole).replace("_", " ")}
-                          </span>
-                        )}
-                        {update.suggestedStatus && (
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                              update.kind === "status"
-                                ? "bg-slate-800 text-white"
-                                : update.suggestedStatus === "Approved"
-                                  ? "bg-emerald-100 text-emerald-700"
-                                  : update.suggestedStatus === "Rejected"
-                                    ? "bg-red-100 text-red-700"
-                                    : "bg-amber-100 text-amber-800"
-                            }`}
-                          >
-                            {update.kind === "status" ? "Status" : "Recommends"}{" "}
-                            {update.suggestedStatus}
-                          </span>
-                        )}
-                        {review && (
-                          <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                            review.state === "verified" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" :
-                            review.state === "returned" ? "bg-orange-50 text-orange-700 border border-orange-200" :
-                            review.state === "escalated" ? "bg-purple-50 text-purple-700 border border-purple-200" :
-                            review.state === "decided" ? "bg-blue-50 text-blue-700 border border-blue-200" :
-                            "bg-slate-100 text-slate-600"
-                          }`}>
-                            <ShieldCheck size={10} />
-                            {review.state === "verified" ? "Verified" :
-                             review.state === "returned" ? "Returned" :
-                             review.state === "escalated" ? "Escalated" :
-                             review.state === "decided" ? "Decided" : review.state}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {/*
-                        Reviewer ke actions yahin: Verify / Return / Escalate /
-                        Decide. Permissions dialog khud gate karta hai (verify ->
-                        updates.review, return -> updates.return, escalate ->
-                        updates.escalate, decide -> loans.decide), isliye jo role
-                        jo kar sakta hai usi ko wahi button dikhta hai.
-                        */}
-                        {can("updates.review") &&
-                          review?.state !== "decided" &&
-                          !isOwnUpdate(update) && (
-                          <button
-                            type="button"
-                            onClick={() => setReviewing(asActivityUpdate(update))}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
-                          >
-                            <ShieldCheck size={11} />
-                            {review ? "Update review" : "Review"}
-                          </button>
-                        )}
-                        <span className="text-[11px] text-slate-400">
-                          {update.addedAt ? new Date(update.addedAt).toLocaleString("en-IN") : ""}
-                        </span>
-                      </div>
-                    </div>
-                    <p className="mt-2 text-sm text-slate-700 whitespace-pre-wrap break-words">{update.text}</p>
-                    {/*
-                    Normal admin ko sirf action tag dikhta hai — reviewer ka note
-                    (khaas kar escalate ka andar ka reason) usse nahi dikhna chahiye.
-                    */}
-                    {review && review.note && can("updates.review") && (
-                      <div className="mt-2 rounded-lg bg-white border border-slate-200 p-2">
-                        <p className="text-[10px] font-semibold text-slate-600 mb-1">
-                          {review.state === "verified" ? "✓ Supervisor Review:" :
-                           review.state === "returned" ? "↩ Returned by Supervisor:" :
-                           review.state === "escalated" ? "⬆ Escalated by Supervisor:" : "Review:"}
-                        </p>
-                        <p className="text-xs text-slate-700">{review.note}</p>
-                        {review.reviewedByName && (
-                          <p className="mt-1 text-[10px] text-slate-500">
-                            — {review.reviewedByName} {review.reviewedAt ? `on ${new Date(review.reviewedAt).toLocaleDateString("en-IN")}` : ''}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )
-              })
-            )}
-            {adminUpdates.length > 2 && (
-              <button
-                type="button"
-                onClick={() => setShowAllUpdates((value) => !value)}
-                className="inline-flex w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#066a9c] transition hover:bg-slate-50"
-              >
-                {showAllUpdates ? "Show latest only" : `View all ${adminUpdates.length} updates`}
-              </button>
-            )}
-          </div>
-        </section>
+          <AdminUpdatesCard
+            loan={loan!}
+            loanType={loanType}
+            updates={adminUpdates}
+            reviews={reviews}
+            isSuperAdmin={isSuperAdmin}
+            viewerName={admin?.name}
+            can={can}
+            updateText={updateText}
+            onUpdateTextChange={setUpdateText}
+            suggestedStatus={updateSuggestedStatus}
+            onSuggestedStatusChange={setUpdateSuggestedStatus}
+            isAdding={isAddingUpdate}
+            onAdd={() => void handleAddUpdate()}
+            onReview={setReviewing}
+          />
         )}
 
         {/* ════════════ HERO ════════════════════════════════════════════════ */}
