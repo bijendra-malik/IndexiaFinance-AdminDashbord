@@ -27,6 +27,20 @@ export interface PersonalLoan {
   pincode?: string;
   residenceStatus?: string;
 
+  /*
+  Co-applicant — sirf un products me aata hai jinke backend config me
+  `coApplicantDetails: true` hai (home, commercial purchase, LAP, working
+  capital, OD/CC limit, balance transfer, vehicle, NPA). Baaki products ke
+  response me ye fields hote hi nahi.
+  */
+  coApplicantFullName?: string;
+  coApplicantMobile?: string;
+  coApplicantEmail?: string;
+  coApplicantDob?: string;
+  coApplicantPan?: string;
+  coApplicantIncome?: number;
+  coApplicantEmi?: number;
+
   // ── Credit eligibility snapshot captured when the application is submitted
   creditScore?: number | null;
   creditEligible?: boolean;

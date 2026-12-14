@@ -5,7 +5,7 @@ import {
   Check, CheckCircle2, Clock, Copy, CreditCard, Hash,
   IndianRupee, Mail, MapPin, MessageSquarePlus, Phone,
   RefreshCw, Send, ShieldAlert, ShieldCheck, TrendingDown, Trash2, User, XCircle,
-  Car, Coins, FileText, GraduationCap, Home, Landmark, LayoutList,
+  Car, Coins, FileText, GraduationCap, Home, Landmark, LayoutList, Users,
 } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
@@ -494,12 +494,27 @@ const LoanApplicationDetail = () => {
           existingBanks.length > 0 ||
           existingLoans.length > 0)
     ),
+    /* Co-applicant section sirf tab dikhta hai jab data aawe. Product support
+       backend config par hai — frontend ko product list rakhne ki zaroorat nahi. */
+    coApplicant: Boolean(
+      loan &&
+        (loan.coApplicantFullName ||
+          loan.coApplicantMobile ||
+          loan.coApplicantEmail ||
+          loan.coApplicantDob ||
+          loan.coApplicantPan ||
+          loan.coApplicantIncome ||
+          loan.coApplicantEmi)
+    ),
   };
 
 
   const displayedFields = new Set([
     "_id", "user", "__v", "loanType", "loanAmount", "loanTenure", "status", "createdAt", "updatedAt",
     "fullName", "mobile", "email", "dob", "panNumber", "state", "city", "pincode", "residenceStatus",
+    /* Co-applicant apne section me dikhta hai — "Additional" me dobara nahi. */
+    "coApplicantFullName", "coApplicantMobile", "coApplicantEmail", "coApplicantDob",
+    "coApplicantPan", "coApplicantIncome", "coApplicantEmi",
     // Curated above (credit block, channel, timeline) — keep them out of "Additional".
     "creditScore", "creditEligible", "creditScoreCheckedAt", "creditEligibilityExpiresAt",
     "applicationNo", "franchise", "franchiseCode", "adminNote", "approvedBy", "approvedAt", "rejectedAt",
@@ -553,6 +568,7 @@ const LoanApplicationDetail = () => {
   const flags = { ...sectionFlags, extra: extraFields.length > 0 };
   const navItems: { id: string; label: string }[] = [
     { id: "applicant", label: "Applicant" },
+    ...(flags.coApplicant ? [{ id: "co-applicant", label: "Co-applicant" }] : []),
     ...(flags.salaried ? [{ id: "employment", label: "Employment" }] : []),
     ...(flags.business
       ? [{ id: "business", label: "Business" }, { id: "business-financials", label: "Financials" }]
@@ -1068,6 +1084,19 @@ const LoanApplicationDetail = () => {
           <DataField label="Application Source"      value={channelText} />
           <DataField label="Application No"          value={applicationNo} mono />
         </InfoSection>
+
+        {/* ════════════ CO-APPLICANT — only when the product collected it ═══ */}
+        {flags.coApplicant && (
+          <InfoSection id="co-applicant" icon={Users} accent="#7c3aed" title="Co-applicant Details" subtitle="Details shared for this application">
+            <DataField label="Full Name"      value={V(loan!.coApplicantFullName)} />
+            <DataField label="Mobile Number"  value={V(loan!.coApplicantMobile)} mono href={loan!.coApplicantMobile ? `tel:${loan!.coApplicantMobile}` : undefined} />
+            <DataField label="Email Address"  value={V(loan!.coApplicantEmail)} href={loan!.coApplicantEmail ? `mailto:${loan!.coApplicantEmail}` : undefined} />
+            <DataField label="Date of Birth"  value={DT(loan!.coApplicantDob)} />
+            <DataField label="PAN Number"     value={V(loan!.coApplicantPan)} mono />
+            <DataField label="Monthly Income" value={INR(loan!.coApplicantIncome)} highlight />
+            <DataField label="Existing EMI"   value={INR(loan!.coApplicantEmi)} />
+          </InfoSection>
+        )}
 
         {/* ════════════ EMPLOYMENT — adapts to employmentType ══════════════ */}
         {flags.salaried && (
