@@ -76,6 +76,7 @@ const PERMISSION_PHRASE: Array<{ key: AdminPermission; phrase: string }> = [
   { key: "updates.escalate", phrase: "escalate cases" },
   { key: "admins.view", phrase: "view admin details" },
   { key: "contacts.manage", phrase: "handle enquiries" },
+  { key: "careers.manage", phrase: "manage careers and job applications" },
   { key: "loans.decide", phrase: "record final decisions" },
 ];
 
