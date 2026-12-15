@@ -1,0 +1,130 @@
+import { STATUS, asBucket } from "../dashboardUtils";
+
+const THEAD =
+  "border-y border-slate-100 bg-slate-50/60 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500";
+const EMPTY = "px-5 py-8 text-center text-sm italic text-slate-400";
+
+/** One status pill for both tables, so colour and dot always match. */
+const StatusPill = ({ status, small = false }: { status?: string; small?: boolean }) => {
+  const bucket = asBucket(status);
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full font-semibold ${
+        small ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]"
+      } ${STATUS[bucket].bg} ${STATUS[bucket].text}`}
+    >
+      <span
+        aria-hidden="true"
+        className="h-1.5 w-1.5 rounded-full"
+        style={{ background: STATUS[bucket].hex }}
+      />
+      {status ?? "—"}
+    </span>
+  );
+};
+
+const roleTone = (role: string) =>
+  /super/i.test(role)
+    ? "bg-slate-100 text-slate-700"
+    : /sub/i.test(role)
+      ? "bg-violet-50 text-violet-700"
+      : "bg-sky-50 text-sky-700";
+
+/**
+ * "Status changed: Submitted → Pending — note" ko teen hisson me todta hai.
+ * Note optional hai, aur em dash ke baad hi aata hai.
+ */
+const parseStatusChange = (text: string) => {
+  const match = text.match(/^Status changed:\s*(.+?)\s*→\s*(.+?)(?:\s+—\s+([\s\S]+))?$/);
+  if (!match) return null;
+  return {
+    from: match[1].trim(),
+    to: match[2].trim(),
+    note: (match[3] ?? "").trim(),
+  };
+};
+
+const initialsOf = (name?: string) =>
+  (name ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("") || "?";
+
+/** Rows per page for both dashboard tables. */
+export const PAGE_SIZE = 8;
+
+/* Page numbers around the current page, with … for a long gap. */
+const pageNumbers = (page: number, pageCount: number): (number | "…")[] => {
+  if (pageCount <= 7) return Array.from({ length: pageCount }, (_, index) => index + 1);
+  const wanted = [...new Set([1, pageCount, page - 1, page, page + 1])]
+    .filter((value) => value >= 1 && value <= pageCount)
+    .sort((a, b) => a - b);
+  const out: (number | "…")[] = [];
+  wanted.forEach((value, index) => {
+    if (index > 0 && value - wanted[index - 1] > 1) out.push("…");
+    out.push(value);
+  });
+  return out;
+};
+
+type PaginationProps = {
+  page: number;
+  pageCount: number;
+  from: number;
+  to: number;
+  total: number;
+  onPage: (page: number) => void;
+};
+
+/** Footer bar: range, page buttons, previous/next. */
+export const Pagination = ({ page, pageCount, from, to, total, onPage }: PaginationProps) => (
+  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-2.5 text-[11px] text-slate-500">
+    <span>
+      Showing <span className="font-semibold text-slate-700">{from}–{to}</span> of {total}
+    </span>
+    {pageCount > 1 && (
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => onPage(page - 1)}
+          disabled={page <= 1}
+          className="h-7 rounded-lg px-2 font-semibold transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Prev
+        </button>
+        {pageNumbers(page, pageCount).map((value, index) =>
+          value === "…" ? (
+            <span key={`gap-${index}`} className="px-1 text-slate-400">…</span>
+          ) : (
+            <button
+              key={value}
+              type="button"
+              onClick={() => onPage(value)}
+              aria-current={value === page ? "page" : undefined}
+              className={`h-7 min-w-7 rounded-lg px-2 font-semibold tabular-nums transition ${
+                value === page
+                  ? "bg-slate-900 text-white shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              {value}
+            </button>
+          )
+        )}
+        <button
+          type="button"
+          onClick={() => onPage(page + 1)}
+          disabled={page >= pageCount}
+          className="h-7 rounded-lg px-2 font-semibold transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Next
+        </button>
+      </div>
+    )}
+  </div>
+);
+
+export { THEAD, EMPTY, StatusPill, roleTone, parseStatusChange, initialsOf };
