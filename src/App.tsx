@@ -33,6 +33,8 @@ import FranchiseDetail from "./pages/franchises/FranchiseDetail";
 import FranchiseCustomers from "./pages/franchises/FranchiseCustomers";
 import FranchisePlans from "./pages/franchises/FranchisePlans";
 import ContactEnquiries from "./pages/contact/ContactEnquiries";
+import CareerJobs from "./pages/careers/CareerJobs";
+import CareerApplications from "./pages/careers/CareerApplications";
 import NotificationsPage from "./pages/notifications/NotificationsPage";
 import EligibilityChecks from "./pages/eligibility/EligibilityChecks";
 import EligibilityCheckDetail from "./pages/eligibility/EligibilityCheckDetail";
@@ -350,6 +352,24 @@ function App() {
                 }
               />
 
+              {/* Careers — jobs and applications (permission: careers.manage). */}
+              <Route
+                path="careers/jobs"
+                element={
+                  <ProtectedRoute requirePermission="careers.manage">
+                    <CareerJobs />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="careers/applications"
+                element={
+                  <ProtectedRoute requirePermission="careers.manage">
+                    <CareerApplications />
+                  </ProtectedRoute>
+                }
+              />
+
               {/*
               Loan product ka apna dashboard URL: name hi URL me, jaise
                 /dashboard/admin/personalloan
@@ -388,6 +408,12 @@ function App() {
             <Route path="/activity" element={<ScopedRedirect to="/activity" />} />
             <Route path="/review" element={<ScopedRedirect to="/review" />} />
             <Route path="/contact" element={<ScopedRedirect to="/contact" />} />
+            <Route path="/careers" element={<ScopedRedirect to="/careers/jobs" />} />
+            <Route path="/careers/jobs" element={<ScopedRedirect to="/careers/jobs" />} />
+            <Route
+              path="/careers/applications"
+              element={<ScopedRedirect to="/careers/applications" />}
+            />
             <Route
               path="/eligibility-checks"
               element={<ScopedRedirect to="/eligibility-checks" />}
