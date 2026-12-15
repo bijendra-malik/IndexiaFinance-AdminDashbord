@@ -31,7 +31,9 @@ import { avatarGradient, initialsOf } from "../../utils/auditFormat";
 import { ContextStrip, DataWarning, Panel, SummaryCard } from "./components/DashboardCards";
 import ProductBars from "./components/ProductBars";
 import StatusDonut from "./components/StatusDonut";
-import { AdminUpdatesTable, RecentAccountsTable, RecentApplicationsTable } from "./components/DashboardTables";
+import { AdminUpdatesTable } from "./components/AdminUpdatesTable";
+import { RecentAccountsTable } from "./components/RecentAccountsTable";
+import { RecentApplicationsTable } from "./components/RecentApplicationsTable";
 import ProductExplorer from "./components/ProductExplorer";
 import ModuleDashboardOverview from "./ModuleDashboardOverview";
 import SupervisorDashboard from "./SupervisorDashboard";
@@ -43,6 +45,9 @@ const productSlug = (row: { slug?: string; label?: string }): string | undefined
   LOAN_TYPES.find((loan) => loan.label.toLowerCase() === (row.label ?? "").toLowerCase())?.slug;
 
 type TabId = "products" | "applications" | "updates" | "accounts";
+
+/** Rows shown in the two summary cards; the header "View all" opens the rest. */
+const CARD_ROWS = 5;
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "products", label: "By Product" },
@@ -972,7 +977,17 @@ const AdminDashboard = () => {
           {isSuperAdmin && (
             <div className="mb-4 grid gap-4 lg:grid-cols-2">
               {/* Left: Decision Pending Table */}
-              <Panel title={`Decision pending (${stats.pendingDecisions?.total ?? 0})`}>
+              <Panel
+                title={`Decision pending (${stats.pendingDecisions?.total ?? 0})`}
+                action={
+                  <Link
+                    to="/review"
+                    className="shrink-0 text-xs font-semibold text-sky-700 hover:underline"
+                  >
+                    View all
+                  </Link>
+                }
+              >
                 {(stats.pendingDecisions?.items ?? []).length === 0 ? (
                   <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
                     <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-500">
@@ -985,19 +1000,18 @@ const AdminDashboard = () => {
                   </div>
                 ) : (
                   <>
-                    <div className="max-h-[400px] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-slate-100">
-                      <table className="w-full">
-                        <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur-sm">
-                          <tr className="border-b border-slate-200">
-                            <th className="px-5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Applicant</th>
-                            <th className="px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Product</th>
-                            <th className="px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Status</th>
-                            <th className="px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Last Activity</th>
-                            <th className="px-5 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wide text-slate-500">Actions</th>
+                    <div>
+                      <table className="w-full table-fixed">
+                        <thead>
+                          <tr className="border-b border-slate-200 bg-slate-50">
+                            <th className="w-[34%] px-5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Applicant</th>
+                            <th className="w-[24%] px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Product</th>
+                            <th className="w-[19%] px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Status</th>
+                            <th className="w-[23%] px-5 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wide text-slate-500">Action</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                          {(stats.pendingDecisions?.items ?? []).map((item) => {
+                          {(stats.pendingDecisions?.items ?? []).slice(0, CARD_ROWS).map((item) => {
                             const reviewPath =
                               item.entity === "loan"
                                 ? applicationDetailPath(item.slug, item.id) ?? "/applications"
@@ -1023,20 +1037,19 @@ const AdminDashboard = () => {
                                     </p>
                                   )}
                                 </td>
-                                <td className="whitespace-nowrap px-3 py-2.5 text-[12.5px] text-slate-600">
-                                  {item.entity === "loan"
-                                    ? item.productLabel ?? "Loan"
-                                    : item.entity === "customer"
-                                    ? "Customer"
-                                    : "Franchise"}
+                                <td className="px-3 py-2.5 text-[12.5px] text-slate-600">
+                                  <p className="truncate">
+                                    {item.entity === "loan"
+                                      ? item.productLabel ?? "Loan"
+                                      : item.entity === "customer"
+                                      ? "Customer"
+                                      : "Franchise"}
+                                  </p>
                                 </td>
                                 <td className="px-3 py-2.5">
                                   <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${statusColor}`}>
                                     {item.suggestedStatus || item.status || "Pending"}
                                   </span>
-                                </td>
-                                <td className="whitespace-nowrap px-3 py-2.5 text-[12px] text-slate-500">
-                                  {item.requestedAt ? shortDateTime(item.requestedAt) : "—"}
                                 </td>
                                 <td className="px-5 py-2.5 text-right">
                                   <Link
@@ -1053,13 +1066,6 @@ const AdminDashboard = () => {
                         </tbody>
                       </table>
                     </div>
-                    {(stats.pendingDecisions?.total ?? 0) > 5 && (
-                      <div className="border-t border-slate-100 px-4 py-2.5 text-center">
-                        <p className="text-[11px] text-slate-400">
-                          {stats.pendingDecisions?.total} total decisions pending • Scroll to view all
-                        </p>
-                      </div>
-                    )}
                   </>
                 )}
               </Panel>
@@ -1088,9 +1094,9 @@ const AdminDashboard = () => {
                   </div>
                 ) : (
                   <>
-                    <div className="max-h-[400px] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-slate-100">
+                    <div>
                       <ul className="divide-y divide-slate-100">
-                        {stats.recentUpdates.map((update) => {
+                        {stats.recentUpdates.slice(0, CARD_ROWS).map((update) => {
                           const who = adminLabel(update.addedByName);
                           const isDecision = update.kind === "status";
                           const isRecommendation = update.kind === "recommendation";
@@ -1145,10 +1151,10 @@ const AdminDashboard = () => {
                         })}
                       </ul>
                     </div>
-                    {stats.recentUpdates.length > 5 && (
-                      <div className="border-t border-slate-100 px-4 py-2.5 text-center">
+                    {stats.recentUpdates.length > CARD_ROWS && (
+                      <div className="border-t border-slate-100 px-5 py-2.5">
                         <p className="text-[11px] text-slate-400">
-                          {stats.recentUpdates.length} total updates • Scroll to view all
+                          Showing {CARD_ROWS} of {stats.recentUpdates.length} updates
                         </p>
                       </div>
                     )}
