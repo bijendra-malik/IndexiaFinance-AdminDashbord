@@ -17,7 +17,8 @@ export type AdminPermission =
   | "updates.escalate"
   | "admins.view"
   | "loans.decide"
-  | "contacts.manage";
+  | "contacts.manage"
+  | "careers.manage";
 
 /**
  * Sub admin ka scope wahi do categories hain jo regular admin ka access hota hai:
@@ -97,6 +98,14 @@ export const ADMIN_PERMISSION_DEFS: AdminPermissionDef[] = [
     label: "Handle contact enquiries",
     description:
       "Views website contact enquiries and updates their status or note. Only a super admin can delete them.",
+    group: "Oversight",
+    scope: "both",
+  },
+  {
+    key: "careers.manage",
+    label: "Manage careers & job applications",
+    description:
+      "Creates and edits job openings, reviews candidate applications, changes their status, adds internal notes and downloads resumes.",
     group: "Oversight",
     scope: "both",
   },
@@ -187,12 +196,14 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
   {
     key: "manage",
     label: "Full oversight",
-    description: "Review loop + admin details + contact enquiries + final decision on loans.",
+    description:
+      "Review loop + admin details + contact enquiries + careers + final decision on loans.",
     permissions: [
       ...DEFAULT_SUB_ADMIN_PERMISSIONS,
       "admins.view",
       "loans.decide",
       "contacts.manage",
+      "careers.manage",
     ],
   },
 ];
@@ -251,6 +262,8 @@ export const permissionShortLabel = (key: AdminPermission): string => {
       return "Decide";
     case "contacts.manage":
       return "Contacts";
+    case "careers.manage":
+      return "Careers";
     default:
       return key;
   }
