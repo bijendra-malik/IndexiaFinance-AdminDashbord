@@ -1,0 +1,675 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Download, FileText, Inbox, Mail, Phone, Search, X } from "lucide-react";
+import AdminLayout from "../../components/layout/AdminLayout";
+import PageHeader from "../../components/common/PageHeader";
+import Pagination from "../../components/common/Pagination";
+import FilterSelect from "../../components/common/FilterSelect";
+import {
+  TableCard,
+  TableEmpty,
+  TableError,
+  TableSkeleton,
+  Th,
+} from "../../components/common/TableShell";
+import { useToast } from "../../context/ToastContext";
+import { getApiErrorMessage } from "../../utils/apiError";
+import {
+  APPLICATION_STATUSES,
+  APPLICATION_TRANSITIONS,
+  addCareerApplicationNote,
+  downloadCareerResume,
+  getCareerApplication,
+  listCareerApplications,
+  listCareerJobs,
+  updateCareerApplicationStatus,
+  type CareerApplication,
+  type CareerApplicationDetail,
+  type CareerApplicationStatus,
+  type CareerJob,
+  type CareerListResult,
+  type CareerResume,
+} from "../../api/careers";
+import {
+  APPLICATION_STATUS_META,
+  BRAND,
+  JOB_STATUS_META,
+  dateTime,
+  fileSize,
+  initialsOf,
+} from "./careerUi";
+
+/*
+==========================================
+Careers — applications list (/careers/applications)
+
+Website se aayi candidate applications. Row khulne par right drawer me poori
+detail aati hai: contact info, resume download (authorized), status change
+(sirf allowed next statuses), status history aur internal notes.
+==========================================
+*/
+
+const PAGE_SIZE = 20;
+
+const CareerApplications = () => {
+  const { showToast } = useToast();
+
+  const [status, setStatus] = useState<CareerApplicationStatus | "all">("all");
+  const [jobFilter, setJobFilter] = useState("all");
+  const [order, setOrder] = useState<"desc" | "asc">("desc");
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const [result, setResult] = useState<CareerListResult<CareerApplication> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [jobs, setJobs] = useState<CareerJob[]>([]);
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<CareerApplicationDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState("");
+  const [nextStatus, setNextStatus] = useState<CareerApplicationStatus | "">("");
+  const [statusBusy, setStatusBusy] = useState(false);
+  const [noteText, setNoteText] = useState("");
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [downloadingId, setDownloadingId] = useState("");
+
+  /* Jobs dropdown ke liye — Open Application filter ke saath. */
+  useEffect(() => {
+    let cancelled = false;
+    listCareerJobs({ limit: 100, sortBy: "createdAt", order: "desc" })
+      .then((data) => {
+        if (!cancelled) setJobs(data.items);
+      })
+      .catch(() => {
+        if (!cancelled) setJobs([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const request = async () => {
+      try {
+        const data = await listCareerApplications({
+          status,
+          jobId: jobFilter,
+          search,
+          order,
+          page,
+          limit: PAGE_SIZE,
+        });
+        if (cancelled) return;
+        setResult(data);
+        setError("");
+      } catch (loadError) {
+        if (cancelled) return;
+        setError(getApiErrorMessage(loadError, "Could not load applications."));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    void request();
+    return () => {
+      cancelled = true;
+    };
+  }, [status, jobFilter, search, order, page, reloadKey]);
+
+  const refresh = () => {
+    setLoading(true);
+    setReloadKey((value) => value + 1);
+  };
+
+  const applications = result?.items ?? [];
+
+  const submitSearch = (event: FormEvent) => {
+    event.preventDefault();
+    setLoading(true);
+    setPage(1);
+    setSearch(searchInput.trim());
+  };
+
+  const resetDetail = () => {
+    setDetail(null);
+    setDetailError("");
+    setNextStatus("");
+    setNoteText("");
+  };
+
+  const openApplication = async (application: CareerApplication) => {
+    setSelectedId(application.id);
+    resetDetail();
+    setDetailLoading(true);
+    try {
+      const data = await getCareerApplication(application.id);
+      setDetail(data);
+    } catch (loadError) {
+      setDetailError(getApiErrorMessage(loadError, "Could not load this application."));
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const closeDrawer = () => {
+    setSelectedId(null);
+    resetDetail();
+  };
+
+  const changeApplicationStatus = async () => {
+    if (!detail || !nextStatus) return;
+    setStatusBusy(true);
+    try {
+      const updated = await updateCareerApplicationStatus(detail.id, nextStatus);
+      setDetail(updated);
+      setNextStatus("");
+      showToast(`Status changed to ${APPLICATION_STATUS_META[nextStatus].label}`, "success");
+      setReloadKey((value) => value + 1);
+    } catch (updateError) {
+      showToast(
+        getApiErrorMessage(updateError, "Could not change the application status."),
+        "error"
+      );
+    } finally {
+      setStatusBusy(false);
+    }
+  };
+
+  const addNote = async () => {
+    if (!detail || !noteText.trim() || noteBusy) return;
+    setNoteBusy(true);
+    try {
+      const updated = await addCareerApplicationNote(detail.id, noteText.trim());
+      setDetail(updated);
+      setNoteText("");
+      showToast("Internal note added", "success");
+    } catch (saveError) {
+      showToast(getApiErrorMessage(saveError, "Could not add the note."), "error");
+    } finally {
+      setNoteBusy(false);
+    }
+  };
+
+  const downloadResume = async (applicationId: string, resume: CareerResume | null) => {
+    if (!resume) {
+      showToast("No resume is attached to this application.", "error");
+      return;
+    }
+    setDownloadingId(applicationId);
+    try {
+      await downloadCareerResume(applicationId, resume.originalName || undefined);
+    } catch (downloadError) {
+      showToast(getApiErrorMessage(downloadError, "Could not download the resume."), "error");
+    } finally {
+      setDownloadingId("");
+    }
+  };
+
+  const allowedNext = detail ? APPLICATION_TRANSITIONS[detail.status] ?? [] : [];
+
+  return (
+    <AdminLayout>
+      <PageHeader
+        icon={FileText}
+        title="Careers — Applications"
+        subtitle="Candidate applications from the public careers page. Open a row to see details, change status and add internal notes."
+        onRefresh={refresh}
+        refreshing={loading}
+      />
+
+      <TableCard>
+        <div className="border-b border-slate-100 bg-slate-50/60 px-4 py-3.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterSelect
+              label="Filter by status"
+              value={status}
+              onChange={(value) => {
+                setLoading(true);
+                setPage(1);
+                setStatus(value as CareerApplicationStatus | "all");
+              }}
+              options={[
+                { value: "all", label: "All statuses" },
+                ...APPLICATION_STATUSES.map((value) => ({
+                  value,
+                  label: APPLICATION_STATUS_META[value].label,
+                })),
+              ]}
+              compact
+            />
+            <FilterSelect
+              label="Filter by job"
+              value={jobFilter}
+              onChange={(value) => {
+                setLoading(true);
+                setPage(1);
+                setJobFilter(value);
+              }}
+              options={[
+                { value: "all", label: "All jobs" },
+                { value: "open", label: "Open application" },
+                ...jobs.map((job) => ({
+                  value: job.id,
+                  label: `${job.title} (${JOB_STATUS_META[job.status].label})`,
+                })),
+              ]}
+              compact
+            />
+            <FilterSelect
+              label="Sort by date"
+              value={order}
+              onChange={(value) => {
+                setLoading(true);
+                setPage(1);
+                setOrder(value === "asc" ? "asc" : "desc");
+              }}
+              options={[
+                { value: "desc", label: "Newest first" },
+                { value: "asc", label: "Oldest first" },
+              ]}
+              compact
+            />
+
+            <form onSubmit={submitSearch} className="flex items-center gap-2 sm:ml-auto">
+              <div className="relative">
+                <Search
+                  size={13}
+                  className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-slate-400"
+                />
+                <input
+                  value={searchInput}
+                  onChange={(event) => setSearchInput(event.target.value)}
+                  placeholder="Name, email or phone"
+                  className="w-56 rounded-lg border border-slate-200 py-1.5 pr-2.5 pl-8 text-xs text-slate-800 outline-none focus:border-[rgb(6,106,156)]"
+                />
+              </div>
+              <button
+                type="submit"
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-[rgb(6,106,156)] hover:text-[rgb(6,106,156)]"
+              >
+                Search
+              </button>
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoading(true);
+                    setSearch("");
+                    setSearchInput("");
+                    setPage(1);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700"
+                >
+                  <X size={12} /> Clear
+                </button>
+              )}
+            </form>
+          </div>
+        </div>
+
+        {loading ? (
+          <TableSkeleton rows={5} />
+        ) : error ? (
+          <TableError message={error} onRetry={refresh} />
+        ) : applications.length === 0 ? (
+          <TableEmpty
+            icon={Inbox}
+            title="No applications found"
+            description="Applications from the public careers page will appear here."
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[980px] text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/60">
+                  <Th>Candidate</Th>
+                  <Th>Job</Th>
+                  <Th>Phone</Th>
+                  <Th>Applied</Th>
+                  <Th>Status</Th>
+                  <Th right>Actions</Th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {applications.map((application) => (
+                  <tr key={application.id} className="align-top transition hover:bg-slate-50/70">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
+                          style={{ background: BRAND }}
+                          aria-hidden
+                        >
+                          {initialsOf(application.fullName)}
+                        </span>
+                        <span className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => void openApplication(application)}
+                            className="block max-w-[14rem] truncate text-left font-semibold text-slate-800 hover:text-[rgb(6,106,156)] hover:underline"
+                          >
+                            {application.fullName || "Unnamed candidate"}
+                          </button>
+                          <span className="block max-w-[14rem] truncate text-[11px] text-slate-400">
+                            {application.email}
+                          </span>
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">
+                      <span className="block max-w-[14rem] truncate">
+                        {application.jobTitleSnapshot}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-slate-600">
+                      <a href={`tel:${application.phone}`} className="hover:underline">
+                        {application.phone || "—"}
+                      </a>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-xs text-slate-500">
+                      {dateTime(application.createdAt)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ${APPLICATION_STATUS_META[application.status].badge}`}
+                      >
+                        {APPLICATION_STATUS_META[application.status].label}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void openApplication(application)}
+                          className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-[rgb(6,106,156)] hover:text-[rgb(6,106,156)]"
+                        >
+                          View
+                        </button>
+                        {application.resume && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void downloadResume(application.id, application.resume)
+                            }
+                            disabled={downloadingId === application.id}
+                            title="Download resume"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-[rgb(6,106,156)] hover:text-[rgb(6,106,156)] disabled:opacity-50"
+                          >
+                            <Download size={12} />
+                            {downloadingId === application.id ? "Saving…" : "Resume"}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {result && !loading && !error && result.total > 0 && (
+          <Pagination
+            page={result.page}
+            totalPages={result.totalPages}
+            total={result.total}
+            pageSize={result.limit}
+            onPage={(next) => {
+              setLoading(true);
+              setPage(next);
+            }}
+            disabled={loading}
+            itemLabel="applications"
+          />
+        )}
+      </TableCard>
+
+      {/* Detail drawer */}
+      {selectedId && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-slate-900/30"
+          onClick={closeDrawer}
+        >
+          <aside
+            className="h-full w-full max-w-xl overflow-y-auto bg-white p-5 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                Job application
+              </p>
+              <button
+                type="button"
+                onClick={closeDrawer}
+                aria-label="Close"
+                className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            {detailLoading ? (
+              <p className="px-1 py-12 text-center text-sm text-slate-400">
+                Loading application…
+              </p>
+            ) : detailError ? (
+              <p className="mt-4 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                {detailError}
+              </p>
+            ) : detail ? (
+              <>
+                <div className="mt-1 flex items-start gap-3">
+                  <span
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
+                    style={{ background: BRAND }}
+                    aria-hidden
+                  >
+                    {initialsOf(detail.fullName)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate text-lg font-bold text-slate-900">
+                      {detail.fullName || "Unnamed candidate"}
+                    </h2>
+                    <p className="text-xs text-slate-400">
+                      {detail.jobTitleSnapshot} · {dateTime(detail.createdAt)}
+                    </p>
+                    <span
+                      className={`mt-2 inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${APPLICATION_STATUS_META[detail.status].badge}`}
+                    >
+                      {APPLICATION_STATUS_META[detail.status].label}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-4 space-y-2 text-sm">
+                  <a
+                    href={`mailto:${detail.email}`}
+                    className="flex items-center gap-2 break-all text-slate-700 hover:text-[rgb(6,106,156)]"
+                  >
+                    <Mail size={14} className="shrink-0 text-slate-400" />
+                    {detail.email || "—"}
+                  </a>
+                  <a
+                    href={`tel:${detail.phone}`}
+                    className="flex items-center gap-2 text-slate-700 hover:text-[rgb(6,106,156)]"
+                  >
+                    <Phone size={14} className="text-slate-400" />
+                    {detail.phone || "—"}
+                  </a>
+                  <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                    <span>
+                      Gender: <span className="font-medium text-slate-700">{detail.gender || "—"}</span>
+                    </span>
+                    <span>
+                      Experience:{" "}
+                      <span className="font-medium text-slate-700">{detail.experience || "—"}</span>
+                    </span>
+                  </p>
+                </div>
+
+                {detail.about && (
+                  <section className="mt-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                      About the candidate
+                    </p>
+                    <p className="mt-1 text-sm whitespace-pre-line text-slate-700">{detail.about}</p>
+                  </section>
+                )}
+
+                <section className="mt-4 rounded-xl border border-slate-200 p-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[rgba(6,106,156,0.08)] text-[rgb(6,106,156)]">
+                        <FileText size={16} />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-800">
+                          {detail.resume?.originalName || "No resume attached"}
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          {detail.resume
+                            ? `${detail.resume.extension.toUpperCase() || "FILE"} · ${fileSize(detail.resume.size)} · ${dateTime(detail.resume.uploadedAt)}`
+                            : "Resume metadata is missing."}
+                        </p>
+                      </div>
+                    </div>
+                    {detail.resume && (
+                      <button
+                        type="button"
+                        onClick={() => void downloadResume(detail.id, detail.resume)}
+                        disabled={downloadingId === detail.id}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-[rgb(6,106,156)] hover:text-[rgb(6,106,156)] disabled:opacity-50"
+                      >
+                        <Download size={13} />
+                        {downloadingId === detail.id ? "Downloading…" : "Download"}
+                      </button>
+                    )}
+                  </div>
+                </section>
+
+                <section className="mt-4 rounded-xl border border-slate-200 p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                    Update status
+                  </p>
+                  {allowedNext.length === 0 ? (
+                    <p className="mt-1.5 text-xs text-slate-500">
+                      {detail.status === "hired"
+                        ? "This candidate is hired. No further status change is allowed."
+                        : "No further status change is allowed from this status."}
+                    </p>
+                  ) : (
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <select
+                        value={nextStatus}
+                        onChange={(event) =>
+                          setNextStatus(event.target.value as CareerApplicationStatus | "")
+                        }
+                        disabled={statusBusy}
+                        aria-label="Next status"
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-[rgb(6,106,156)] disabled:opacity-60"
+                      >
+                        <option value="">Select next status</option>
+                        {allowedNext.map((value) => (
+                          <option key={value} value={value}>
+                            {APPLICATION_STATUS_META[value].label}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => void changeApplicationStatus()}
+                        disabled={!nextStatus || statusBusy}
+                        className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+                        style={{ background: BRAND }}
+                      >
+                        {statusBusy ? "Saving…" : "Update status"}
+                      </button>
+                    </div>
+                  )}
+                </section>
+
+                <section className="mt-4">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                    Status history
+                  </p>
+                  {detail.statusHistory.length === 0 ? (
+                    <p className="mt-1.5 text-xs text-slate-400">No status changes yet.</p>
+                  ) : (
+                    <ol className="mt-2 space-y-2">
+                      {detail.statusHistory.map((entry, index) => (
+                        <li
+                          key={`${entry.changedAt ?? "entry"}-${index}`}
+                          className="rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2 text-xs"
+                        >
+                          <p className="font-semibold text-slate-700">
+                            {APPLICATION_STATUS_META[entry.oldStatus].label} →{" "}
+                            {APPLICATION_STATUS_META[entry.newStatus].label}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-400">
+                            {entry.changedByName || "Admin"} · {dateTime(entry.changedAt)}
+                          </p>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+
+                <section className="mt-4 pb-2">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                    Internal notes
+                  </p>
+                  {detail.internalNotes.length === 0 ? (
+                    <p className="mt-1.5 text-xs text-slate-400">No internal notes yet.</p>
+                  ) : (
+                    <ul className="mt-2 space-y-2">
+                      {detail.internalNotes.map((note, index) => (
+                        <li
+                          key={`${note.addedAt ?? "note"}-${index}`}
+                          className="rounded-xl border border-amber-100 bg-amber-50/60 px-3 py-2 text-sm"
+                        >
+                          <p className="whitespace-pre-line text-slate-700">{note.note}</p>
+                          <p className="mt-1 text-[11px] text-slate-400">
+                            {note.addedByName || "Admin"} · {dateTime(note.addedAt)}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="mt-2">
+                    <textarea
+                      value={noteText}
+                      onChange={(event) => setNoteText(event.target.value)}
+                      rows={3}
+                      maxLength={1000}
+                      placeholder="Add an internal note (not visible to the candidate)"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 outline-none focus:border-[rgb(6,106,156)] focus:ring-2 focus:ring-[rgba(6,106,156,0.2)]"
+                    />
+                    <div className="mt-1.5 flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-slate-400">{noteText.length}/1000</span>
+                      <button
+                        type="button"
+                        onClick={() => void addNote()}
+                        disabled={!noteText.trim() || noteBusy}
+                        className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+                        style={{ background: BRAND }}
+                      >
+                        {noteBusy ? "Saving…" : "Add note"}
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              </>
+            ) : null}
+          </aside>
+        </div>
+      )}
+    </AdminLayout>
+  );
+};
+
+export default CareerApplications;
