@@ -57,6 +57,7 @@ export const APPLICATION_TRANSITIONS: Record<
 export interface CareerJob {
   id: string;
   title: string;
+  applyUrl: string;
   department: string;
   location: string;
   employmentType: string;
@@ -198,6 +199,7 @@ const toJob = (value: unknown): CareerJob => {
   return {
     id: asText(item.id ?? item._id),
     title: asText(item.title),
+    applyUrl: asText(item.applyUrl),
     department: asText(item.department),
     location: asText(item.location),
     employmentType: asText(item.employmentType) || "Full-time",
