@@ -29,7 +29,6 @@ import {
   CAREER_JOB_STATUSES,
   EMPLOYMENT_TYPES,
   createCareerJob,
-  genderPreferenceLabel,
   listCareerJobs,
   updateCareerJob,
   updateCareerJobStatus,
@@ -37,7 +36,7 @@ import {
   type CareerJobStatus,
   type CareerListResult,
 } from "../../api/careers";
-import { BRAND, JOB_STATUS_META, salaryLabel } from "./careerUi";
+import { BRAND, JOB_STATUS_META } from "./careerUi";
 import CareerJobFormModal, {
   type CareerJobFormValues,
 } from "./components/CareerJobFormModal";
@@ -369,7 +368,7 @@ const CareerJobs = () => {
           <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
             {jobs.map((job) => {
               const extraRequirements = Math.max(0, job.requirements.length - 4);
-              const salaryText = salaryLabel(job);
+              const salaryText = job.salaryLabel;
               return (
               <article
                 key={job.id}
@@ -401,9 +400,9 @@ const CareerJobs = () => {
                   <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(6,106,156,0.08)] px-2 py-0.5 font-semibold text-[rgb(6,106,156)]">
                     <Briefcase size={11} /> {job.employmentType}
                   </span>
-                  {job.genderPreference && (
+                  {job.genderPreferenceLabel && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(38,174,144,0.1)] px-2 py-0.5 font-semibold text-[rgb(24,130,108)]">
-                      <Users size={11} /> {genderPreferenceLabel(job.genderPreference)}
+                      <Users size={11} /> {job.genderPreferenceLabel}
                     </span>
                   )}
                   {salaryText && (
