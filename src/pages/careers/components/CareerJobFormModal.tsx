@@ -5,6 +5,7 @@ import {
   EMPLOYMENT_TYPES,
   GENDER_PREFERENCES,
   GENDER_PREFERENCE_LABELS,
+  genderPreferenceValue,
   type CareerJob,
   type CareerJobPayload,
   type CareerJobStatus,
@@ -62,7 +63,7 @@ const CareerJobFormModal = ({
     job?.employmentType ?? "Full-time"
   );
   const [genderPreference, setGenderPreference] = useState<string>(
-    job?.genderPreference ?? ""
+    genderPreferenceValue(job?.genderPreferenceLabel)
   );
   const [experience, setExperience] = useState(job?.experience ?? "");
   const [salaryNegotiable, setSalaryNegotiable] = useState(job?.salaryNegotiable ?? false);
