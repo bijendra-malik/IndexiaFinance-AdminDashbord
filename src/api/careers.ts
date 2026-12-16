@@ -26,8 +26,9 @@ export const GENDER_PREFERENCE_LABELS: Record<string, string> = {
   Other: "Other",
 };
 
-export const genderPreferenceLabel = (value?: string | null): string =>
-  (value && GENDER_PREFERENCE_LABELS[value]) || value || "";
+/** Label ("Both", "Male", ...) back to the value the API accepts ("Any", "Male", ...). */
+export const genderPreferenceValue = (label?: string | null): string =>
+  GENDER_PREFERENCES.find((value) => GENDER_PREFERENCE_LABELS[value] === label) ?? "";
 
 export const APPLICATION_STATUSES = [
   "new",
@@ -63,8 +64,9 @@ export interface CareerJob {
   salaryMin: number | null;
   salaryMax: number | null;
   salaryNegotiable: boolean;
+  salaryLabel: string;
   educationQualification: string;
-  genderPreference: string;
+  genderPreferenceLabel: string;
   description: string;
   requirements: string[];
   skills: string[];
@@ -203,8 +205,9 @@ const toJob = (value: unknown): CareerJob => {
     salaryMin: asNullableNumber(item.salaryMin),
     salaryMax: asNullableNumber(item.salaryMax),
     salaryNegotiable: item.salaryNegotiable === true,
+    salaryLabel: asText(item.salaryLabel),
     educationQualification: asText(item.educationQualification),
-    genderPreference: asText(item.genderPreference) || "Any",
+    genderPreferenceLabel: asText(item.genderPreferenceLabel),
     description: asText(item.description),
     requirements: asStringList(item.requirements),
     skills: asStringList(item.skills),
