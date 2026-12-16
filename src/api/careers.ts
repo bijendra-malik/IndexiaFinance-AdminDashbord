@@ -17,7 +17,17 @@ export type CareerJobStatusFilter = CareerJobStatus | "all";
 export const EMPLOYMENT_TYPES = ["Full-time", "Part-time", "Contract", "Internship"] as const;
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
 
-export const GENDER_PREFERENCES = ["Any", "Male", "Female"] as const;
+export const GENDER_PREFERENCES = ["Male", "Female", "Any", "Other"] as const;
+
+export const GENDER_PREFERENCE_LABELS: Record<string, string> = {
+  Any: "Both",
+  Male: "Male",
+  Female: "Female",
+  Other: "Other",
+};
+
+export const genderPreferenceLabel = (value?: string | null): string =>
+  (value && GENDER_PREFERENCE_LABELS[value]) || value || "";
 
 export const APPLICATION_STATUSES = [
   "new",
@@ -46,7 +56,6 @@ export const APPLICATION_TRANSITIONS: Record<
 export interface CareerJob {
   id: string;
   title: string;
-  slug: string;
   department: string;
   location: string;
   employmentType: string;
@@ -55,8 +64,6 @@ export interface CareerJob {
   description: string;
   requirements: string[];
   skills: string[];
-  openings: number;
-  applicationDeadline: string | null;
   createdAt: string | null;
   status: CareerJobStatus;
   sortOrder: number;
@@ -65,7 +72,6 @@ export interface CareerJob {
 /** Fields sent on create and update. Status has its own endpoint on update. */
 export interface CareerJobPayload {
   title: string;
-  slug?: string;
   department: string;
   location: string;
   employmentType: string;
@@ -74,8 +80,6 @@ export interface CareerJobPayload {
   description: string;
   requirements: string[];
   skills: string[];
-  openings: number;
-  applicationDeadline: string | null;
   sortOrder: number;
 }
 
@@ -89,6 +93,9 @@ export interface CareerResume {
 export interface CareerApplication {
   id: string;
   jobTitleSnapshot: string;
+  jobType: string;
+  jobDepartment: string;
+  jobLocation: string;
   fullName: string;
   email: string;
   phone: string;
@@ -178,7 +185,6 @@ const toJob = (value: unknown): CareerJob => {
   return {
     id: asText(item.id ?? item._id),
     title: asText(item.title),
-    slug: asText(item.slug),
     department: asText(item.department),
     location: asText(item.location),
     employmentType: asText(item.employmentType) || "Full-time",
@@ -187,8 +193,6 @@ const toJob = (value: unknown): CareerJob => {
     description: asText(item.description),
     requirements: asStringList(item.requirements),
     skills: asStringList(item.skills),
-    openings: asNumber(item.openings),
-    applicationDeadline: asNullableText(item.applicationDeadline),
     createdAt: asNullableText(item.createdAt),
     status: asJobStatus(item.status),
     sortOrder: asNumber(item.sortOrder),
@@ -214,6 +218,9 @@ const toApplication = (value: unknown): CareerApplication => {
   return {
     id: asText(item.id ?? item._id),
     jobTitleSnapshot: asText(item.jobTitleSnapshot) || "Open Application",
+    jobType: asText(item.jobEmploymentType),
+    jobDepartment: asText(item.jobDepartment),
+    jobLocation: asText(item.jobLocation),
     fullName: asText(item.fullName),
     email: asText(item.email),
     phone: asText(item.phone),
@@ -280,11 +287,8 @@ const cleanJobPayload = (
     description: payload.description.trim(),
     requirements: payload.requirements,
     skills: payload.skills,
-    openings: payload.openings,
-    applicationDeadline: payload.applicationDeadline,
     sortOrder: payload.sortOrder,
   };
-  if (payload.slug?.trim()) body.slug = payload.slug.trim();
   if (payload.status) body.status = payload.status;
   return body;
 };
