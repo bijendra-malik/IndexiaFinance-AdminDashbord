@@ -11,6 +11,7 @@ import {
   Search,
   Users,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import PageHeader from "../../components/common/PageHeader";
@@ -53,6 +54,61 @@ dikhte hain. Jobs delete nahi hote — archive karne par list se hat jaate hain.
 
 const PAGE_SIZE = 20;
 
+type JobCounts = { total: number; published: number; draft: number; closed: number };
+
+/* Stat cards — click karke status filter lagta hai. */
+const STAT_CARDS: {
+  status: CareerJobStatus | "all";
+  countKey: keyof JobCounts;
+  label: string;
+  icon: LucideIcon;
+  bgClass: string;
+  iconClass: string;
+  labelClass: string;
+  subtext: string;
+}[] = [
+  {
+    status: "all",
+    countKey: "total",
+    label: "Total jobs",
+    icon: Briefcase,
+    bgClass: "bg-sky-50",
+    iconClass: "text-sky-600",
+    labelClass: "text-sky-700",
+    subtext: "All jobs, including archived",
+  },
+  {
+    status: "published",
+    countKey: "published",
+    label: "Published",
+    icon: CheckCircle2,
+    bgClass: "bg-emerald-50",
+    iconClass: "text-emerald-600",
+    labelClass: "text-emerald-700",
+    subtext: "Visible on the website",
+  },
+  {
+    status: "draft",
+    countKey: "draft",
+    label: "Draft",
+    icon: Pencil,
+    bgClass: "bg-indigo-50",
+    iconClass: "text-indigo-600",
+    labelClass: "text-indigo-700",
+    subtext: "Not published yet",
+  },
+  {
+    status: "closed",
+    countKey: "closed",
+    label: "Closed",
+    icon: CircleSlash,
+    bgClass: "bg-amber-50",
+    iconClass: "text-amber-600",
+    labelClass: "text-amber-700",
+    subtext: "No new applications",
+  },
+];
+
 const CareerJobs = () => {
   const { showToast } = useToast();
 
@@ -67,12 +123,7 @@ const CareerJobs = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [counts, setCounts] = useState<{
-    total: number;
-    published: number;
-    draft: number;
-    closed: number;
-  } | null>(null);
+  const [counts, setCounts] = useState<JobCounts | null>(null);
   const [countsKey, setCountsKey] = useState(0);
 
   const [modal, setModal] = useState<{ mode: "create" | "edit"; job?: CareerJob } | null>(
@@ -228,52 +279,21 @@ const CareerJobs = () => {
         }
       />
 
-      {/* Stat cards — click karke status filter lagta hai. */}
       <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Total jobs"
-          value={counts ? counts.total : "—"}
-          icon={Briefcase}
-          bgClass="bg-sky-50"
-          iconClass="text-sky-600"
-          labelClass="text-sky-700"
-          subtext="All jobs, including archived"
-          active={status === "all"}
-          onClick={() => changeStatusFilter("all")}
-        />
-        <StatCard
-          label="Published"
-          value={counts ? counts.published : "—"}
-          icon={CheckCircle2}
-          bgClass="bg-emerald-50"
-          iconClass="text-emerald-600"
-          labelClass="text-emerald-700"
-          subtext="Visible on the website"
-          active={status === "published"}
-          onClick={() => changeStatusFilter("published")}
-        />
-        <StatCard
-          label="Draft"
-          value={counts ? counts.draft : "—"}
-          icon={Pencil}
-          bgClass="bg-indigo-50"
-          iconClass="text-indigo-600"
-          labelClass="text-indigo-700"
-          subtext="Not published yet"
-          active={status === "draft"}
-          onClick={() => changeStatusFilter("draft")}
-        />
-        <StatCard
-          label="Closed"
-          value={counts ? counts.closed : "—"}
-          icon={CircleSlash}
-          bgClass="bg-amber-50"
-          iconClass="text-amber-600"
-          labelClass="text-amber-700"
-          subtext="No new applications"
-          active={status === "closed"}
-          onClick={() => changeStatusFilter("closed")}
-        />
+        {STAT_CARDS.map(({ status: cardStatus, countKey, label, icon, bgClass, iconClass, labelClass, subtext }) => (
+          <StatCard
+            key={cardStatus}
+            label={label}
+            value={counts ? counts[countKey] : "—"}
+            icon={icon}
+            bgClass={bgClass}
+            iconClass={iconClass}
+            labelClass={labelClass}
+            subtext={subtext}
+            active={status === cardStatus}
+            onClick={() => changeStatusFilter(cardStatus)}
+          />
+        ))}
       </div>
 
       <TableCard>
@@ -368,7 +388,6 @@ const CareerJobs = () => {
           <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
             {jobs.map((job) => {
               const extraRequirements = Math.max(0, job.requirements.length - 4);
-              const salaryText = job.salaryLabel;
               return (
               <article
                 key={job.id}
@@ -405,9 +424,9 @@ const CareerJobs = () => {
                       <Users size={11} /> {job.genderPreferenceLabel}
                     </span>
                   )}
-                  {salaryText && (
+                  {job.salaryLabel && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">
-                      <IndianRupee size={11} /> {salaryText}
+                      <IndianRupee size={11} /> {job.salaryLabel}
                     </span>
                   )}
                   {job.educationQualification && (
