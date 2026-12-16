@@ -11,6 +11,22 @@ show the same words and colours.
 
 export const BRAND = "linear-gradient(135deg, rgb(6,106,156), rgb(38,174,144))";
 
+/** Readable salary line for a job. Empty when the job has no salary info. */
+export const salaryLabel = (job: {
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryNegotiable: boolean;
+}): string => {
+  if (job.salaryNegotiable) return "Depends on experience & qualification";
+  const money = (value: number) => `₹${value.toLocaleString("en-IN")}`;
+  if (job.salaryMin !== null && job.salaryMax !== null) {
+    return `${money(job.salaryMin)} – ${money(job.salaryMax)} / month`;
+  }
+  if (job.salaryMin !== null) return `From ${money(job.salaryMin)} / month`;
+  if (job.salaryMax !== null) return `Up to ${money(job.salaryMax)} / month`;
+  return "";
+};
+
 export const JOB_STATUS_META: Record<CareerJobStatus, { label: string; badge: string }> = {
   draft: { label: "Draft", badge: "bg-slate-100 text-slate-600 ring-slate-200" },
   published: { label: "Published", badge: "bg-emerald-50 text-emerald-700 ring-emerald-200" },

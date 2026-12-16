@@ -65,6 +65,16 @@ const CareerJobFormModal = ({
     job?.genderPreference ?? ""
   );
   const [experience, setExperience] = useState(job?.experience ?? "");
+  const [salaryNegotiable, setSalaryNegotiable] = useState(job?.salaryNegotiable ?? false);
+  const [salaryMin, setSalaryMin] = useState(
+    job?.salaryMin != null ? String(job.salaryMin) : ""
+  );
+  const [salaryMax, setSalaryMax] = useState(
+    job?.salaryMax != null ? String(job.salaryMax) : ""
+  );
+  const [educationQualification, setEducationQualification] = useState(
+    job?.educationQualification ?? ""
+  );
   const [sortOrder, setSortOrder] = useState(String(job?.sortOrder ?? 0));
   const [status, setStatus] = useState<CareerJobStatus>(job?.status ?? "draft");
   const [description, setDescription] = useState(job?.description ?? "");
@@ -90,6 +100,18 @@ const CareerJobFormModal = ({
       next.sortOrder = "Sort order must be a whole number.";
     }
 
+    const parseSalary = (raw: string): number | null =>
+      raw.trim() === "" ? null : Number(raw);
+    const minValue = salaryNegotiable ? null : parseSalary(salaryMin);
+    const maxValue = salaryNegotiable ? null : parseSalary(salaryMax);
+    const salaryOk = (value: number | null) =>
+      value === null || (Number.isInteger(value) && value >= 0);
+    if (!salaryOk(minValue)) next.salaryMin = "Minimum salary must be a whole number, 0 or more.";
+    if (!salaryOk(maxValue)) next.salaryMax = "Maximum salary must be a whole number, 0 or more.";
+    else if (minValue !== null && salaryOk(minValue) && maxValue !== null && maxValue < minValue) {
+      next.salaryMax = "Maximum salary must be at least the minimum salary.";
+    }
+
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
@@ -99,6 +121,10 @@ const CareerJobFormModal = ({
       location: location.trim(),
       employmentType,
       experience: experience.trim(),
+      salaryMin: minValue,
+      salaryMax: maxValue,
+      salaryNegotiable,
+      educationQualification: educationQualification.trim(),
       genderPreference,
       description: description.trim(),
       requirements: splitList(requirementsText),
@@ -250,6 +276,86 @@ const CareerJobFormModal = ({
                 maxLength={120}
                 className={INPUT_CLASS}
               />
+            </div>
+
+            <div>
+              <label className={LABEL_CLASS} htmlFor="career-job-education">
+                Education qualification
+              </label>
+              <input
+                id="career-job-education"
+                value={educationQualification}
+                onChange={(event) => setEducationQualification(event.target.value)}
+                placeholder="Graduate / Post Graduate"
+                maxLength={150}
+                className={INPUT_CLASS}
+              />
+              <p className="mt-1 text-[11px] text-slate-400">
+                Optional. Minimum degree needed for this role.
+              </p>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className={LABEL_CLASS}>Salary range (per month)</label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-slate-400">
+                      ₹
+                    </span>
+                    <input
+                      id="career-job-salary-min"
+                      type="number"
+                      min={0}
+                      step={1000}
+                      value={salaryMin}
+                      onChange={(event) => setSalaryMin(event.target.value)}
+                      disabled={salaryNegotiable}
+                      placeholder="Minimum, e.g. 25000"
+                      aria-label="Minimum salary per month"
+                      className={`${INPUT_CLASS} pl-7 disabled:bg-slate-50 disabled:text-slate-400`}
+                    />
+                  </div>
+                  {errors.salaryMin && (
+                    <p className="mt-1 text-xs text-rose-600">{errors.salaryMin}</p>
+                  )}
+                </div>
+                <div>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-slate-400">
+                      ₹
+                    </span>
+                    <input
+                      id="career-job-salary-max"
+                      type="number"
+                      min={0}
+                      step={1000}
+                      value={salaryMax}
+                      onChange={(event) => setSalaryMax(event.target.value)}
+                      disabled={salaryNegotiable}
+                      placeholder="Maximum, e.g. 40000"
+                      aria-label="Maximum salary per month"
+                      className={`${INPUT_CLASS} pl-7 disabled:bg-slate-50 disabled:text-slate-400`}
+                    />
+                  </div>
+                  {errors.salaryMax && (
+                    <p className="mt-1 text-xs text-rose-600">{errors.salaryMax}</p>
+                  )}
+                </div>
+              </div>
+              <label className="mt-2.5 inline-flex items-center gap-2 text-xs font-medium text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={salaryNegotiable}
+                  onChange={(event) => setSalaryNegotiable(event.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 accent-[rgb(6,106,156)]"
+                />
+                Negotiable — depends on current salary, experience and qualification
+              </label>
+              <p className="mt-1 text-[11px] text-slate-400">
+                Fill min / max for a fixed range. Tick the box when the salary is decided per
+                candidate. Leave both empty if salary is not decided yet.
+              </p>
             </div>
 
             <div>
