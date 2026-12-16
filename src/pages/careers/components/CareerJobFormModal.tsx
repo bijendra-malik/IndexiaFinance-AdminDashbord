@@ -4,6 +4,7 @@ import {
   CAREER_JOB_STATUSES,
   EMPLOYMENT_TYPES,
   GENDER_PREFERENCES,
+  GENDER_PREFERENCE_LABELS,
   type CareerJob,
   type CareerJobPayload,
   type CareerJobStatus,
@@ -25,8 +26,6 @@ const LABEL_CLASS = "mb-1 block text-xs font-semibold text-slate-600";
 const INPUT_CLASS =
   "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-[rgb(6,106,156)] focus:ring-2 focus:ring-[rgba(6,106,156,0.2)]";
 
-const SLUG_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9 -]{0,119}$/;
-
 const splitList = (value: string): string[] => {
   const seen = new Set<string>();
   const out: string[] = [];
@@ -39,16 +38,6 @@ const splitList = (value: string): string[] => {
     out.push(item);
   });
   return out;
-};
-
-/** ISO timestamp → `YYYY-MM-DD` in local time for the date input. */
-const toDateInput = (value?: string | null): string => {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
 };
 
 const CareerJobFormModal = ({
@@ -67,18 +56,15 @@ const CareerJobFormModal = ({
   const isEdit = mode === "edit";
 
   const [title, setTitle] = useState(job?.title ?? "");
-  const [slug, setSlug] = useState(job?.slug ?? "");
   const [department, setDepartment] = useState(job?.department ?? "");
   const [location, setLocation] = useState(job?.location ?? "");
   const [employmentType, setEmploymentType] = useState<string>(
     job?.employmentType ?? "Full-time"
   );
   const [genderPreference, setGenderPreference] = useState<string>(
-    job?.genderPreference ?? "Any"
+    job?.genderPreference ?? ""
   );
   const [experience, setExperience] = useState(job?.experience ?? "");
-  const [openings, setOpenings] = useState(String(job?.openings ?? 1));
-  const [deadline, setDeadline] = useState(toDateInput(job?.applicationDeadline));
   const [sortOrder, setSortOrder] = useState(String(job?.sortOrder ?? 0));
   const [status, setStatus] = useState<CareerJobStatus>(job?.status ?? "draft");
   const [description, setDescription] = useState(job?.description ?? "");
@@ -94,31 +80,14 @@ const CareerJobFormModal = ({
 
     const next: Record<string, string> = {};
     if (title.trim().length < 2) next.title = "Title must be at least 2 characters.";
-    if (slug.trim() && !SLUG_PATTERN.test(slug.trim())) {
-      next.slug = "Use letters, numbers, spaces and hyphens only.";
-    }
     if (!department.trim()) next.department = "Department is required.";
     if (!location.trim()) next.location = "Location is required.";
     if (!description.trim()) next.description = "Job description is required.";
-
-    const openingCount = Number(openings);
-    if (openings.trim() === "" || !Number.isInteger(openingCount) || openingCount < 0 || openingCount > 10000) {
-      next.openings = "Use a whole number between 0 and 10000.";
-    }
+    if (!genderPreference) next.genderPreference = "Gender preference is required.";
 
     const sortValue = Number(sortOrder);
     if (sortOrder.trim() === "" || !Number.isInteger(sortValue)) {
       next.sortOrder = "Sort order must be a whole number.";
-    }
-
-    let deadlineIso: string | null = null;
-    if (deadline) {
-      const parsed = new Date(`${deadline}T23:59:59`);
-      if (Number.isNaN(parsed.getTime())) {
-        next.deadline = "Enter a valid date.";
-      } else {
-        deadlineIso = parsed.toISOString();
-      }
     }
 
     setErrors(next);
@@ -126,7 +95,6 @@ const CareerJobFormModal = ({
 
     onSubmit({
       title: title.trim(),
-      slug: slug.trim() || undefined,
       department: department.trim(),
       location: location.trim(),
       employmentType,
@@ -135,8 +103,6 @@ const CareerJobFormModal = ({
       description: description.trim(),
       requirements: splitList(requirementsText),
       skills: splitList(skillsText),
-      openings: openingCount,
-      applicationDeadline: deadlineIso,
       sortOrder: sortValue,
       ...(isEdit ? {} : { status }),
     });
@@ -198,27 +164,6 @@ const CareerJobFormModal = ({
             </div>
 
             <div>
-              <label className={LABEL_CLASS} htmlFor="career-job-slug">
-                Public link slug <span className="font-normal text-slate-400">(optional)</span>
-              </label>
-              <input
-                id="career-job-slug"
-                value={slug}
-                onChange={(event) => setSlug(event.target.value)}
-                placeholder="loan-officer"
-                maxLength={120}
-                className={INPUT_CLASS}
-              />
-              {errors.slug ? (
-                <p className="mt-1 text-xs text-rose-600">{errors.slug}</p>
-              ) : (
-                <p className="mt-1 text-[11px] text-slate-400">
-                  Leave blank to build it from the title. A duplicate gets a number suffix.
-                </p>
-              )}
-            </div>
-
-            <div>
               <label className={LABEL_CLASS} htmlFor="career-job-department">
                 Department
               </label>
@@ -230,6 +175,9 @@ const CareerJobFormModal = ({
                 maxLength={120}
                 className={INPUT_CLASS}
               />
+              <p className="mt-1 text-[11px] text-slate-400">
+                Team or function, e.g. Operations, HR or Sales.
+              </p>
               {errors.department && (
                 <p className="mt-1 text-xs text-rose-600">{errors.department}</p>
               )}
@@ -278,12 +226,16 @@ const CareerJobFormModal = ({
                 onChange={(event) => setGenderPreference(event.target.value)}
                 className={INPUT_CLASS}
               >
+                <option value="">Select gender preference</option>
                 {GENDER_PREFERENCES.map((value) => (
                   <option key={value} value={value}>
-                    {value}
+                    {GENDER_PREFERENCE_LABELS[value]}
                   </option>
                 ))}
               </select>
+              {errors.genderPreference && (
+                <p className="mt-1 text-xs text-rose-600">{errors.genderPreference}</p>
+              )}
             </div>
 
             <div>
@@ -298,42 +250,6 @@ const CareerJobFormModal = ({
                 maxLength={120}
                 className={INPUT_CLASS}
               />
-            </div>
-
-            <div>
-              <label className={LABEL_CLASS} htmlFor="career-job-openings">
-                Openings
-              </label>
-              <input
-                id="career-job-openings"
-                type="number"
-                min={0}
-                max={10000}
-                value={openings}
-                onChange={(event) => setOpenings(event.target.value)}
-                className={INPUT_CLASS}
-              />
-              {errors.openings && <p className="mt-1 text-xs text-rose-600">{errors.openings}</p>}
-            </div>
-
-            <div>
-              <label className={LABEL_CLASS} htmlFor="career-job-deadline">
-                Application deadline <span className="font-normal text-slate-400">(optional)</span>
-              </label>
-              <input
-                id="career-job-deadline"
-                type="date"
-                value={deadline}
-                onChange={(event) => setDeadline(event.target.value)}
-                className={INPUT_CLASS}
-              />
-              {errors.deadline ? (
-                <p className="mt-1 text-xs text-rose-600">{errors.deadline}</p>
-              ) : (
-                <p className="mt-1 text-[11px] text-slate-400">
-                  Applications stop after this day. Blank means no deadline.
-                </p>
-              )}
             </div>
 
             <div>
