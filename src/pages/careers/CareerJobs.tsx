@@ -1,9 +1,22 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Briefcase, MapPin, Pencil, Plus, Search, Users, X } from "lucide-react";
+import {
+  Briefcase,
+  CheckCircle2,
+  CircleSlash,
+  GraduationCap,
+  IndianRupee,
+  MapPin,
+  Pencil,
+  Plus,
+  Search,
+  Users,
+  X,
+} from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import PageHeader from "../../components/common/PageHeader";
 import Pagination from "../../components/common/Pagination";
 import FilterSelect from "../../components/common/FilterSelect";
+import StatCard from "../../components/common/StatCard";
 import {
   TableCard,
   TableEmpty,
@@ -24,7 +37,7 @@ import {
   type CareerJobStatus,
   type CareerListResult,
 } from "../../api/careers";
-import { BRAND, JOB_STATUS_META } from "./careerUi";
+import { BRAND, JOB_STATUS_META, salaryLabel } from "./careerUi";
 import CareerJobFormModal, {
   type CareerJobFormValues,
 } from "./components/CareerJobFormModal";
@@ -54,6 +67,14 @@ const CareerJobs = () => {
   const [result, setResult] = useState<CareerListResult<CareerJob> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const [counts, setCounts] = useState<{
+    total: number;
+    published: number;
+    draft: number;
+    closed: number;
+  } | null>(null);
+  const [countsKey, setCountsKey] = useState(0);
 
   const [modal, setModal] = useState<{ mode: "create" | "edit"; job?: CareerJob } | null>(
     null
@@ -93,6 +114,44 @@ const CareerJobs = () => {
   const refresh = () => {
     setLoading(true);
     setReloadKey((value) => value + 1);
+    setCountsKey((value) => value + 1);
+  };
+
+  /* Stat cards ke liye har status ka total — list API limit=1 se sirf total leti hai. */
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadCounts = async () => {
+      try {
+        const [all, published, draft, closed] = await Promise.all([
+          listCareerJobs({ status: "all", page: 1, limit: 1 }),
+          listCareerJobs({ status: "published", page: 1, limit: 1 }),
+          listCareerJobs({ status: "draft", page: 1, limit: 1 }),
+          listCareerJobs({ status: "closed", page: 1, limit: 1 }),
+        ]);
+        if (cancelled) return;
+        setCounts({
+          total: all.total,
+          published: published.total,
+          draft: draft.total,
+          closed: closed.total,
+        });
+      } catch {
+        if (!cancelled) setCounts(null);
+      }
+    };
+
+    void loadCounts();
+    return () => {
+      cancelled = true;
+    };
+  }, [countsKey]);
+
+  const changeStatusFilter = (next: CareerJobStatus | "all") => {
+    if (next === status) return;
+    setLoading(true);
+    setPage(1);
+    setStatus(next);
   };
 
   const jobs = result?.items ?? [];
@@ -141,6 +200,7 @@ const CareerJobs = () => {
     try {
       const updated = await updateCareerJobStatus(job.id, next);
       replaceJob(updated);
+      setCountsKey((value) => value + 1);
       showToast(`Job marked ${JOB_STATUS_META[next].label.toLowerCase()}`, "success");
     } catch (updateError) {
       showToast(getApiErrorMessage(updateError, "Could not change the job status."), "error");
@@ -169,17 +229,61 @@ const CareerJobs = () => {
         }
       />
 
+      {/* Stat cards — click karke status filter lagta hai. */}
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Total jobs"
+          value={counts ? counts.total : "—"}
+          icon={Briefcase}
+          bgClass="bg-sky-50"
+          iconClass="text-sky-600"
+          labelClass="text-sky-700"
+          subtext="All jobs, including archived"
+          active={status === "all"}
+          onClick={() => changeStatusFilter("all")}
+        />
+        <StatCard
+          label="Published"
+          value={counts ? counts.published : "—"}
+          icon={CheckCircle2}
+          bgClass="bg-emerald-50"
+          iconClass="text-emerald-600"
+          labelClass="text-emerald-700"
+          subtext="Visible on the website"
+          active={status === "published"}
+          onClick={() => changeStatusFilter("published")}
+        />
+        <StatCard
+          label="Draft"
+          value={counts ? counts.draft : "—"}
+          icon={Pencil}
+          bgClass="bg-indigo-50"
+          iconClass="text-indigo-600"
+          labelClass="text-indigo-700"
+          subtext="Not published yet"
+          active={status === "draft"}
+          onClick={() => changeStatusFilter("draft")}
+        />
+        <StatCard
+          label="Closed"
+          value={counts ? counts.closed : "—"}
+          icon={CircleSlash}
+          bgClass="bg-amber-50"
+          iconClass="text-amber-600"
+          labelClass="text-amber-700"
+          subtext="No new applications"
+          active={status === "closed"}
+          onClick={() => changeStatusFilter("closed")}
+        />
+      </div>
+
       <TableCard>
         <div className="border-b border-slate-100 bg-slate-50/60 px-4 py-3.5">
           <div className="flex flex-wrap items-center gap-2">
             <FilterSelect
               label="Filter by status"
               value={status}
-              onChange={(value) => {
-                setLoading(true);
-                setPage(1);
-                setStatus(value as CareerJobStatus | "all");
-              }}
+              onChange={(value) => changeStatusFilter(value as CareerJobStatus | "all")}
               options={[
                 { value: "all", label: "All statuses" },
                 ...CAREER_JOB_STATUSES.map((value) => ({
@@ -265,6 +369,7 @@ const CareerJobs = () => {
           <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
             {jobs.map((job) => {
               const extraRequirements = Math.max(0, job.requirements.length - 4);
+              const salaryText = salaryLabel(job);
               return (
               <article
                 key={job.id}
@@ -299,6 +404,16 @@ const CareerJobs = () => {
                   {job.genderPreference && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(38,174,144,0.1)] px-2 py-0.5 font-semibold text-[rgb(24,130,108)]">
                       <Users size={11} /> {genderPreferenceLabel(job.genderPreference)}
+                    </span>
+                  )}
+                  {salaryText && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">
+                      <IndianRupee size={11} /> {salaryText}
+                    </span>
+                  )}
+                  {job.educationQualification && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 font-semibold text-sky-700">
+                      <GraduationCap size={11} /> {job.educationQualification}
                     </span>
                   )}
                 </div>
