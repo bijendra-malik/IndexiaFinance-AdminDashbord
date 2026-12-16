@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Briefcase, Pencil, Plus, Search, X } from "lucide-react";
+import { Briefcase, MapPin, Pencil, Plus, Search, Users, X } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import PageHeader from "../../components/common/PageHeader";
 import Pagination from "../../components/common/Pagination";
@@ -9,7 +9,6 @@ import {
   TableEmpty,
   TableError,
   TableSkeleton,
-  Th,
 } from "../../components/common/TableShell";
 import { useToast } from "../../context/ToastContext";
 import { getApiErrorMessage } from "../../utils/apiError";
@@ -17,6 +16,7 @@ import {
   CAREER_JOB_STATUSES,
   EMPLOYMENT_TYPES,
   createCareerJob,
+  genderPreferenceLabel,
   listCareerJobs,
   updateCareerJob,
   updateCareerJobStatus,
@@ -24,7 +24,7 @@ import {
   type CareerJobStatus,
   type CareerListResult,
 } from "../../api/careers";
-import { BRAND, JOB_STATUS_META, dateOnly } from "./careerUi";
+import { BRAND, JOB_STATUS_META } from "./careerUi";
 import CareerJobFormModal, {
   type CareerJobFormValues,
 } from "./components/CareerJobFormModal";
@@ -154,7 +154,7 @@ const CareerJobs = () => {
       <PageHeader
         icon={Briefcase}
         title="Careers — Jobs"
-        subtitle="Job openings for the public careers page. Draft jobs stay hidden until you publish them."
+        subtitle="Job posts for the public careers page. Draft jobs stay hidden until you publish them."
         onRefresh={refresh}
         refreshing={loading}
         actions={
@@ -262,75 +262,92 @@ const CareerJobs = () => {
             }
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] text-sm">
-              <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/60">
-                  <Th>Job</Th>
-                  <Th>Department / Location</Th>
-                  <Th>Type</Th>
-                  <Th>Openings</Th>
-                  <Th>Deadline</Th>
-                  <Th>Status</Th>
-                  <Th right>Actions</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {jobs.map((job) => (
-                  <tr key={job.id} className="align-top transition hover:bg-slate-50/70">
-                    <td className="px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={() => setModal({ mode: "edit", job })}
-                        className="block max-w-[16rem] truncate text-left font-semibold text-slate-800 hover:text-[rgb(6,106,156)] hover:underline"
-                      >
-                        {job.title}
-                      </button>
-                      <span className="block truncate text-[11px] text-slate-400">
-                        /{job.slug}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">
-                      <span className="block">{job.department}</span>
-                      <span className="block text-[11px] text-slate-400">{job.location}</span>
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-slate-600">
-                      {job.employmentType}
-                    </td>
-                    <td className="px-4 py-3 tabular-nums text-slate-600">{job.openings}</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-slate-600">
-                      {dateOnly(job.applicationDeadline)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <select
-                        value={job.status}
-                        onChange={(event) =>
-                          void changeStatus(job, event.target.value as CareerJobStatus)
-                        }
-                        disabled={busyId === job.id}
-                        aria-label={`Status for ${job.title}`}
-                        className={`rounded-full px-2 py-1 text-[11px] font-semibold ring-1 outline-none disabled:opacity-60 ${JOB_STATUS_META[job.status].badge}`}
-                      >
-                        {CAREER_JOB_STATUSES.map((value) => (
-                          <option key={value} value={value}>
-                            {JOB_STATUS_META[value].label}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setModal({ mode: "edit", job })}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-[rgb(6,106,156)] hover:text-[rgb(6,106,156)]"
-                      >
-                        <Pencil size={12} /> Edit
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
+            {jobs.map((job) => {
+              const extraRequirements = Math.max(0, job.requirements.length - 4);
+              return (
+              <article
+                key={job.id}
+                className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-[rgba(6,106,156,0.4)] hover:shadow-sm"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[rgba(6,106,156,0.08)] text-[rgb(6,106,156)]"
+                    aria-hidden
+                  >
+                    <Briefcase size={16} />
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setModal({ mode: "edit", job })}
+                    className="block max-w-full truncate text-left text-sm font-semibold text-slate-800 hover:text-[rgb(6,106,156)] hover:underline"
+                  >
+                    {job.title}
+                  </button>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
+                    {job.department}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-slate-500">
+                    <MapPin size={11} /> {job.location}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(6,106,156,0.08)] px-2 py-0.5 font-semibold text-[rgb(6,106,156)]">
+                    <Briefcase size={11} /> {job.employmentType}
+                  </span>
+                  {job.genderPreference && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(38,174,144,0.1)] px-2 py-0.5 font-semibold text-[rgb(24,130,108)]">
+                      <Users size={11} /> {genderPreferenceLabel(job.genderPreference)}
+                    </span>
+                  )}
+                </div>
+
+                <p className="mt-3 line-clamp-3 text-xs text-slate-500">{job.description}</p>
+
+                {job.requirements.length > 0 && (
+                  <ul className="mt-3 space-y-1 text-[11px] text-slate-600">
+                    {job.requirements.slice(0, 4).map((item, index) => (
+                      <li key={index} className="flex gap-1.5">
+                        <span className="mt-1 text-[rgb(38,174,144)]">+</span>
+                        <span className="line-clamp-2">{item}</span>
+                      </li>
+                    ))}
+                    {extraRequirements > 0 && (
+                      <li className="pl-4 text-slate-400">
+                        +{extraRequirements} more requirement{extraRequirements === 1 ? "" : "s"}
+                      </li>
+                    )}
+                  </ul>
+                )}
+
+                <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
+                  <select
+                    value={job.status}
+                    onChange={(event) =>
+                      void changeStatus(job, event.target.value as CareerJobStatus)
+                    }
+                    disabled={busyId === job.id}
+                    aria-label={`Status for ${job.title}`}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 outline-none disabled:opacity-60 ${JOB_STATUS_META[job.status].badge}`}
+                  >
+                    {CAREER_JOB_STATUSES.map((value) => (
+                      <option key={value} value={value}>
+                        {JOB_STATUS_META[value].label}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => setModal({ mode: "edit", job })}
+                    className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-[rgb(6,106,156)] hover:text-[rgb(6,106,156)]"
+                  >
+                    <Pencil size={12} /> Edit
+                  </button>
+                </div>
+              </article>
+              );
+            })}
           </div>
         )}
 
