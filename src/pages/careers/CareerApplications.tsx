@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Download, FileText, Inbox, Mail, Phone, Search, X } from "lucide-react";
+import { Briefcase, Download, FileText, Inbox, Mail, MapPin, Phone, Search, X } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import PageHeader from "../../components/common/PageHeader";
 import Pagination from "../../components/common/Pagination";
@@ -9,7 +9,6 @@ import {
   TableEmpty,
   TableError,
   TableSkeleton,
-  Th,
 } from "../../components/common/TableShell";
 import { useToast } from "../../context/ToastContext";
 import { getApiErrorMessage } from "../../utils/apiError";
@@ -42,7 +41,7 @@ import {
 ==========================================
 Careers — applications list (/careers/applications)
 
-Website se aayi candidate applications. Row khulne par right drawer me poori
+Website se aayi candidate applications. Card khulne par center popup me poori
 detail aati hai: contact info, resume download (authorized), status change
 (sirf allowed next statuses), status history aur internal notes.
 ==========================================
@@ -156,17 +155,25 @@ const CareerApplications = () => {
     }
   };
 
-  const closeDrawer = () => {
+  const closeModal = () => {
     setSelectedId(null);
     resetDetail();
   };
+
+  /* Status/note responses skip the job lookup, so keep the shown job info. */
+  const mergeJobInfo = (updated: CareerApplicationDetail, previous: CareerApplicationDetail) => ({
+    ...updated,
+    jobType: updated.jobType || previous.jobType,
+    jobDepartment: updated.jobDepartment || previous.jobDepartment,
+    jobLocation: updated.jobLocation || previous.jobLocation,
+  });
 
   const changeApplicationStatus = async () => {
     if (!detail || !nextStatus) return;
     setStatusBusy(true);
     try {
       const updated = await updateCareerApplicationStatus(detail.id, nextStatus);
-      setDetail(updated);
+      setDetail(mergeJobInfo(updated, detail));
       setNextStatus("");
       showToast(`Status changed to ${APPLICATION_STATUS_META[nextStatus].label}`, "success");
       setReloadKey((value) => value + 1);
@@ -185,7 +192,7 @@ const CareerApplications = () => {
     setNoteBusy(true);
     try {
       const updated = await addCareerApplicationNote(detail.id, noteText.trim());
-      setDetail(updated);
+      setDetail(mergeJobInfo(updated, detail));
       setNoteText("");
       showToast("Internal note added", "success");
     } catch (saveError) {
@@ -217,7 +224,7 @@ const CareerApplications = () => {
       <PageHeader
         icon={FileText}
         title="Careers — Applications"
-        subtitle="Candidate applications from the public careers page. Open a row to see details, change status and add internal notes."
+        subtitle="Candidate applications from the public careers page. Open a card to see details, change status and add internal notes."
         onRefresh={refresh}
         refreshing={loading}
       />
@@ -323,93 +330,96 @@ const CareerApplications = () => {
             description="Applications from the public careers page will appear here."
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] text-sm">
-              <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/60">
-                  <Th>Candidate</Th>
-                  <Th>Job</Th>
-                  <Th>Phone</Th>
-                  <Th>Applied</Th>
-                  <Th>Status</Th>
-                  <Th right>Actions</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {applications.map((application) => (
-                  <tr key={application.id} className="align-top transition hover:bg-slate-50/70">
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
-                          style={{ background: BRAND }}
-                          aria-hidden
-                        >
-                          {initialsOf(application.fullName)}
-                        </span>
-                        <span className="min-w-0">
-                          <button
-                            type="button"
-                            onClick={() => void openApplication(application)}
-                            className="block max-w-[14rem] truncate text-left font-semibold text-slate-800 hover:text-[rgb(6,106,156)] hover:underline"
-                          >
-                            {application.fullName || "Unnamed candidate"}
-                          </button>
-                          <span className="block max-w-[14rem] truncate text-[11px] text-slate-400">
-                            {application.email}
-                          </span>
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">
-                      <span className="block max-w-[14rem] truncate">
-                        {application.jobTitleSnapshot}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-slate-600">
-                      <a href={`tel:${application.phone}`} className="hover:underline">
-                        {application.phone || "—"}
-                      </a>
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-xs text-slate-500">
-                      {dateTime(application.createdAt)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ${APPLICATION_STATUS_META[application.status].badge}`}
+          <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
+            {applications.map((application) => (
+              <article
+                key={application.id}
+                className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-[rgba(6,106,156,0.4)] hover:shadow-sm"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
+                      style={{ background: BRAND }}
+                      aria-hidden
+                    >
+                      {initialsOf(application.fullName)}
+                    </span>
+                    <div className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => void openApplication(application)}
+                        className="block max-w-full truncate text-left text-sm font-semibold text-slate-800 hover:text-[rgb(6,106,156)] hover:underline"
                       >
-                        {APPLICATION_STATUS_META[application.status].label}
+                        {application.fullName || "Unnamed candidate"}
+                      </button>
+                      <span className="block max-w-full truncate text-[11px] text-slate-400">
+                        {application.email}
                       </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => void openApplication(application)}
-                          className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-[rgb(6,106,156)] hover:text-[rgb(6,106,156)]"
-                        >
-                          View
-                        </button>
-                        {application.resume && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void downloadResume(application.id, application.resume)
-                            }
-                            disabled={downloadingId === application.id}
-                            title="Download resume"
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-[rgb(6,106,156)] hover:text-[rgb(6,106,156)] disabled:opacity-50"
-                          >
-                            <Download size={12} />
-                            {downloadingId === application.id ? "Saving…" : "Resume"}
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </div>
+                  </div>
+                  <span
+                    className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ${APPLICATION_STATUS_META[application.status].badge}`}
+                  >
+                    {APPLICATION_STATUS_META[application.status].label}
+                  </span>
+                </div>
+
+                <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50/70 p-2.5">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                    Applied for
+                  </p>
+                  <p className="mt-0.5 truncate text-sm font-semibold text-slate-700">
+                    {application.jobTitleSnapshot}
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(6,106,156,0.08)] px-2 py-0.5 font-semibold text-[rgb(6,106,156)]">
+                      <Briefcase size={11} />
+                      {application.jobType || "Open application"}
+                    </span>
+                    {application.jobDepartment && (
+                      <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-slate-500">
+                        {application.jobDepartment}
+                      </span>
+                    )}
+                    {application.jobLocation && (
+                      <span className="inline-flex items-center gap-1 text-slate-500">
+                        <MapPin size={11} /> {application.jobLocation}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                  <a href={`tel:${application.phone}`} className="hover:underline">
+                    {application.phone || "—"}
+                  </a>
+                  <span>Applied {dateTime(application.createdAt)}</span>
+                </div>
+
+                <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => void openApplication(application)}
+                    className="flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-[rgb(6,106,156)] hover:text-[rgb(6,106,156)]"
+                  >
+                    View details
+                  </button>
+                  {application.resume && (
+                    <button
+                      type="button"
+                      onClick={() => void downloadResume(application.id, application.resume)}
+                      disabled={downloadingId === application.id}
+                      title="Download resume"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-[rgb(6,106,156)] hover:text-[rgb(6,106,156)] disabled:opacity-50"
+                    >
+                      <Download size={12} />
+                      {downloadingId === application.id ? "Saving…" : "Resume"}
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
           </div>
         )}
 
@@ -429,23 +439,27 @@ const CareerApplications = () => {
         )}
       </TableCard>
 
-      {/* Detail drawer */}
+      {/* Detail modal */}
       {selectedId && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-slate-900/30"
-          onClick={closeDrawer}
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 backdrop-blur-sm"
+          onClick={closeModal}
         >
-          <aside
-            className="h-full w-full max-w-xl overflow-y-auto bg-white p-5 shadow-2xl"
+          <div
+            className="my-6 w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl"
             onClick={(event) => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
           >
+            <div className="h-1.5" style={{ background: BRAND }} />
+            <div className="max-h-[calc(100vh-6rem)] overflow-y-auto p-5">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
                 Job application
               </p>
               <button
                 type="button"
-                onClick={closeDrawer}
+                onClick={closeModal}
                 aria-label="Close"
                 className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50"
               >
@@ -478,11 +492,17 @@ const CareerApplications = () => {
                     <p className="text-xs text-slate-400">
                       {detail.jobTitleSnapshot} · {dateTime(detail.createdAt)}
                     </p>
-                    <span
-                      className={`mt-2 inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${APPLICATION_STATUS_META[detail.status].badge}`}
-                    >
-                      {APPLICATION_STATUS_META[detail.status].label}
-                    </span>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${APPLICATION_STATUS_META[detail.status].badge}`}
+                      >
+                        {APPLICATION_STATUS_META[detail.status].label}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(6,106,156,0.08)] px-2.5 py-0.5 text-[11px] font-semibold text-[rgb(6,106,156)]">
+                        <Briefcase size={11} />
+                        {detail.jobType || "Open application"}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -665,7 +685,8 @@ const CareerApplications = () => {
                 </section>
               </>
             ) : null}
-          </aside>
+            </div>
+          </div>
         </div>
       )}
     </AdminLayout>
