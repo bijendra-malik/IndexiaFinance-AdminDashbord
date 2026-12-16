@@ -60,6 +60,10 @@ export interface CareerJob {
   location: string;
   employmentType: string;
   experience: string;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryNegotiable: boolean;
+  educationQualification: string;
   genderPreference: string;
   description: string;
   requirements: string[];
@@ -76,6 +80,10 @@ export interface CareerJobPayload {
   location: string;
   employmentType: string;
   experience?: string;
+  salaryMin?: number | null;
+  salaryMax?: number | null;
+  salaryNegotiable?: boolean;
+  educationQualification?: string;
   genderPreference: string;
   description: string;
   requirements: string[];
@@ -171,6 +179,15 @@ const asNullableText = (value: unknown): string | null => {
 const asNumber = (value: unknown): number =>
   typeof value === "number" && Number.isFinite(value) ? value : 0;
 
+const asNullableNumber = (value: unknown): number | null => {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+};
+
 const asStringList = (value: unknown): string[] =>
   Array.isArray(value) ? value.map(asText).filter(Boolean) : [];
 
@@ -189,6 +206,10 @@ const toJob = (value: unknown): CareerJob => {
     location: asText(item.location),
     employmentType: asText(item.employmentType) || "Full-time",
     experience: asText(item.experience),
+    salaryMin: asNullableNumber(item.salaryMin),
+    salaryMax: asNullableNumber(item.salaryMax),
+    salaryNegotiable: item.salaryNegotiable === true,
+    educationQualification: asText(item.educationQualification),
     genderPreference: asText(item.genderPreference) || "Any",
     description: asText(item.description),
     requirements: asStringList(item.requirements),
@@ -283,6 +304,10 @@ const cleanJobPayload = (
     location: payload.location.trim(),
     employmentType: payload.employmentType,
     experience: payload.experience?.trim() ?? "",
+    salaryMin: payload.salaryMin ?? null,
+    salaryMax: payload.salaryMax ?? null,
+    salaryNegotiable: Boolean(payload.salaryNegotiable),
+    educationQualification: payload.educationQualification?.trim() ?? "",
     genderPreference: payload.genderPreference,
     description: payload.description.trim(),
     requirements: payload.requirements,
