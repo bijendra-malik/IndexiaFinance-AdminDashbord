@@ -148,6 +148,11 @@ export interface CareerApplicationDetail extends CareerApplication {
   statusHistory: CareerStatusHistoryEntry[];
 }
 
+export interface CareerApplicationSummary {
+  total: number;
+  byStatus: Record<CareerApplicationStatus, number>;
+}
+
 export interface CareerListResult<T> {
   items: T[];
   total: number;
@@ -405,6 +410,21 @@ export const listCareerApplications = async (
     },
   });
   return parsePaged(data, toApplication);
+};
+
+export const getCareerApplicationsSummary = async (): Promise<CareerApplicationSummary> => {
+  const { data } = await axiosInstance.get<Record<string, unknown>>(
+    "/careers/applications/summary"
+  );
+  const summary = recordOf(data.data);
+  const rawByStatus = recordOf(summary.byStatus);
+  const byStatus = Object.fromEntries(
+    APPLICATION_STATUSES.map((status) => [status, asNumber(rawByStatus[status])])
+  ) as Record<CareerApplicationStatus, number>;
+  const total =
+    asNumber(summary.total) ||
+    APPLICATION_STATUSES.reduce((sum, status) => sum + byStatus[status], 0);
+  return { total, byStatus };
 };
 
 export const getCareerApplication = async (id: string): Promise<CareerApplicationDetail> => {

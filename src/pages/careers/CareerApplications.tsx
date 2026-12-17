@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Briefcase, Download, FileText, Inbox, Mail, MapPin, Phone, Search, X } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import PageHeader from "../../components/common/PageHeader";
@@ -53,8 +54,12 @@ const PAGE_SIZE = 20;
 
 const CareerApplications = () => {
   const { showToast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [status, setStatus] = useState<CareerApplicationStatus | "all">("all");
+  const [status, setStatus] = useState<CareerApplicationStatus | "all">(() => {
+    const initial = searchParams.get("status");
+    return APPLICATION_STATUSES.find((item) => item === initial) ?? "all";
+  });
   const [jobFilter, setJobFilter] = useState("all");
   const [genderFilter, setGenderFilter] = useState("all");
   const [fromDate, setFromDate] = useState("");
@@ -191,7 +196,13 @@ const CareerApplications = () => {
       const updated = await updateCareerApplicationStatus(detail.id, statusToSet);
       setDetail(mergeJobInfo(updated, detail));
       setNextStatus("");
-      showToast(`Status changed to ${APPLICATION_STATUS_META[statusToSet].label}`, "success");
+      const label = APPLICATION_STATUS_META[statusToSet].label;
+      showToast(
+        detail.email
+          ? `Status changed to ${label}. Email sent to ${detail.email}.`
+          : `Status changed to ${label}.`,
+        "success"
+      );
       setReloadKey((value) => value + 1);
     } catch (updateError) {
       showToast(
@@ -232,6 +243,17 @@ const CareerApplications = () => {
       setDownloadingId("");
     }
   };
+
+  /* Dashboard se "open" link aaye to us application ka popup seedha kholo. */
+  useEffect(() => {
+    const openId = searchParams.get("open");
+    if (!openId || selectedId || loading || !result) return;
+    const found = result.items.find((item) => item.id === openId);
+    if (!found) return;
+    setSearchParams({}, { replace: true });
+    void openApplication(found);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, selectedId, loading, result]);
 
   const allowedNext = detail ? APPLICATION_TRANSITIONS[detail.status] ?? [] : [];
 

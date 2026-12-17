@@ -2,9 +2,12 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, FileText } from "lucide-react";
 import {
+  APPLICATION_STATUSES,
+  getCareerApplicationsSummary,
   listCareerApplications,
   listCareerJobs,
   type CareerApplication,
+  type CareerApplicationStatus,
 } from "../../api/careers";
 import { getApiErrorMessage } from "../../utils/apiError";
 import { APPLICATION_STATUS_META, dateTime } from "../careers/careerUi";
@@ -15,9 +18,8 @@ import { Panel, SummaryCard } from "./components/DashboardCards";
 Dashboard — Careers overview card
 
 Sirf un admins ko dikhta hai jinke paas careers.manage hai (ya super admin).
-Jobs aur applications ke counts alag-alag careers endpoints se aate hain
-(limit: 1, sirf pagination.total ke liye). Data fail ho to baaki dashboard
-par koi asar nahi padta.
+Jobs ke counts jobs endpoint se aur applications ke counts ek summary endpoint
+se aate hain. Data fail ho to baaki dashboard par koi asar nahi padta.
 ==========================================
 */
 
@@ -26,9 +28,19 @@ interface CareerCounts {
   jobsDraft: number;
   applicationsTotal: number;
   applicationsNew: number;
+  byStatus: Record<CareerApplicationStatus, number>;
 }
 
 const formatCount = (value: number) => value.toLocaleString("en-IN");
+
+const STATUS_ACCENT: Record<CareerApplicationStatus, string> = {
+  new: "bg-sky-500",
+  reviewing: "bg-indigo-500",
+  shortlisted: "bg-violet-500",
+  interview: "bg-amber-500",
+  rejected: "bg-rose-500",
+  hired: "bg-emerald-500",
+};
 
 const CareersOverview = () => {
   const [counts, setCounts] = useState<CareerCounts | null>(null);
@@ -41,18 +53,19 @@ const CareersOverview = () => {
 
     const load = async () => {
       try {
-        const [published, draft, applications, fresh] = await Promise.all([
+        const [published, draft, applications, summary] = await Promise.all([
           listCareerJobs({ status: "published", limit: 1 }),
           listCareerJobs({ status: "draft", limit: 1 }),
           listCareerApplications({ limit: 3, order: "desc" }),
-          listCareerApplications({ status: "new", limit: 1 }),
+          getCareerApplicationsSummary(),
         ]);
         if (cancelled) return;
         setCounts({
           jobsPublished: published.total,
           jobsDraft: draft.total,
-          applicationsTotal: applications.total,
-          applicationsNew: fresh.total,
+          applicationsTotal: summary.total,
+          applicationsNew: summary.byStatus.new,
+          byStatus: summary.byStatus,
         });
         setRecent(applications.items);
         setError("");
@@ -97,7 +110,7 @@ const CareersOverview = () => {
         </div>
       ) : counts ? (
         <>
-          <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <SummaryCard
               label="Published jobs"
               value={formatCount(counts.jobsPublished)}
@@ -117,7 +130,36 @@ const CareersOverview = () => {
               label="New applications"
               value={formatCount(counts.applicationsNew)}
               sub="Waiting for review"
+              badge={counts.applicationsNew > 0 ? "Needs review" : undefined}
             />
+          </div>
+
+          <div className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <div className="grid grid-cols-2 gap-px bg-slate-100 sm:grid-cols-3 xl:grid-cols-6">
+              {APPLICATION_STATUSES.map((status) => {
+                const meta = APPLICATION_STATUS_META[status];
+                return (
+                  <Link
+                    key={status}
+                    to={`/careers/applications?status=${status}`}
+                    className="group flex min-w-0 items-center justify-between gap-2 bg-white px-4 py-3 transition-colors hover:bg-slate-50"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span
+                        aria-hidden
+                        className={`h-2 w-2 shrink-0 rounded-full ${STATUS_ACCENT[status]}`}
+                      />
+                      <span className="truncate text-[12px] font-semibold text-slate-600 group-hover:text-slate-900">
+                        {meta.label}
+                      </span>
+                    </span>
+                    <span className="text-[17px] font-bold leading-none tabular-nums text-slate-900">
+                      {formatCount(counts.byStatus[status])}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
 
           <Panel
@@ -141,26 +183,28 @@ const CareersOverview = () => {
                 {recent.map((application) => {
                   const meta = APPLICATION_STATUS_META[application.status];
                   return (
-                    <li
-                      key={application.id}
-                      className="flex items-center gap-3 px-5 py-2.5 text-sm"
-                    >
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[rgba(6,106,156,0.08)] text-[rgb(6,106,156)]">
-                        <FileText size={14} />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold text-slate-800">
-                          {application.fullName || "Unnamed candidate"}
-                        </p>
-                        <p className="truncate text-[11px] text-slate-400">
-                          {application.jobTitleSnapshot} · {dateTime(application.createdAt)}
-                        </p>
-                      </div>
-                      <span
-                        className={`inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${meta.badge}`}
+                    <li key={application.id}>
+                      <Link
+                        to={`/careers/applications?open=${encodeURIComponent(application.id)}`}
+                        className="flex items-center gap-3 px-5 py-2.5 text-sm transition-colors hover:bg-slate-50"
                       >
-                        {meta.label}
-                      </span>
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[rgba(6,106,156,0.08)] text-[rgb(6,106,156)]">
+                          <FileText size={14} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-semibold text-slate-800">
+                            {application.fullName || "Unnamed candidate"}
+                          </p>
+                          <p className="truncate text-[11px] text-slate-400">
+                            {application.jobTitleSnapshot} · {dateTime(application.createdAt)}
+                          </p>
+                        </div>
+                        <span
+                          className={`inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${meta.badge}`}
+                        >
+                          {meta.label}
+                        </span>
+                      </Link>
                     </li>
                   );
                 })}
