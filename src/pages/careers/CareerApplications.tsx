@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Briefcase, Download, FileText, Inbox, Mail, MapPin, Phone, Search, X } from "lucide-react";
+import { Briefcase, Download, FileText, Inbox, Mail, MapPin, Phone, Search, Trash2, X } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import PageHeader from "../../components/common/PageHeader";
 import Pagination from "../../components/common/Pagination";
@@ -19,6 +19,7 @@ import {
   APPLICATION_STATUSES,
   APPLICATION_TRANSITIONS,
   addCareerApplicationNote,
+  deleteCareerApplication,
   downloadCareerResume,
   getCareerApplication,
   listCareerApplications,
@@ -86,6 +87,8 @@ const CareerApplications = () => {
   const [noteText, setNoteText] = useState("");
   const [noteBusy, setNoteBusy] = useState(false);
   const [downloadingId, setDownloadingId] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<CareerApplication | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   /* Jobs dropdown ke liye — Open Application filter ke saath. */
   useEffect(() => {
@@ -240,6 +243,22 @@ const CareerApplications = () => {
       showToast(getApiErrorMessage(downloadError, "Could not download the resume."), "error");
     } finally {
       setDownloadingId("");
+    }
+  };
+
+  const confirmDeleteApplication = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteCareerApplication(deleteTarget.id);
+      showToast("Application deleted successfully", "success");
+      if (selectedId === deleteTarget.id) closeModal();
+      setDeleteTarget(null);
+      setReloadKey((value) => value + 1);
+    } catch (deleteError) {
+      showToast(getApiErrorMessage(deleteError, "Could not delete the application."), "error");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -525,6 +544,15 @@ const CareerApplications = () => {
                       {downloadingId === application.id ? "Saving…" : "Resume"}
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(application)}
+                    title="Delete application"
+                    aria-label={`Delete application of ${application.fullName || "candidate"}`}
+                    className="inline-flex items-center justify-center rounded-lg border border-rose-200 px-2 py-1.5 text-rose-600 transition hover:bg-rose-50"
+                  >
+                    <Trash2 size={12} />
+                  </button>
                 </div>
               </article>
             ))}
@@ -565,14 +593,25 @@ const CareerApplications = () => {
               <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
                 Job application
               </p>
-              <button
-                type="button"
-                onClick={closeModal}
-                aria-label="Close"
-                className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50"
-              >
-                <X size={15} />
-              </button>
+              <div className="flex items-center gap-2">
+                {detail && (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(detail)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                  >
+                    <Trash2 size={12} /> Delete
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  aria-label="Close"
+                  className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50"
+                >
+                  <X size={15} />
+                </button>
+              </div>
             </div>
 
             {detailLoading ? (
@@ -796,6 +835,19 @@ const CareerApplications = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title="Delete application?"
+          message={`${deleteTarget.fullName || "This application"} will be permanently deleted with the resume file. The candidate will not be notified.`}
+          confirmLabel="Delete application"
+          isSubmitting={deleting}
+          onCancel={() => {
+            if (!deleting) setDeleteTarget(null);
+          }}
+          onConfirm={() => void confirmDeleteApplication()}
+        />
       )}
 
       {detail && confirmStatus && (

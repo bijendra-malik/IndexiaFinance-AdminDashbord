@@ -435,6 +435,10 @@ export const getCareerApplicationsSummary = async (): Promise<CareerApplicationS
   return { total, byStatus };
 };
 
+export const deleteCareerApplication = async (id: string): Promise<void> => {
+  await axiosInstance.delete(`/careers/applications/${encodeURIComponent(id)}`);
+};
+
 export const getCareerApplication = async (id: string): Promise<CareerApplicationDetail> => {
   const { data } = await axiosInstance.get<Record<string, unknown>>(
     `/careers/applications/${encodeURIComponent(id)}`
