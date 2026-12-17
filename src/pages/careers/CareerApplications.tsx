@@ -317,6 +317,10 @@ const CareerApplications = () => {
   /* Reject aur Hired se pehle confirm poochte hain; baaki status seedhe lagte hain. */
   const requestStatusChange = () => {
     if (!nextStatus) return;
+    if (nextStatus === "interview" && (!interviewDate || !interviewTime)) {
+      showToast("Interview date and time are required.", "error");
+      return;
+    }
     if (nextStatus === "rejected" || nextStatus === "hired") {
       setConfirmStatus(nextStatus);
       return;
@@ -838,7 +842,11 @@ const CareerApplications = () => {
                       <button
                         type="button"
                         onClick={requestStatusChange}
-                        disabled={!nextStatus || statusBusy}
+                        disabled={
+                          !nextStatus ||
+                          statusBusy ||
+                          (nextStatus === "interview" && (!interviewDate || !interviewTime))
+                        }
                         className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
                         style={{ background: BRAND }}
                       >
@@ -848,7 +856,7 @@ const CareerApplications = () => {
                     {nextStatus === "interview" && (
                       <div className="mt-2 grid gap-2 sm:grid-cols-2">
                         <label className="text-[11px] text-slate-500">
-                          Interview date (optional)
+                          Interview date (required)
                           <input
                             type="date"
                             value={interviewDate}
@@ -858,7 +866,7 @@ const CareerApplications = () => {
                           />
                         </label>
                         <label className="text-[11px] text-slate-500">
-                          Interview time (optional)
+                          Interview time (required)
                           <input
                             type="time"
                             value={interviewTime}
@@ -868,7 +876,7 @@ const CareerApplications = () => {
                           />
                         </label>
                         <p className="text-[11px] text-slate-400 sm:col-span-2">
-                          Ye detail candidate ke interview mail me jayegi.
+                          Interview date aur time dono required hain. Ye detail candidate ke mail me jayegi.
                         </p>
                       </div>
                     )}
