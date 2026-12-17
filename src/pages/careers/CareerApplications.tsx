@@ -200,8 +200,8 @@ const CareerApplications = () => {
       setDetail(mergeJobInfo(updated, detail));
       setNextStatus("");
       showToast(
-        detail.email
-          ? `Status updated. Email is being sent to ${detail.email}.`
+        updated.email
+          ? `Status updated. Email is being sent to ${updated.email}.`
           : "Status updated.",
         "success"
       );
@@ -582,14 +582,14 @@ const CareerApplications = () => {
           onClick={closeModal}
         >
           <div
-            className="my-6 w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl"
+            className="my-6 w-full min-w-0 max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl"
             onClick={(event) => event.stopPropagation()}
             role="dialog"
             aria-modal="true"
           >
             <div className="h-1.5" style={{ background: BRAND }} />
             <div className="max-h-[calc(100vh-6rem)] overflow-y-auto p-5">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
                 Job application
               </p>
@@ -636,7 +636,7 @@ const CareerApplications = () => {
                     <h2 className="truncate text-lg font-bold text-slate-900">
                       {detail.fullName || "Unnamed candidate"}
                     </h2>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-slate-400 [overflow-wrap:anywhere]">
                       {detail.jobTitleSnapshot} · {dateTime(detail.createdAt)}
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -663,9 +663,9 @@ const CareerApplications = () => {
                   </a>
                   <a
                     href={`tel:${detail.phone}`}
-                    className="flex items-center gap-2 text-slate-700 hover:text-[rgb(6,106,156)]"
+                    className="flex items-center gap-2 break-all text-slate-700 hover:text-[rgb(6,106,156)]"
                   >
-                    <Phone size={14} className="text-slate-400" />
+                    <Phone size={14} className="shrink-0 text-slate-400" />
                     {detail.phone || "—"}
                   </a>
                   <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
@@ -684,13 +684,15 @@ const CareerApplications = () => {
                     <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
                       About the candidate
                     </p>
-                    <p className="mt-1 text-sm whitespace-pre-line text-slate-700">{detail.about}</p>
+                    <p className="mt-1 max-h-60 overflow-y-auto text-sm whitespace-pre-line text-slate-700 [overflow-wrap:anywhere]">
+                      {detail.about}
+                    </p>
                   </section>
                 )}
 
                 <section className="mt-4 rounded-xl border border-slate-200 p-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[rgba(6,106,156,0.08)] text-[rgb(6,106,156)]">
                         <FileText size={16} />
                       </span>
@@ -698,7 +700,7 @@ const CareerApplications = () => {
                         <p className="truncate text-sm font-semibold text-slate-800">
                           {detail.resume?.originalName || "No resume attached"}
                         </p>
-                        <p className="text-[11px] text-slate-400">
+                        <p className="text-[11px] break-words text-slate-400">
                           {detail.resume
                             ? `${detail.resume.extension.toUpperCase() || "FILE"} · ${fileSize(detail.resume.size)} · ${dateTime(detail.resume.uploadedAt)}`
                             : "Resume metadata is missing."}
@@ -773,11 +775,11 @@ const CareerApplications = () => {
                           key={`${entry.changedAt ?? "entry"}-${index}`}
                           className="rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2 text-xs"
                         >
-                          <p className="font-semibold text-slate-700">
+                          <p className="font-semibold break-words text-slate-700">
                             {APPLICATION_STATUS_META[entry.oldStatus].label} →{" "}
                             {APPLICATION_STATUS_META[entry.newStatus].label}
                           </p>
-                          <p className="mt-0.5 text-[11px] text-slate-400">
+                          <p className="mt-0.5 text-[11px] break-words text-slate-400">
                             {entry.changedByName || "Admin"} · {dateTime(entry.changedAt)}
                           </p>
                         </li>
@@ -799,8 +801,8 @@ const CareerApplications = () => {
                           key={`${note.addedAt ?? "note"}-${index}`}
                           className="rounded-xl border border-amber-100 bg-amber-50/60 px-3 py-2 text-sm"
                         >
-                          <p className="whitespace-pre-line text-slate-700">{note.note}</p>
-                          <p className="mt-1 text-[11px] text-slate-400">
+                          <p className="whitespace-pre-line text-slate-700 [overflow-wrap:anywhere]">{note.note}</p>
+                          <p className="mt-1 text-[11px] break-words text-slate-400">
                             {note.addedByName || "Admin"} · {dateTime(note.addedAt)}
                           </p>
                         </li>
