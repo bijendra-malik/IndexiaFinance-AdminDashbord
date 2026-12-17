@@ -36,6 +36,7 @@ import { RecentAccountsTable } from "./components/RecentAccountsTable";
 import { RecentApplicationsTable } from "./components/RecentApplicationsTable";
 import ProductExplorer from "./components/ProductExplorer";
 import ModuleDashboardOverview from "./ModuleDashboardOverview";
+import CareersOverview from "./CareersOverview";
 import SupervisorDashboard from "./SupervisorDashboard";
 import { DASHBOARD_SCOPE_META } from "../../utils/dashboardScope";
 
@@ -308,10 +309,11 @@ const SupervisorFeedbackPanel = ({ records }: { records: ReviewRecord[] }) => {
 const AdminDashboard = () => {
   const {
     admin, loanAccess, canAccessLoan, accessibleLoanTypes, isSuperAdmin, canAccessModule, moduleAccess,
-    dashboardScope, dashboardPath,
+    dashboardScope, dashboardPath, can,
   } =
     useAuth();
 
+  const canSeeCareers = isSuperAdmin || can("careers.manage");
  
   const canSeeCustomers = isSuperAdmin || canAccessModule("customers");
   const canSeeFranchises = isSuperAdmin || canAccessModule("franchises");
@@ -780,6 +782,8 @@ const AdminDashboard = () => {
           </div>
         </div>
       </div>
+
+      {canSeeCareers && <CareersOverview />}
 
       {blockingError && !stats ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center">

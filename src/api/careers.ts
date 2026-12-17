@@ -17,7 +17,19 @@ export type CareerJobStatusFilter = CareerJobStatus | "all";
 export const EMPLOYMENT_TYPES = ["Full-time", "Part-time", "Contract", "Internship"] as const;
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
 
+/** Same options as the website apply form. */
+export const EXPERIENCE_LEVELS = [
+  "Fresher",
+  "Less than 1 year",
+  "1-2 years",
+  "2-5 years",
+  "5+ years",
+] as const;
+
 export const GENDER_PREFERENCES = ["Male", "Female", "Any", "Other"] as const;
+
+/** Candidate gender values the backend accepts on apply and on list filters. */
+export const APPLICATION_GENDERS = ["Male", "Female", "Prefer not to say"] as const;
 
 export const GENDER_PREFERENCE_LABELS: Record<string, string> = {
   Any: "Both",
@@ -158,6 +170,12 @@ export interface CareerApplicationFilters {
   status?: CareerApplicationStatusFilter;
   /** A job id, "open" (no job) or "all". */
   jobId?: string;
+  /** A gender value, or "all". */
+  gender?: string;
+  /** YYYY-MM-DD, inclusive. */
+  fromDate?: string;
+  /** YYYY-MM-DD, inclusive. */
+  toDate?: string;
   search?: string;
   order?: "asc" | "desc";
   page?: number;
@@ -377,6 +395,9 @@ export const listCareerApplications = async (
     params: {
       ...(filters.status && filters.status !== "all" ? { status: filters.status } : {}),
       ...(filters.jobId && filters.jobId !== "all" ? { jobId: filters.jobId } : {}),
+      ...(filters.gender && filters.gender !== "all" ? { gender: filters.gender } : {}),
+      ...(filters.fromDate ? { fromDate: filters.fromDate } : {}),
+      ...(filters.toDate ? { toDate: filters.toDate } : {}),
       ...(filters.search?.trim() ? { search: filters.search.trim() } : {}),
       ...(filters.order ? { order: filters.order } : {}),
       ...(filters.page ? { page: filters.page } : {}),

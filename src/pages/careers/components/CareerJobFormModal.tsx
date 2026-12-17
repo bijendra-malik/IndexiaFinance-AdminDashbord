@@ -3,6 +3,7 @@ import { Loader2, X } from "lucide-react";
 import {
   CAREER_JOB_STATUSES,
   EMPLOYMENT_TYPES,
+  EXPERIENCE_LEVELS,
   GENDER_PREFERENCES,
   GENDER_PREFERENCE_LABELS,
   genderPreferenceValue,
@@ -84,6 +85,9 @@ const CareerJobFormModal = ({
   );
   const [skillsText, setSkillsText] = useState((job?.skills ?? []).join("\n"));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  /* Purani job ka text jo nayi list me nahi hai, wo option me dikhta hai. */
+  const hasLegacyExperience =
+    experience !== "" && !(EXPERIENCE_LEVELS as readonly string[]).includes(experience);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -269,14 +273,20 @@ const CareerJobFormModal = ({
               <label className={LABEL_CLASS} htmlFor="career-job-experience">
                 Experience
               </label>
-              <input
+              <select
                 id="career-job-experience"
                 value={experience}
                 onChange={(event) => setExperience(event.target.value)}
-                placeholder="1-3 years"
-                maxLength={120}
                 className={INPUT_CLASS}
-              />
+              >
+                <option value="">Select experience</option>
+                {hasLegacyExperience && <option value={experience}>{experience}</option>}
+                {EXPERIENCE_LEVELS.map((level) => (
+                  <option key={level} value={level}>
+                    {level}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>

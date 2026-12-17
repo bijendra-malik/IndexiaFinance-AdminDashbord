@@ -4,6 +4,7 @@ import AdminLayout from "../../components/layout/AdminLayout";
 import PageHeader from "../../components/common/PageHeader";
 import Pagination from "../../components/common/Pagination";
 import FilterSelect from "../../components/common/FilterSelect";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
 import {
   TableCard,
   TableEmpty,
@@ -13,6 +14,7 @@ import {
 import { useToast } from "../../context/ToastContext";
 import { getApiErrorMessage } from "../../utils/apiError";
 import {
+  APPLICATION_GENDERS,
   APPLICATION_STATUSES,
   APPLICATION_TRANSITIONS,
   addCareerApplicationNote,
@@ -54,6 +56,9 @@ const CareerApplications = () => {
 
   const [status, setStatus] = useState<CareerApplicationStatus | "all">("all");
   const [jobFilter, setJobFilter] = useState("all");
+  const [genderFilter, setGenderFilter] = useState("all");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [order, setOrder] = useState<"desc" | "asc">("desc");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -70,6 +75,8 @@ const CareerApplications = () => {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
   const [nextStatus, setNextStatus] = useState<CareerApplicationStatus | "">("");
+  /* Reject / Hired se pehle confirm popup ke liye. */
+  const [confirmStatus, setConfirmStatus] = useState<CareerApplicationStatus | null>(null);
   const [statusBusy, setStatusBusy] = useState(false);
   const [noteText, setNoteText] = useState("");
   const [noteBusy, setNoteBusy] = useState(false);
@@ -94,10 +101,18 @@ const CareerApplications = () => {
     let cancelled = false;
 
     const request = async () => {
+      if (fromDate && toDate && fromDate > toDate) {
+        setError("From date cannot be after To date.");
+        setLoading(false);
+        return;
+      }
       try {
         const data = await listCareerApplications({
           status,
           jobId: jobFilter,
+          gender: genderFilter,
+          fromDate,
+          toDate,
           search,
           order,
           page,
@@ -118,7 +133,7 @@ const CareerApplications = () => {
     return () => {
       cancelled = true;
     };
-  }, [status, jobFilter, search, order, page, reloadKey]);
+  }, [status, jobFilter, genderFilter, fromDate, toDate, search, order, page, reloadKey]);
 
   const refresh = () => {
     setLoading(true);
@@ -138,6 +153,7 @@ const CareerApplications = () => {
     setDetail(null);
     setDetailError("");
     setNextStatus("");
+    setConfirmStatus(null);
     setNoteText("");
   };
 
@@ -168,14 +184,14 @@ const CareerApplications = () => {
     jobLocation: updated.jobLocation || previous.jobLocation,
   });
 
-  const changeApplicationStatus = async () => {
-    if (!detail || !nextStatus) return;
+  const changeApplicationStatus = async (statusToSet: CareerApplicationStatus) => {
+    if (!detail) return;
     setStatusBusy(true);
     try {
-      const updated = await updateCareerApplicationStatus(detail.id, nextStatus);
+      const updated = await updateCareerApplicationStatus(detail.id, statusToSet);
       setDetail(mergeJobInfo(updated, detail));
       setNextStatus("");
-      showToast(`Status changed to ${APPLICATION_STATUS_META[nextStatus].label}`, "success");
+      showToast(`Status changed to ${APPLICATION_STATUS_META[statusToSet].label}`, "success");
       setReloadKey((value) => value + 1);
     } catch (updateError) {
       showToast(
@@ -218,6 +234,16 @@ const CareerApplications = () => {
   };
 
   const allowedNext = detail ? APPLICATION_TRANSITIONS[detail.status] ?? [] : [];
+
+  /* Reject aur Hired se pehle confirm poochte hain; baaki status seedhe lagte hain. */
+  const requestStatusChange = () => {
+    if (!nextStatus) return;
+    if (nextStatus === "rejected" || nextStatus === "hired") {
+      setConfirmStatus(nextStatus);
+      return;
+    }
+    void changeApplicationStatus(nextStatus);
+  };
 
   return (
     <AdminLayout>
@@ -267,6 +293,67 @@ const CareerApplications = () => {
               ]}
               compact
             />
+            <FilterSelect
+              label="Filter by gender"
+              value={genderFilter}
+              onChange={(value) => {
+                setLoading(true);
+                setPage(1);
+                setGenderFilter(value);
+              }}
+              options={[
+                { value: "all", label: "All genders" },
+                ...APPLICATION_GENDERS.map((value) => ({ value, label: value })),
+              ]}
+              compact
+            />
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="career-app-from-date" className="text-[11px] font-medium text-slate-500">
+                From
+              </label>
+              <input
+                id="career-app-from-date"
+                type="date"
+                value={fromDate}
+                max={toDate || undefined}
+                onChange={(event) => {
+                  setLoading(true);
+                  setPage(1);
+                  setFromDate(event.target.value);
+                }}
+                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-none focus:border-[rgb(6,106,156)]"
+              />
+              <label htmlFor="career-app-to-date" className="text-[11px] font-medium text-slate-500">
+                To
+              </label>
+              <input
+                id="career-app-to-date"
+                type="date"
+                value={toDate}
+                min={fromDate || undefined}
+                onChange={(event) => {
+                  setLoading(true);
+                  setPage(1);
+                  setToDate(event.target.value);
+                }}
+                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-none focus:border-[rgb(6,106,156)]"
+              />
+              {(fromDate || toDate) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoading(true);
+                    setPage(1);
+                    setFromDate("");
+                    setToDate("");
+                  }}
+                  className="text-xs text-slate-500 hover:text-slate-700"
+                  title="Clear date range"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
             <FilterSelect
               label="Sort by date"
               value={order}
@@ -602,7 +689,7 @@ const CareerApplications = () => {
                       </select>
                       <button
                         type="button"
-                        onClick={() => void changeApplicationStatus()}
+                        onClick={requestStatusChange}
                         disabled={!nextStatus || statusBusy}
                         className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
                         style={{ background: BRAND }}
@@ -688,6 +775,25 @@ const CareerApplications = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {detail && confirmStatus && (
+        <ConfirmDialog
+          title={confirmStatus === "rejected" ? "Reject application?" : "Mark as hired?"}
+          message={
+            confirmStatus === "rejected"
+              ? `${detail.fullName || "This candidate"}'s application will be marked Rejected. The candidate will get an email.`
+              : `${detail.fullName || "This candidate"} will be marked Hired. The candidate will get an email.`
+          }
+          confirmLabel={confirmStatus === "rejected" ? "Reject" : "Mark as hired"}
+          danger={confirmStatus === "rejected"}
+          onCancel={() => setConfirmStatus(null)}
+          onConfirm={() => {
+            const statusToSet = confirmStatus;
+            setConfirmStatus(null);
+            void changeApplicationStatus(statusToSet);
+          }}
+        />
       )}
     </AdminLayout>
   );
