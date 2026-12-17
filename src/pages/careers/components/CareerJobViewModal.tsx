@@ -18,6 +18,26 @@ const Field = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
+const ItemList = ({ title, items }: { title: string; items: string[] }) => (
+  <section className="rounded-xl border border-slate-200 p-3">
+    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+      {title} ({items.length})
+    </p>
+    {items.length === 0 ? (
+      <p className="mt-1 text-xs text-slate-400">None added.</p>
+    ) : (
+      <ul className="mt-2 space-y-1.5 text-sm text-slate-700">
+        {items.map((item, index) => (
+          <li key={index} className="flex gap-1.5">
+            <span className="mt-0.5 text-[rgb(38,174,144)]">+</span>
+            <span className="break-words">{item}</span>
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+);
+
 const CareerJobViewModal = ({
   job,
   onClose,
@@ -87,41 +107,8 @@ const CareerJobViewModal = ({
         </section>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <section className="rounded-xl border border-slate-200 p-3">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-              Requirements ({job.requirements.length})
-            </p>
-            {job.requirements.length === 0 ? (
-              <p className="mt-1 text-xs text-slate-400">No requirements added.</p>
-            ) : (
-              <ul className="mt-2 space-y-1.5 text-sm text-slate-700">
-                {job.requirements.map((item, index) => (
-                  <li key={index} className="flex gap-1.5">
-                    <span className="mt-0.5 text-[rgb(38,174,144)]">+</span>
-                    <span className="break-words">{item}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <section className="rounded-xl border border-slate-200 p-3">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-              Skills ({job.skills.length})
-            </p>
-            {job.skills.length === 0 ? (
-              <p className="mt-1 text-xs text-slate-400">No skills added.</p>
-            ) : (
-              <ul className="mt-2 space-y-1.5 text-sm text-slate-700">
-                {job.skills.map((item, index) => (
-                  <li key={index} className="flex gap-1.5">
-                    <span className="mt-0.5 text-[rgb(38,174,144)]">+</span>
-                    <span className="break-words">{item}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          <ItemList title="Requirements" items={job.requirements} />
+          <ItemList title="Skills" items={job.skills} />
         </div>
 
         <div className="mt-5 flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
