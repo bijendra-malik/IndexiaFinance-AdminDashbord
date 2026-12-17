@@ -36,6 +36,7 @@ import {
   APPLICATION_STATUS_META,
   BRAND,
   JOB_STATUS_META,
+  dateOnly,
   dateTime,
   fileSize,
   initialsOf,
@@ -52,6 +53,15 @@ detail aati hai: contact info, resume download (authorized), status change
 */
 
 const PAGE_SIZE = 20;
+
+const EMAIL_STATUS_META: Record<
+  "sending" | "sent" | "failed",
+  { label: string; badge: string }
+> = {
+  sending: { label: "Sending…", badge: "bg-amber-50 text-amber-800 ring-amber-200" },
+  sent: { label: "Sent", badge: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
+  failed: { label: "Failed", badge: "bg-rose-50 text-rose-700 ring-rose-200" },
+};
 
 const CareerApplications = () => {
   const { showToast } = useToast();
@@ -84,6 +94,8 @@ const CareerApplications = () => {
   /* Reject / Hired se pehle confirm popup ke liye. */
   const [confirmStatus, setConfirmStatus] = useState<CareerApplicationStatus | null>(null);
   const [statusBusy, setStatusBusy] = useState(false);
+  const [interviewDate, setInterviewDate] = useState("");
+  const [interviewTime, setInterviewTime] = useState("");
   const [noteText, setNoteText] = useState("");
   const [noteBusy, setNoteBusy] = useState(false);
   const [downloadingId, setDownloadingId] = useState("");
@@ -161,6 +173,8 @@ const CareerApplications = () => {
     setDetail(null);
     setDetailError("");
     setNextStatus("");
+    setInterviewDate("");
+    setInterviewTime("");
     setConfirmStatus(null);
     setNoteText("");
   };
@@ -192,13 +206,37 @@ const CareerApplications = () => {
     jobLocation: updated.jobLocation || previous.jobLocation,
   });
 
+  /* Mail background me jati hai — 4s baad list/detail refresh se sent/failed dikh jata hai. */
+  const scheduleEmailRefresh = (applicationId: string) => {
+    window.setTimeout(() => {
+      setReloadKey((value) => value + 1);
+      getCareerApplication(applicationId)
+        .then((fresh) => {
+          setDetail((current) =>
+            current && current.id === fresh.id ? mergeJobInfo(fresh, current) : current
+          );
+        })
+        .catch(() => {
+          /* detail refresh failure is harmless */
+        });
+    }, 4000);
+  };
+
   const changeApplicationStatus = async (statusToSet: CareerApplicationStatus) => {
     if (!detail) return;
     setStatusBusy(true);
     try {
-      const updated = await updateCareerApplicationStatus(detail.id, statusToSet);
+      const updated = await updateCareerApplicationStatus(
+        detail.id,
+        statusToSet,
+        statusToSet === "interview"
+          ? { interviewDate: interviewDate || undefined, interviewTime: interviewTime || undefined }
+          : undefined
+      );
       setDetail(mergeJobInfo(updated, detail));
       setNextStatus("");
+      setInterviewDate("");
+      setInterviewTime("");
       showToast(
         updated.email
           ? `Status updated. Email is being sent to ${updated.email}.`
@@ -206,6 +244,7 @@ const CareerApplications = () => {
         "success"
       );
       setReloadKey((value) => value + 1);
+      scheduleEmailRefresh(detail.id);
     } catch (updateError) {
       showToast(
         getApiErrorMessage(updateError, "Could not change the application status."),
@@ -524,6 +563,19 @@ const CareerApplications = () => {
                   <span>Applied {dateTime(application.createdAt)}</span>
                 </div>
 
+                {application.lastEmail && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                    <Mail size={11} className="shrink-0 text-slate-400" />
+                    <span>Last email:</span>
+                    <span
+                      className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${EMAIL_STATUS_META[application.lastEmail.status].badge}`}
+                    >
+                      {EMAIL_STATUS_META[application.lastEmail.status].label}
+                    </span>
+                    <span className="text-slate-400">{dateTime(application.lastEmail.at)}</span>
+                  </div>
+                )}
+
                 <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
                   <button
                     type="button"
@@ -679,6 +731,21 @@ const CareerApplications = () => {
                   </p>
                 </div>
 
+                {detail.lastEmail && (
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                    <Mail size={12} className="shrink-0 text-slate-400" />
+                    <span>Last email:</span>
+                    <span
+                      className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${EMAIL_STATUS_META[detail.lastEmail.status].badge}`}
+                    >
+                      {EMAIL_STATUS_META[detail.lastEmail.status].label}
+                    </span>
+                    <span className="text-slate-400">
+                      {detail.lastEmail.to || detail.email} · {dateTime(detail.lastEmail.at)}
+                    </span>
+                  </div>
+                )}
+
                 {detail.about && (
                   <section className="mt-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
                     <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
@@ -732,12 +799,18 @@ const CareerApplications = () => {
                         : "No further status change is allowed from this status."}
                     </p>
                   ) : (
+                    <>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <select
                         value={nextStatus}
-                        onChange={(event) =>
-                          setNextStatus(event.target.value as CareerApplicationStatus | "")
-                        }
+                        onChange={(event) => {
+                          const value = event.target.value as CareerApplicationStatus | "";
+                          setNextStatus(value);
+                          if (value !== "interview") {
+                            setInterviewDate("");
+                            setInterviewTime("");
+                          }
+                        }}
                         disabled={statusBusy}
                         aria-label="Next status"
                         className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-[rgb(6,106,156)] disabled:opacity-60"
@@ -759,6 +832,34 @@ const CareerApplications = () => {
                         {statusBusy ? "Saving…" : "Update status"}
                       </button>
                     </div>
+                    {nextStatus === "interview" && (
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        <label className="text-[11px] text-slate-500">
+                          Interview date (optional)
+                          <input
+                            type="date"
+                            value={interviewDate}
+                            onChange={(event) => setInterviewDate(event.target.value)}
+                            disabled={statusBusy}
+                            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-[rgb(6,106,156)] disabled:opacity-60"
+                          />
+                        </label>
+                        <label className="text-[11px] text-slate-500">
+                          Interview time (optional)
+                          <input
+                            type="time"
+                            value={interviewTime}
+                            onChange={(event) => setInterviewTime(event.target.value)}
+                            disabled={statusBusy}
+                            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-[rgb(6,106,156)] disabled:opacity-60"
+                          />
+                        </label>
+                        <p className="text-[11px] text-slate-400 sm:col-span-2">
+                          Ye detail candidate ke interview mail me jayegi.
+                        </p>
+                      </div>
+                    )}
+                    </>
                   )}
                 </section>
 
@@ -779,6 +880,17 @@ const CareerApplications = () => {
                             {APPLICATION_STATUS_META[entry.oldStatus].label} →{" "}
                             {APPLICATION_STATUS_META[entry.newStatus].label}
                           </p>
+                          {(entry.interviewDate || entry.interviewTime) && (
+                            <p className="mt-0.5 text-[11px] break-words font-medium text-amber-800">
+                              Interview:{" "}
+                              {[
+                                entry.interviewDate ? dateOnly(`${entry.interviewDate}T00:00:00`) : "",
+                                entry.interviewTime,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </p>
+                          )}
                           <p className="mt-0.5 text-[11px] break-words text-slate-400">
                             {entry.changedByName || "Admin"} · {dateTime(entry.changedAt)}
                           </p>

@@ -115,6 +115,13 @@ export interface CareerResume {
   uploadedAt: string | null;
 }
 
+export interface CareerLastEmail {
+  type: string;
+  status: "sending" | "sent" | "failed";
+  to: string;
+  at: string | null;
+}
+
 export interface CareerApplication {
   id: string;
   jobTitleSnapshot: string;
@@ -130,6 +137,7 @@ export interface CareerApplication {
   resume: CareerResume | null;
   status: CareerApplicationStatus;
   createdAt: string | null;
+  lastEmail: CareerLastEmail | null;
 }
 
 export interface CareerInternalNote {
@@ -143,6 +151,8 @@ export interface CareerStatusHistoryEntry {
   newStatus: CareerApplicationStatus;
   changedByName: string;
   changedAt: string | null;
+  interviewDate: string;
+  interviewTime: string;
 }
 
 export interface CareerApplicationDetail extends CareerApplication {
@@ -260,6 +270,19 @@ const toResume = (value: unknown): CareerResume | null => {
   };
 };
 
+const toLastEmail = (value: unknown): CareerLastEmail | null => {
+  if (value === null || typeof value !== "object") return null;
+  const item = recordOf(value);
+  const status = asText(item.status);
+  if (status !== "sending" && status !== "sent" && status !== "failed") return null;
+  return {
+    type: asText(item.type),
+    status,
+    to: asText(item.to),
+    at: asNullableText(item.at),
+  };
+};
+
 const toApplication = (value: unknown): CareerApplication => {
   const item = recordOf(value);
   return {
@@ -277,6 +300,7 @@ const toApplication = (value: unknown): CareerApplication => {
     resume: toResume(item.resume),
     status: asApplicationStatus(item.status),
     createdAt: asNullableText(item.createdAt),
+    lastEmail: toLastEmail(item.lastEmail),
   };
 };
 
@@ -301,6 +325,8 @@ const toApplicationDetail = (value: unknown): CareerApplicationDetail => {
         newStatus: asApplicationStatus(entry.newStatus),
         changedByName: asText(entry.changedByName),
         changedAt: asNullableText(entry.changedAt),
+        interviewDate: asText(entry.interviewDate),
+        interviewTime: asText(entry.interviewTime),
       };
     }),
   };
@@ -448,11 +474,20 @@ export const getCareerApplication = async (id: string): Promise<CareerApplicatio
 
 export const updateCareerApplicationStatus = async (
   id: string,
-  status: CareerApplicationStatus
+  status: CareerApplicationStatus,
+  interview?: { interviewDate?: string; interviewTime?: string }
 ): Promise<CareerApplicationDetail> => {
   const { data } = await axiosInstance.patch<Record<string, unknown>>(
     `/careers/applications/${encodeURIComponent(id)}/status`,
-    { status }
+    {
+      status,
+      ...(status === "interview" && interview?.interviewDate
+        ? { interviewDate: interview.interviewDate }
+        : {}),
+      ...(status === "interview" && interview?.interviewTime
+        ? { interviewTime: interview.interviewTime }
+        : {}),
+    }
   );
   return toApplicationDetail(data.data);
 };
