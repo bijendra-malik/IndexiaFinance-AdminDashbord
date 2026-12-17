@@ -196,11 +196,10 @@ const CareerApplications = () => {
       const updated = await updateCareerApplicationStatus(detail.id, statusToSet);
       setDetail(mergeJobInfo(updated, detail));
       setNextStatus("");
-      const label = APPLICATION_STATUS_META[statusToSet].label;
       showToast(
         detail.email
-          ? `Status changed to ${label}. Email sent to ${detail.email}.`
-          : `Status changed to ${label}.`,
+          ? `Status updated. Email is being sent to ${detail.email}.`
+          : "Status updated.",
         "success"
       );
       setReloadKey((value) => value + 1);

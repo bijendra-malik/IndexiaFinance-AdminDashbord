@@ -3,12 +3,14 @@ import {
   Briefcase,
   CheckCircle2,
   CircleSlash,
+  Eye,
   GraduationCap,
   IndianRupee,
   MapPin,
   Pencil,
   Plus,
   Search,
+  Trash2,
   Users,
   X,
   type LucideIcon,
@@ -18,6 +20,7 @@ import PageHeader from "../../components/common/PageHeader";
 import Pagination from "../../components/common/Pagination";
 import FilterSelect from "../../components/common/FilterSelect";
 import StatCard from "../../components/common/StatCard";
+import ConfirmDialog from "../../components/common/ConfirmDialog";
 import {
   TableCard,
   TableEmpty,
@@ -30,6 +33,7 @@ import {
   CAREER_JOB_STATUSES,
   EMPLOYMENT_TYPES,
   createCareerJob,
+  deleteCareerJob,
   listCareerJobs,
   updateCareerJob,
   updateCareerJobStatus,
@@ -41,14 +45,16 @@ import { BRAND, JOB_STATUS_META } from "./careerUi";
 import CareerJobFormModal, {
   type CareerJobFormValues,
 } from "./components/CareerJobFormModal";
+import CareerJobViewModal from "./components/CareerJobViewModal";
 
 /*
 ==========================================
 Careers — jobs list (/careers/jobs)
 
-Admin yahan se job openings banata hai, edit karta hai aur status badalta hai
-(draft / published / closed / archived). Public page par sirf published jobs
-dikhte hain. Jobs delete nahi hote — archive karne par list se hat jaate hain.
+Admin yahan se job openings banata hai, edit karta hai, poori details dekhta
+hai, status badalta hai (draft / published / closed / archived) aur job delete
+bhi kar sakta hai. Public page par sirf published jobs dikhte hain. Applications
+apna job title snapshot rakhti hain, isliye delete se wo safe rehti hain.
 ==========================================
 */
 
@@ -129,6 +135,9 @@ const CareerJobs = () => {
   const [modal, setModal] = useState<{ mode: "create" | "edit"; job?: CareerJob } | null>(
     null
   );
+  const [viewJob, setViewJob] = useState<CareerJob | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CareerJob | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [busyId, setBusyId] = useState("");
 
@@ -241,6 +250,22 @@ const CareerJobs = () => {
       showToast(getApiErrorMessage(saveError, "Could not save the job."), "error");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const confirmDeleteJob = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteCareerJob(deleteTarget.id);
+      setDeleteTarget(null);
+      setViewJob((current) => (current?.id === deleteTarget.id ? null : current));
+      showToast("Job deleted successfully", "success");
+      refresh();
+    } catch (deleteError) {
+      showToast(getApiErrorMessage(deleteError, "Could not delete the job."), "error");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -472,10 +497,27 @@ const CareerJobs = () => {
                   </select>
                   <button
                     type="button"
-                    onClick={() => setModal({ mode: "edit", job })}
+                    onClick={() => setViewJob(job)}
+                    title="View full details"
                     className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-[rgb(6,106,156)] hover:text-[rgb(6,106,156)]"
                   >
+                    <Eye size={12} /> View
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModal({ mode: "edit", job })}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-[rgb(6,106,156)] hover:text-[rgb(6,106,156)]"
+                  >
                     <Pencil size={12} /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(job)}
+                    title="Delete job"
+                    aria-label={`Delete ${job.title}`}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                  >
+                    <Trash2 size={12} />
                   </button>
                 </div>
               </article>
@@ -509,6 +551,31 @@ const CareerJobs = () => {
             if (!submitting) setModal(null);
           }}
           onSubmit={(values) => void submitJob(values)}
+        />
+      )}
+
+      {viewJob && (
+        <CareerJobViewModal
+          job={viewJob}
+          onClose={() => setViewJob(null)}
+          onEdit={() => {
+            const job = viewJob;
+            setViewJob(null);
+            setModal({ mode: "edit", job });
+          }}
+        />
+      )}
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title="Delete job?"
+          message={`"${deleteTarget.title}" will be permanently deleted. Existing applications stay safe with their job title. This cannot be undone.`}
+          confirmLabel="Delete job"
+          isSubmitting={deleting}
+          onCancel={() => {
+            if (!deleting) setDeleteTarget(null);
+          }}
+          onConfirm={() => void confirmDeleteJob()}
         />
       )}
     </AdminLayout>

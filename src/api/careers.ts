@@ -83,7 +83,9 @@ export interface CareerJob {
   description: string;
   requirements: string[];
   skills: string[];
+  publishedAt: string | null;
   createdAt: string | null;
+  updatedAt: string | null;
   status: CareerJobStatus;
   sortOrder: number;
 }
@@ -236,7 +238,9 @@ const toJob = (value: unknown): CareerJob => {
     description: asText(item.description),
     requirements: asStringList(item.requirements),
     skills: asStringList(item.skills),
+    publishedAt: asNullableText(item.publishedAt),
     createdAt: asNullableText(item.createdAt),
+    updatedAt: asNullableText(item.updatedAt),
     status: asJobStatus(item.status),
     sortOrder: asNumber(item.sortOrder),
   };
@@ -389,6 +393,10 @@ export const updateCareerJobStatus = async (
     { status }
   );
   return toJob(data.data);
+};
+
+export const deleteCareerJob = async (id: string): Promise<void> => {
+  await axiosInstance.delete(`/careers/jobs/${encodeURIComponent(id)}`);
 };
 
 // ── Applications ─────────────────────────────────────────────────────────────
