@@ -120,6 +120,7 @@ export interface CareerLastEmail {
   status: "sending" | "sent" | "failed";
   to: string;
   at: string | null;
+  error: string;
 }
 
 export interface CareerApplication {
@@ -280,6 +281,7 @@ const toLastEmail = (value: unknown): CareerLastEmail | null => {
     status,
     to: asText(item.to),
     at: asNullableText(item.at),
+    error: asText(item.error),
   };
 };
 

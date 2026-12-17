@@ -573,6 +573,14 @@ const CareerApplications = () => {
                       {EMAIL_STATUS_META[application.lastEmail.status].label}
                     </span>
                     <span className="text-slate-400">{dateTime(application.lastEmail.at)}</span>
+                    {application.lastEmail.status === "failed" && application.lastEmail.error && (
+                      <span
+                        className="w-full break-words [overflow-wrap:anywhere] text-rose-600"
+                        title={application.lastEmail.error}
+                      >
+                        Reason: {application.lastEmail.error}
+                      </span>
+                    )}
                   </div>
                 )}
 
@@ -743,6 +751,11 @@ const CareerApplications = () => {
                     <span className="text-slate-400">
                       {detail.lastEmail.to || detail.email} · {dateTime(detail.lastEmail.at)}
                     </span>
+                    {detail.lastEmail.status === "failed" && detail.lastEmail.error && (
+                      <span className="w-full break-words rounded-lg bg-rose-50 px-2.5 py-1.5 text-rose-700 [overflow-wrap:anywhere]">
+                        Reason: {detail.lastEmail.error}
+                      </span>
+                    )}
                   </div>
                 )}
 
