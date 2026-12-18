@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Briefcase, Download, FileText, Inbox, Mail, MapPin, Phone, Search, Trash2, X } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
@@ -101,6 +101,10 @@ const CareerApplications = () => {
   const [downloadingId, setDownloadingId] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<CareerApplication | null>(null);
   const [deleting, setDeleting] = useState(false);
+  /* Fast open/close me purane request ka response naye detail par na likhe. */
+  const detailRequestRef = useRef(0);
+  /* StrictMode me same deep-link ka double fetch rokne ke liye. */
+  const lastOpenIdRef = useRef("");
 
   /* Jobs dropdown ke liye — Open Application filter ke saath. */
   useEffect(() => {
@@ -179,22 +183,32 @@ const CareerApplications = () => {
     setNoteText("");
   };
 
-  const openApplication = async (application: CareerApplication) => {
-    setSelectedId(application.id);
+  /* Direct id se popup kholo — list page/filter par depend nahi karta. */
+  const openApplicationById = async (applicationId: string) => {
+    const requestId = ++detailRequestRef.current;
+    setSelectedId(applicationId);
     resetDetail();
     setDetailLoading(true);
     try {
-      const data = await getCareerApplication(application.id);
+      const data = await getCareerApplication(applicationId);
+      if (requestId !== detailRequestRef.current) return;
       setDetail(data);
     } catch (loadError) {
+      if (requestId !== detailRequestRef.current) return;
       setDetailError(getApiErrorMessage(loadError, "Could not load this application."));
     } finally {
-      setDetailLoading(false);
+      if (requestId === detailRequestRef.current) setDetailLoading(false);
     }
   };
 
+  const openApplication = (application: CareerApplication) => {
+    void openApplicationById(application.id);
+  };
+
   const closeModal = () => {
+    detailRequestRef.current += 1;
     setSelectedId(null);
+    setDetailLoading(false);
     resetDetail();
   };
 
@@ -301,16 +315,29 @@ const CareerApplications = () => {
     }
   };
 
-  /* Dashboard se "open" link aaye to us application ka popup seedha kholo. */
+  /* Dashboard/notification se "open" link aaye to application direct id se kholo. */
   useEffect(() => {
     const openId = searchParams.get("open");
-    if (!openId || selectedId || loading || !result) return;
-    const found = result.items.find((item) => item.id === openId);
-    if (!found) return;
-    setSearchParams({}, { replace: true });
-    void openApplication(found);
+    if (!openId) {
+      lastOpenIdRef.current = "";
+      return;
+    }
+    if (lastOpenIdRef.current === openId) return;
+    lastOpenIdRef.current = openId;
+
+    /* Sirf `open` hatao — status jaise baaki params safe rehte hain. */
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("open");
+        return next;
+      },
+      { replace: true }
+    );
+
+    void openApplicationById(openId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams, selectedId, loading, result]);
+  }, [searchParams, setSearchParams]);
 
   const allowedNext = detail ? APPLICATION_TRANSITIONS[detail.status] ?? [] : [];
 
@@ -518,7 +545,7 @@ const CareerApplications = () => {
                     <div className="min-w-0">
                       <button
                         type="button"
-                        onClick={() => void openApplication(application)}
+                        onClick={() => openApplication(application)}
                         className="block max-w-full truncate text-left text-sm font-semibold text-slate-800 hover:text-[rgb(6,106,156)] hover:underline"
                       >
                         {application.fullName || "Unnamed candidate"}
@@ -591,7 +618,7 @@ const CareerApplications = () => {
                 <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
                   <button
                     type="button"
-                    onClick={() => void openApplication(application)}
+                    onClick={() => openApplication(application)}
                     className="flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-[rgb(6,106,156)] hover:text-[rgb(6,106,156)]"
                   >
                     View details
