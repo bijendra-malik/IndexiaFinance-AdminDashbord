@@ -87,6 +87,9 @@ const CareerJobViewModal = ({
           <Field label="Department" value={job.department} />
           <Field label="Location" value={job.location} />
           <Field label="Employment type" value={job.employmentType} />
+          <Field label="Work mode" value={job.workMode} />
+          <Field label="Working days" value={job.workingDays} />
+          <Field label="Timing" value={job.workTiming} />
           <Field label="Experience" value={job.experience} />
           <Field label="Gender preference" value={job.genderPreferenceLabel} />
           <Field label="Education qualification" value={job.educationQualification} />

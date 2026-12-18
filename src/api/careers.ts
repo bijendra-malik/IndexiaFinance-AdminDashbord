@@ -17,6 +17,8 @@ export type CareerJobStatusFilter = CareerJobStatus | "all";
 export const EMPLOYMENT_TYPES = ["Full-time", "Part-time", "Contract", "Internship"] as const;
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
 
+export const WORK_MODES = ["Work from Office", "Work from Home", "Hybrid"] as const;
+
 /** Same options as the website apply form. */
 export const EXPERIENCE_LEVELS = [
   "Fresher",
@@ -73,6 +75,9 @@ export interface CareerJob {
   department: string;
   location: string;
   employmentType: string;
+  workMode: string;
+  workingDays: string;
+  workTiming: string;
   experience: string;
   salaryMin: number | null;
   salaryMax: number | null;
@@ -96,6 +101,9 @@ export interface CareerJobPayload {
   department: string;
   location: string;
   employmentType: string;
+  workMode: string;
+  workingDays: string;
+  workTiming: string;
   experience?: string;
   salaryMin?: number | null;
   salaryMax?: number | null;
@@ -247,6 +255,9 @@ const toJob = (value: unknown): CareerJob => {
     department: asText(item.department),
     location: asText(item.location),
     employmentType: asText(item.employmentType) || "Full-time",
+    workMode: asText(item.workMode) || "Work from Office",
+    workingDays: asText(item.workingDays) || "6 Days",
+    workTiming: asText(item.workTiming) || "10:00 AM to 07:00 PM",
     experience: asText(item.experience),
     salaryMin: asNullableNumber(item.salaryMin),
     salaryMax: asNullableNumber(item.salaryMax),
@@ -365,6 +376,9 @@ const cleanJobPayload = (
     department: payload.department.trim(),
     location: payload.location.trim(),
     employmentType: payload.employmentType,
+    workMode: payload.workMode,
+    workingDays: payload.workingDays.trim(),
+    workTiming: payload.workTiming.trim(),
     experience: payload.experience?.trim() ?? "",
     salaryMin: payload.salaryMin ?? null,
     salaryMax: payload.salaryMax ?? null,

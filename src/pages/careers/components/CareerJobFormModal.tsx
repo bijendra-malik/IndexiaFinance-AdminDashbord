@@ -3,6 +3,7 @@ import { Loader2, X } from "lucide-react";
 import {
   CAREER_JOB_STATUSES,
   EMPLOYMENT_TYPES,
+  WORK_MODES,
   EXPERIENCE_LEVELS,
   GENDER_PREFERENCES,
   GENDER_PREFERENCE_LABELS,
@@ -63,6 +64,9 @@ const CareerJobFormModal = ({
   const [employmentType, setEmploymentType] = useState<string>(
     job?.employmentType ?? "Full-time"
   );
+  const [workMode, setWorkMode] = useState<string>(job?.workMode ?? "Work from Office");
+  const [workingDays, setWorkingDays] = useState(job?.workingDays ?? "6 Days");
+  const [workTiming, setWorkTiming] = useState(job?.workTiming ?? "10:00 AM to 07:00 PM");
   const [genderPreference, setGenderPreference] = useState<string>(
     genderPreferenceValue(job?.genderPreferenceLabel)
   );
@@ -125,6 +129,9 @@ const CareerJobFormModal = ({
       department: department.trim(),
       location: location.trim(),
       employmentType,
+      workMode,
+      workingDays: workingDays.trim(),
+      workTiming: workTiming.trim(),
       experience: experience.trim(),
       salaryMin: minValue,
       salaryMax: maxValue,
@@ -245,6 +252,52 @@ const CareerJobFormModal = ({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div>
+              <label className={LABEL_CLASS} htmlFor="career-job-work-mode">
+                Work mode
+              </label>
+              <select
+                id="career-job-work-mode"
+                value={workMode}
+                onChange={(event) => setWorkMode(event.target.value)}
+                className={INPUT_CLASS}
+              >
+                {WORK_MODES.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {mode}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className={LABEL_CLASS} htmlFor="career-job-working-days">
+                Working days
+              </label>
+              <input
+                id="career-job-working-days"
+                value={workingDays}
+                onChange={(event) => setWorkingDays(event.target.value)}
+                placeholder="6 Days"
+                maxLength={60}
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div>
+              <label className={LABEL_CLASS} htmlFor="career-job-work-timing">
+                Timing
+              </label>
+              <input
+                id="career-job-work-timing"
+                value={workTiming}
+                onChange={(event) => setWorkTiming(event.target.value)}
+                placeholder="10:00 AM to 07:00 PM"
+                maxLength={60}
+                className={INPUT_CLASS}
+              />
             </div>
 
             <div>
