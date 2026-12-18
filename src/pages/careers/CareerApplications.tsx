@@ -71,7 +71,7 @@ const CareerApplications = () => {
     const initial = searchParams.get("status");
     return APPLICATION_STATUSES.find((item) => item === initial) ?? "all";
   });
-  const [jobFilter, setJobFilter] = useState("all");
+  const [jobFilter, setJobFilter] = useState(() => searchParams.get("jobId") || "all");
   const [genderFilter, setGenderFilter] = useState("all");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");

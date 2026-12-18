@@ -161,9 +161,17 @@ export interface CareerApplicationDetail extends CareerApplication {
   statusHistory: CareerStatusHistoryEntry[];
 }
 
+export interface CareerJobApplicationCount {
+  /** Job id, or "open" when the application has no job. */
+  jobId: string;
+  title: string;
+  count: number;
+}
+
 export interface CareerApplicationSummary {
   total: number;
   byStatus: Record<CareerApplicationStatus, number>;
+  byJob: CareerJobApplicationCount[];
 }
 
 export interface CareerListResult<T> {
@@ -460,7 +468,18 @@ export const getCareerApplicationsSummary = async (): Promise<CareerApplicationS
   const total =
     asNumber(summary.total) ||
     APPLICATION_STATUSES.reduce((sum, status) => sum + byStatus[status], 0);
-  return { total, byStatus };
+  const rawByJob = Array.isArray(summary.byJob) ? summary.byJob : [];
+  const byJob = rawByJob
+    .map((value) => {
+      const item = recordOf(value);
+      return {
+        jobId: asText(item.jobId) || "open",
+        title: asText(item.title) || "Open Application",
+        count: asNumber(item.count),
+      };
+    })
+    .filter((item) => item.count > 0);
+  return { total, byStatus, byJob };
 };
 
 export const deleteCareerApplication = async (id: string): Promise<void> => {

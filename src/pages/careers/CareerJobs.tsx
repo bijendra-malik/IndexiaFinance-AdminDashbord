@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Briefcase,
   CheckCircle2,
@@ -118,7 +119,11 @@ const STAT_CARDS: {
 const CareerJobs = () => {
   const { showToast } = useToast();
 
-  const [status, setStatus] = useState<CareerJobStatus | "all">("all");
+  const [searchParams] = useSearchParams();
+  const [status, setStatus] = useState<CareerJobStatus | "all">(() => {
+    const initial = searchParams.get("status");
+    return CAREER_JOB_STATUSES.find((item) => item === initial) ?? "all";
+  });
   const [employmentType, setEmploymentType] = useState("all");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");

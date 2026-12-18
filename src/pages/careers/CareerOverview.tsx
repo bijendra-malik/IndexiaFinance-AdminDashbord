@@ -9,6 +9,7 @@ import {
   listCareerJobs,
   type CareerApplication,
   type CareerApplicationStatus,
+  type CareerJobApplicationCount,
 } from "../../api/careers";
 import { getApiErrorMessage } from "../../utils/apiError";
 import { APPLICATION_STATUS_META, dateTime } from "./careerUi";
@@ -26,6 +27,7 @@ interface CareerCounts {
   applicationsTotal: number;
   applicationsNew: number;
   byStatus: Record<CareerApplicationStatus, number>;
+  byJob: CareerJobApplicationCount[];
 }
 
 const formatCount = (value: number) => value.toLocaleString("en-IN");
@@ -54,7 +56,7 @@ const CareerOverview = () => {
         const [published, draft, applications, summary] = await Promise.all([
           listCareerJobs({ status: "published", limit: 1 }),
           listCareerJobs({ status: "draft", limit: 1 }),
-          listCareerApplications({ limit: 3, order: "desc" }),
+          listCareerApplications({ limit: 5, order: "desc" }),
           getCareerApplicationsSummary(),
         ]);
         if (cancelled) return;
@@ -64,6 +66,7 @@ const CareerOverview = () => {
           applicationsTotal: summary.total,
           applicationsNew: summary.byStatus.new,
           byStatus: summary.byStatus,
+          byJob: summary.byJob,
         });
         setRecent(applications.items);
         setError("");
@@ -86,6 +89,8 @@ const CareerOverview = () => {
     setError("");
     setReloadToken((token) => token + 1);
   };
+
+  const maxJobCount = Math.max(1, ...(counts?.byJob.map((item) => item.count) ?? [0]));
 
   return (
     <AdminLayout>
@@ -113,29 +118,80 @@ const CareerOverview = () => {
         </div>
       </div>
 
-      {error ? (
-        <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          {error}
-        </p>
-      ) : loading && !counts ? (
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, index) => (
-            <div key={index} className="h-24 animate-pulse rounded-xl bg-slate-100" />
-          ))}
+      {error && !counts ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-60"
+          >
+            <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
+            Retry
+          </button>
         </div>
-      ) : counts ? (
+      ) : loading && !counts ? (
         <>
           <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <SummaryCard
-              label="Published jobs"
-              value={formatCount(counts.jobsPublished)}
-              sub="Visible on the public careers page"
-            />
-            <SummaryCard
-              label="Draft jobs"
-              value={formatCount(counts.jobsDraft)}
-              sub="Not published yet"
-            />
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="h-24 animate-pulse rounded-xl bg-slate-100" />
+            ))}
+          </div>
+          <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-100 sm:grid-cols-3 xl:grid-cols-6">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div key={index} className="h-11 animate-pulse bg-white" />
+            ))}
+          </div>
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div className="h-12 animate-pulse border-b border-slate-100 bg-slate-50" />
+            <div className="space-y-3 p-5">
+              {Array.from({ length: 5 }).map((_, index) => (
+                <div key={index} className="h-8 animate-pulse rounded-lg bg-slate-100" />
+              ))}
+            </div>
+          </div>
+        </>
+      ) : counts ? (
+        <>
+          {error ? (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              <span>{error}</span>
+              <button
+                type="button"
+                onClick={refresh}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-60"
+              >
+                <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
+                Retry
+              </button>
+            </div>
+          ) : null}
+
+          <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Link
+              to="/careers/jobs?status=published"
+              aria-label="View published jobs"
+              className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50 focus-visible:ring-offset-2"
+            >
+              <SummaryCard
+                label="Published jobs"
+                value={formatCount(counts.jobsPublished)}
+                sub="Visible on the public careers page"
+              />
+            </Link>
+            <Link
+              to="/careers/jobs?status=draft"
+              aria-label="View draft jobs"
+              className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50 focus-visible:ring-offset-2"
+            >
+              <SummaryCard
+                label="Draft jobs"
+                value={formatCount(counts.jobsDraft)}
+                sub="Not published yet"
+              />
+            </Link>
             <SummaryCard
               label="Total applications"
               value={formatCount(counts.applicationsTotal)}
@@ -183,55 +239,98 @@ const CareerOverview = () => {
             </div>
           </div>
 
-          <Panel
-            title="Recent applications"
-            subtitle="Latest candidates from the public careers page"
-            action={
-              <Link
-                to="/careers/applications"
-                className="shrink-0 text-xs font-semibold text-sky-700 hover:underline"
+          <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
+            <div className="xl:col-span-2">
+              <Panel
+                title="Applications by role"
+                subtitle="Top roles by number of applications"
               >
-                View all
-              </Link>
-            }
-          >
-            {recent.length === 0 ? (
-              <p className="px-5 py-8 text-center text-sm text-slate-400">
-                No applications yet.
-              </p>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {recent.map((application) => {
-                  const meta = APPLICATION_STATUS_META[application.status];
-                  return (
-                    <li key={application.id}>
-                      <Link
-                        to={`/careers/applications?open=${encodeURIComponent(application.id)}`}
-                        className="flex items-center gap-3 px-5 py-2.5 text-sm transition-colors hover:bg-slate-50"
-                      >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[rgba(6,106,156,0.08)] text-[rgb(6,106,156)]">
-                          <FileText size={14} />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-semibold text-slate-800">
-                            {application.fullName || "Unnamed candidate"}
-                          </p>
-                          <p className="truncate text-[11px] text-slate-400">
-                            {application.jobTitleSnapshot} · {dateTime(application.createdAt)}
-                          </p>
-                        </div>
-                        <span
-                          className={`inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${meta.badge}`}
+                {counts.byJob.length === 0 ? (
+                  <p className="px-5 py-8 text-center text-sm text-slate-400">
+                    No applications yet.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {counts.byJob.map((item) => (
+                      <li key={`${item.jobId}:${item.title}`}>
+                        <Link
+                          to={`/careers/applications?jobId=${encodeURIComponent(item.jobId)}`}
+                          className="group block px-5 py-3 transition-colors hover:bg-slate-50"
                         >
-                          {meta.label}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Panel>
+                          <div className="mb-1.5 flex items-center justify-between gap-3">
+                            <span className="truncate text-sm font-semibold text-slate-700 group-hover:text-slate-900">
+                              {item.title}
+                            </span>
+                            <span className="shrink-0 text-sm font-bold tabular-nums text-slate-900">
+                              {formatCount(item.count)}
+                            </span>
+                          </div>
+                          <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              className="h-full rounded-full bg-[rgb(6,106,156)]"
+                              style={{ width: `${Math.round((item.count / maxJobCount) * 100)}%` }}
+                            />
+                          </div>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
+            </div>
+
+            <div className="xl:col-span-3">
+              <Panel
+                title="Recent applications"
+                subtitle="Latest candidates from the public careers page"
+                action={
+                  <Link
+                    to="/careers/applications"
+                    className="shrink-0 text-xs font-semibold text-sky-700 hover:underline"
+                  >
+                    View all
+                  </Link>
+                }
+              >
+                {recent.length === 0 ? (
+                  <p className="px-5 py-8 text-center text-sm text-slate-400">
+                    No applications yet.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {recent.map((application) => {
+                      const meta = APPLICATION_STATUS_META[application.status];
+                      return (
+                        <li key={application.id}>
+                          <Link
+                            to={`/careers/applications?open=${encodeURIComponent(application.id)}`}
+                            className="flex items-center gap-3 px-5 py-2.5 text-sm transition-colors hover:bg-slate-50"
+                          >
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[rgba(6,106,156,0.08)] text-[rgb(6,106,156)]">
+                              <FileText size={14} />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate font-semibold text-slate-800">
+                                {application.fullName || "Unnamed candidate"}
+                              </p>
+                              <p className="truncate text-[11px] text-slate-400">
+                                {application.jobTitleSnapshot} · {dateTime(application.createdAt)}
+                              </p>
+                            </div>
+                            <span
+                              className={`inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${meta.badge}`}
+                            >
+                              {meta.label}
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </Panel>
+            </div>
+          </div>
         </>
       ) : null}
     </AdminLayout>
