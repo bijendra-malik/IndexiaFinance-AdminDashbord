@@ -25,7 +25,8 @@ export type NotificationKind =
   | "verified"
   | "returned"
   | "decided"
-  | "franchise";
+  | "franchise"
+  | "career";
 
 export type NotificationPriority = "high" | "normal" | "low";
 
@@ -75,7 +76,7 @@ export interface AppNotification {
   /** Server ka read state — per admin, device-independent. */
   read: boolean;
   /** Franchise row ka type: application milestone ya read activity. */
-  activityType?: "franchise_application" | "franchise_read";
+  activityType?: "franchise_application" | "franchise_read" | "career_application";
   /** Franchise ne ye notification padhi ya nahi. */
   viewed?: boolean;
   viewedAt?: string;
@@ -84,7 +85,7 @@ export interface AppNotification {
    * bheje to wahi, warna khaali. Franchise-customer rows ko `/customers/:id`
    * se alag pehchaanne ka reliable source yahi hai; URL par guess nahi karte.
    */
-  channel?: "customer" | "franchise-customer" | "franchise";
+  channel?: "customer" | "franchise-customer" | "franchise" | "career";
   /** Franchise ne apne customer ke liye file kiya — server flag, jab bheje. */
   isFranchiseCustomer?: boolean;
   /** Franchise reference (id/code) — present hone par record franchise side ka hai. */
@@ -146,6 +147,7 @@ const KIND_MAP: Record<string, NotificationKind> = {
   returned: "returned",
   decided: "decided",
   franchise: "franchise",
+  career: "career",
 };
 
 const asString = (value: unknown, fallback = ""): string =>
@@ -154,7 +156,7 @@ const asString = (value: unknown, fallback = ""): string =>
 const toPriority = (value: unknown): NotificationPriority =>
   value === "high" || value === "low" ? value : "normal";
 
-const CHANNELS = ["customer", "franchise-customer", "franchise"] as const;
+const CHANNELS = ["customer", "franchise-customer", "franchise", "career"] as const;
 type NotificationChannel = (typeof CHANNELS)[number];
 
 const toChannel = (raw: RawNotification): NotificationChannel | undefined => {
@@ -168,6 +170,7 @@ const TARGET_LABEL: Record<string, string> = {
   loan: "Open application",
   customer: "Open customer",
   franchise: "Open franchise",
+  career: "Open application",
 };
 
 const toNotification = (raw: RawNotification): AppNotification | null => {
@@ -192,7 +195,9 @@ const toNotification = (raw: RawNotification): AppNotification | null => {
     isFranchiseCustomer: raw.isFranchiseCustomer === true,
     franchiseRef: asString(raw.franchiseCode) || asString(raw.franchiseId),
     activityType:
-      raw.activityType === "franchise_read" || raw.activityType === "franchise_application"
+      raw.activityType === "franchise_read" ||
+      raw.activityType === "franchise_application" ||
+      raw.activityType === "career_application"
         ? raw.activityType
         : undefined,
     viewed: raw.viewed === true,

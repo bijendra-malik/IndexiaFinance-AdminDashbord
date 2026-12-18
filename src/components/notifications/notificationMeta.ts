@@ -1,6 +1,7 @@
 import {
   ArrowUpRight,
   Bell,
+  Briefcase,
   Building2,
   CheckCircle2,
   Clock3,
@@ -38,15 +39,18 @@ export const TABS_BY_ROLE: Record<AdminRole, NotificationTab[]> = {
     },
     { key: "escalation", label: "Escalations", match: (item) => item.kind === "escalation" },
     { key: "franchise", label: "Franchise", match: (item) => item.kind === "franchise" },
+    { key: "career", label: "Careers", match: (item) => item.kind === "career" },
   ],
   sub_admin: [
     { key: "all", label: "All", match: () => true },
     {
       key: "queue",
       label: "Needs review",
-      match: (item) => item.kind !== "escalation" && item.kind !== "decided",
+      match: (item) =>
+        item.kind !== "escalation" && item.kind !== "decided" && item.kind !== "career",
     },
     { key: "escalation", label: "Escalations", match: (item) => item.kind === "escalation" },
+    { key: "career", label: "Careers", match: (item) => item.kind === "career" },
   ],
   admin: [
     { key: "all", label: "All", match: () => true },
@@ -63,6 +67,7 @@ export const KIND_META: Record<NotificationKind, { icon: typeof Bell; tile: stri
   returned: { icon: XCircle, tile: "bg-rose-50 text-rose-600" },
   decided: { icon: ShieldCheck, tile: "bg-indigo-50 text-indigo-600" },
   franchise: { icon: Building2, tile: "bg-violet-50 text-violet-600" },
+  career: { icon: Briefcase, tile: "bg-teal-50 text-teal-600" },
 };
 
 /** Reporting chain — har panel me same order, taaki hierarchy clear rahe. */
@@ -83,9 +88,15 @@ Order matter karta hai: franchise activity → franchise, franchise-customer
 markers → franchise customer, `/franchises/...` → franchise, direct customer →
 customer, baaki sab loan (jisme `/applications/...` bhi hai).
 */
-export type NotificationScope = "franchise" | "franchise_customer" | "customer" | "loan";
+export type NotificationScope =
+  | "franchise"
+  | "franchise_customer"
+  | "customer"
+  | "loan"
+  | "career";
 
 export const notificationScope = (item: AppNotification): NotificationScope => {
+  if (item.kind === "career" || item.channel === "career") return "career";
   if (item.kind === "franchise" || item.targetLabel === "Open franchise") return "franchise";
   if (item.channel === "franchise" || /\/franchises?\//i.test(item.targetPath)) return "franchise";
 
@@ -119,6 +130,10 @@ export const isCustomerScoped = (item: AppNotification): boolean =>
 /** Loan application — loan access gated. */
 export const isLoanScoped = (item: AppNotification): boolean =>
   notificationScope(item) === "loan";
+
+/** Career application — careers.manage gated. */
+export const isCareerScoped = (item: AppNotification): boolean =>
+  notificationScope(item) === "career";
 
 export const timeAgo = (iso: string): string => {
   const time = new Date(iso).getTime();

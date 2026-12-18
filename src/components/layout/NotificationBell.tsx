@@ -18,6 +18,7 @@ import {
   ROLE_CHAIN,
   ROLE_ICONS,
   TABS_BY_ROLE,
+  isCareerScoped,
   isCustomerScoped,
   isFranchiseScoped,
   isLoanScoped,
@@ -81,6 +82,7 @@ const NotificationBell = ({
   const canSeeFranchises = isSuperAdmin || canAccessModule("franchises");
   const canSeeCustomers = isSuperAdmin || canAccessModule("customers");
   const canSeeLoans = isSuperAdmin || accessibleLoanTypes.length > 0;
+  const canSeeCareers = isSuperAdmin || can("careers.manage");
   const navigate = useNavigate();
 
   const [open, setOpen] = useState(false);
@@ -162,9 +164,10 @@ const NotificationBell = ({
         (item) =>
           (canSeeFranchises || !isFranchiseScoped(item)) &&
           (canSeeCustomers || !isCustomerScoped(item)) &&
-          (canSeeLoans || !isLoanScoped(item))
+          (canSeeLoans || !isLoanScoped(item)) &&
+          (canSeeCareers || !isCareerScoped(item))
       ),
-    [items, canSeeFranchises, canSeeCustomers, canSeeLoans]
+    [items, canSeeFranchises, canSeeCustomers, canSeeLoans, canSeeCareers]
   );
 
   const tabs = TABS_BY_ROLE[role] ?? TABS_BY_ROLE.admin;

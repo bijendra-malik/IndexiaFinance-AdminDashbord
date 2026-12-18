@@ -75,6 +75,7 @@ const KIND_LABEL: Record<NotificationKind, string> = {
   returned: "Returned",
   decided: "Decision",
   franchise: "Franchise",
+  career: "Career",
 };
 
 const KIND_BADGE: Record<NotificationKind, string> = {
@@ -85,6 +86,7 @@ const KIND_BADGE: Record<NotificationKind, string> = {
   returned: "bg-rose-50 text-rose-700",
   decided: "bg-indigo-50 text-indigo-700",
   franchise: "bg-violet-50 text-violet-700",
+  career: "bg-teal-50 text-teal-700",
 };
 
 /* Scope badge pehle hi "Franchise" bolta hai, is liye yahan sirf nature likhte hain. */
@@ -99,6 +101,9 @@ const isAdminActor = (item: AppNotification): boolean =>
 
 /* Non-admin actor ka tag — franchise customer ko plain customer na dikhaye. */
 const actorTag = (item: AppNotification) => {
+  if (item.kind === "career" || /candidate|applicant/i.test(item.actorRole)) {
+    return { label: "Candidate", className: "bg-teal-50 text-teal-700" };
+  }
   if (/franchise[-_ ]?customer/i.test(item.actorRole)) {
     return { label: "Franchise customer", className: "bg-amber-50 text-amber-700" };
   }
@@ -146,13 +151,27 @@ const SCOPE_META: Record<
     dot: "bg-sky-400",
     active: "border-sky-400 bg-sky-50 text-sky-700",
   },
+  career: {
+    label: "Career",
+    row: "bg-teal-50/40 hover:bg-teal-50/70",
+    accent: "border-l-teal-400",
+    chip: "border-teal-200 bg-teal-50 text-teal-700",
+    dot: "bg-teal-500",
+    active: "border-teal-400 bg-teal-50 text-teal-700",
+  },
 };
 
 /* Filter ki order — feed me sabse zyada loan rows hoti hain, franchise sabse kam. */
-const SCOPE_ORDER: NotificationScope[] = ["loan", "customer", "franchise_customer", "franchise"];
+const SCOPE_ORDER: NotificationScope[] = [
+  "loan",
+  "customer",
+  "franchise_customer",
+  "franchise",
+  "career",
+];
 
 const NotificationsPage = () => {
-  const { role, isSuperAdmin, canAccessModule, accessibleLoanTypes } = useAuth();
+  const { role, isSuperAdmin, can, canAccessModule, accessibleLoanTypes } = useAuth();
   /*
   Module scope: franchise module na ho to franchise rows/chips nahi, aur
   customers module na ho to direct-customer rows/chips nahi. Isse franchise-
@@ -162,6 +181,7 @@ const NotificationsPage = () => {
   const canSeeCustomers = isSuperAdmin || canAccessModule("customers");
   /* Loan rows sirf tab jab koi product assigned ho (franchise-only admin ke paas nahi hota). */
   const canSeeLoans = isSuperAdmin || accessibleLoanTypes.length > 0;
+  const canSeeCareers = isSuperAdmin || can("careers.manage");
   const navigate = useNavigate();
 
   const [items, setItems] = useState<AppNotification[]>([]);
@@ -210,8 +230,9 @@ const NotificationsPage = () => {
       franchise_customer: canSeeFranchises,
       customer: canSeeCustomers,
       loan: canSeeLoans,
+      career: canSeeCareers,
     }),
-    [canSeeFranchises, canSeeCustomers, canSeeLoans]
+    [canSeeFranchises, canSeeCustomers, canSeeLoans, canSeeCareers]
   );
 
   /* Module scope — feed me aane wali franchise rows ko yahin hata dete hain. */
@@ -250,6 +271,7 @@ const NotificationsPage = () => {
       customer: 0,
       franchise_customer: 0,
       franchise: 0,
+      career: 0,
     };
     tabItems.forEach((item) => {
       base[notificationScope(item)] += 1;
@@ -538,6 +560,12 @@ const NotificationsPage = () => {
               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400">
                 <span className={`h-1.5 w-1.5 rounded-full ${SCOPE_META.loan.dot}`} aria-hidden />
                 Loan
+              </span>
+            )}
+            {canSeeScope.career && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400">
+                <span className={`h-1.5 w-1.5 rounded-full ${SCOPE_META.career.dot}`} aria-hidden />
+                Career
               </span>
             )}
             <p className="text-[11px] tabular-nums text-slate-400">
