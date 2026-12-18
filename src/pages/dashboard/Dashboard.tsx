@@ -783,7 +783,7 @@ const AdminDashboard = () => {
         </div>
       </div>
 
-      {canSeeCareers && <CareersOverview />}
+      {canSeeCareers && <CareersOverview reloadToken={reloadToken} />}
 
       {blockingError && !stats ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center">
