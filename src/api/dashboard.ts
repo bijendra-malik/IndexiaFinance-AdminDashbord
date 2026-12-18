@@ -458,9 +458,10 @@ export const getDashboardStats = async (): Promise<DashboardStats> => {
   const response = await axiosInstance.get<DashboardStatsResponse>("/dashboard/stats");
   const stats = response.data.stats;
   const rawFranchiseStats = stats.franchiseCustomerStats;
-  const hasFranchiseStats = Boolean(
-    rawFranchiseStats && Array.isArray(rawFranchiseStats.byFranchise)
-  );
+  const franchiseRows = Array.isArray(rawFranchiseStats?.byFranchise)
+    ? rawFranchiseStats.byFranchise
+    : [];
+  const franchiseCustomerTotal = toCount(rawFranchiseStats?.total);
 
   /*
   Franchise-customer loans: har franchise row me uske customers ke loans aate
@@ -469,18 +470,16 @@ export const getDashboardStats = async (): Promise<DashboardStats> => {
   */
   const franchiseLoanProducts = new Map<string, number>();
   let franchiseLoanTotal = 0;
-  if (hasFranchiseStats && rawFranchiseStats) {
-    rawFranchiseStats.byFranchise.forEach((row) => {
-      franchiseLoanTotal += toCount(row.loans?.total);
-      (row.loans?.byProduct ?? []).forEach((entry) => {
-        const count = toCount(entry.count);
-        /* Ek product key/slug/label teeno form me aa sakta hai — slug par merge. */
-        const slug = resolveLoanSlug(entry.product);
-        if (!slug || count === 0) return;
-        franchiseLoanProducts.set(slug, (franchiseLoanProducts.get(slug) ?? 0) + count);
-      });
+  franchiseRows.forEach((row) => {
+    franchiseLoanTotal += toCount(row.loans?.total);
+    (row.loans?.byProduct ?? []).forEach((entry) => {
+      const count = toCount(entry.count);
+      /* Ek product key/slug/label teeno form me aa sakta hai — slug par merge. */
+      const slug = resolveLoanSlug(entry.product);
+      if (!slug || count === 0) return;
+      franchiseLoanProducts.set(slug, (franchiseLoanProducts.get(slug) ?? 0) + count);
     });
-  }
+  });
   const franchiseLoanStats = Array.from(franchiseLoanProducts.entries()).map(([slug, count]) => ({
     slug,
     label: getLoanTypeLabel(slug),
@@ -493,6 +492,7 @@ export const getDashboardStats = async (): Promise<DashboardStats> => {
       : franchiseLoanTotal,
     products: franchiseLoanStats,
   };
+  const franchiseCustomersError = stats.franchiseCustomerStatsError || undefined;
   if (
     stats?.dashboardMode === "customers" ||
     stats?.dashboardMode === "franchises" ||
@@ -535,10 +535,9 @@ export const getDashboardStats = async (): Promise<DashboardStats> => {
       */
       recentUpdates: (stats.recentUpdates ?? []).map(toAdminActivity),
       generatedAt: stats.generatedAt ?? new Date().toISOString(),
-      franchiseCustomerTotal: hasFranchiseStats && rawFranchiseStats
-        ? toCount(rawFranchiseStats.total)
-        : 0,
+      franchiseCustomerTotal,
       franchiseCustomerLoans,
+      franchiseCustomersError,
     };
   }
 
@@ -606,10 +605,8 @@ export const getDashboardStats = async (): Promise<DashboardStats> => {
     totalCustomers: toCount(stats.totalCustomers),
     totalFranchises: toCount(stats.totalFranchises),
     recentAccounts,
-    franchiseCustomerTotal: hasFranchiseStats && rawFranchiseStats
-      ? toCount(rawFranchiseStats.total)
-      : 0,
+    franchiseCustomerTotal,
     franchiseCustomerLoans,
-    franchiseCustomersError: stats.franchiseCustomerStatsError || undefined,
+    franchiseCustomersError,
   };
 };
