@@ -42,7 +42,7 @@ const STATUS_ACCENT: Record<CareerApplicationStatus, string> = {
   hired: "bg-emerald-500",
 };
 
-const CareersOverview = () => {
+const CareersOverview = ({ reloadToken = 0 }: { reloadToken?: number }) => {
   const [counts, setCounts] = useState<CareerCounts | null>(null);
   const [recent, setRecent] = useState<CareerApplication[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,7 +81,7 @@ const CareersOverview = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadToken]);
 
   return (
     <section className="mb-5">
@@ -126,12 +126,18 @@ const CareersOverview = () => {
               value={formatCount(counts.applicationsTotal)}
               sub="All candidates so far"
             />
-            <SummaryCard
-              label="New applications"
-              value={formatCount(counts.applicationsNew)}
-              sub="Waiting for review"
-              badge={counts.applicationsNew > 0 ? "Needs review" : undefined}
-            />
+            <Link
+              to="/careers/applications?status=new"
+              aria-label="View new applications"
+              className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50 focus-visible:ring-offset-2"
+            >
+              <SummaryCard
+                label="New applications"
+                value={formatCount(counts.applicationsNew)}
+                sub="Waiting for review"
+                badge={counts.applicationsNew > 0 ? "Needs review" : undefined}
+              />
+            </Link>
           </div>
 
           <div className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
