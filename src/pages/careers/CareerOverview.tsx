@@ -118,8 +118,8 @@ const CareerOverview = () => {
         </div>
       </div>
 
-      {error && !counts ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+      {error ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <span>{error}</span>
           <button
             type="button"
@@ -131,7 +131,9 @@ const CareerOverview = () => {
             Retry
           </button>
         </div>
-      ) : loading && !counts ? (
+      ) : null}
+
+      {loading && !counts ? (
         <>
           <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {Array.from({ length: 4 }).map((_, index) => (
@@ -154,21 +156,6 @@ const CareerOverview = () => {
         </>
       ) : counts ? (
         <>
-          {error ? (
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-              <span>{error}</span>
-              <button
-                type="button"
-                onClick={refresh}
-                disabled={loading}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-60"
-              >
-                <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
-                Retry
-              </button>
-            </div>
-          ) : null}
-
           <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Link
               to="/careers/jobs?status=published"
