@@ -1,6 +1,5 @@
 import axiosInstance from "./axiosInstance";
-import { getFranchiseCustomerStats } from "./franchiseCustomers";
-import { getApiErrorMessage } from "../utils/apiError";
+import type { FranchiseCustomerStats } from "./franchiseCustomers";
 import { resourceToSlug } from "./personalLoans";
 import { getLoanTypeLabel, resolveLoanSlug } from "../constants/loanTypes";
 
@@ -394,9 +393,9 @@ export interface DashboardStats {
   generatedAt: string;
   franchiseCustomerTotal: number;
   /**
-   * Franchise customers ke loans, product-wise — `/franchise-customers/stats` se.
-   * Assigned admin ke dashboard par bhi aate hain, uske assigned products tak
-   * filter karke (`canAccessLoan`).
+   * Franchise customers ke loans, product-wise — `/dashboard/stats` ke
+   * `franchiseCustomerStats` se. Assigned admin ke dashboard par bhi aate hain,
+   * uske assigned products tak filter karke (`canAccessLoan`).
    */
   franchiseCustomerLoans?: {
     total: number;
@@ -444,40 +443,34 @@ interface DashboardStatsResponse {
       total?: number;
       items?: RawPendingDecision[];
     };
+    franchiseCustomerStats?: FranchiseCustomerStats | null;
+    franchiseCustomerStatsError?: string;
     generatedAt: string;
   };
 }
 
-export const getDashboardStats = async (
-  options: { includeFranchiseStats?: boolean } = {}
-): Promise<DashboardStats> => {
+export const getDashboardStats = async (): Promise<DashboardStats> => {
   /*
-  Franchise-customer loan counts come from a second endpoint. The super admin
-  needs them for the accounts view; a restricted admin only when the franchises
-  module and a loan product are assigned. Everyone else skips the call.
+  Backend dashboard response me hi franchise stats bhejta hai jab admin ko
+  franchises module aur koi loan product assigned ho (ya super admin ho).
+  Isliye alag `/franchise-customers/stats` call ki zarurat nahi.
   */
-  const includeFranchiseStats = options.includeFranchiseStats !== false;
-
-  const [dashboardResult, franchiseCustomersResult] = await Promise.allSettled([
-    axiosInstance.get<DashboardStatsResponse>("/dashboard/stats"),
-    includeFranchiseStats ? getFranchiseCustomerStats() : Promise.resolve(null),
-  ]);
-
-  if (dashboardResult.status === "rejected") {
-    throw dashboardResult.reason;
-  }
-
-  const stats = dashboardResult.value.data.stats;
+  const response = await axiosInstance.get<DashboardStatsResponse>("/dashboard/stats");
+  const stats = response.data.stats;
+  const rawFranchiseStats = stats.franchiseCustomerStats;
+  const hasFranchiseStats = Boolean(
+    rawFranchiseStats && Array.isArray(rawFranchiseStats.byFranchise)
+  );
 
   /*
-  Franchise-customer loans: `/franchise-customers/stats` ke har franchise row me
-  uske customers ke loans aate hain. Aggregate dono dashboard modes ke liye chahiye
-  (loan charts aur franchise module overview), is liye yahan ek hi baar banta hai.
+  Franchise-customer loans: har franchise row me uske customers ke loans aate
+  hain. Aggregate dono dashboard modes ke liye chahiye (loan charts aur
+  franchise module overview), is liye yahan ek hi baar banta hai.
   */
   const franchiseLoanProducts = new Map<string, number>();
   let franchiseLoanTotal = 0;
-  if (franchiseCustomersResult.status === "fulfilled" && franchiseCustomersResult.value) {
-    franchiseCustomersResult.value.byFranchise.forEach((row) => {
+  if (hasFranchiseStats && rawFranchiseStats) {
+    rawFranchiseStats.byFranchise.forEach((row) => {
       franchiseLoanTotal += toCount(row.loans?.total);
       (row.loans?.byProduct ?? []).forEach((entry) => {
         const count = toCount(entry.count);
@@ -542,10 +535,9 @@ export const getDashboardStats = async (
       */
       recentUpdates: (stats.recentUpdates ?? []).map(toAdminActivity),
       generatedAt: stats.generatedAt ?? new Date().toISOString(),
-      franchiseCustomerTotal:
-        franchiseCustomersResult.status === "fulfilled" && franchiseCustomersResult.value
-          ? franchiseCustomersResult.value.total
-          : 0,
+      franchiseCustomerTotal: hasFranchiseStats && rawFranchiseStats
+        ? toCount(rawFranchiseStats.total)
+        : 0,
       franchiseCustomerLoans,
     };
   }
@@ -614,17 +606,10 @@ export const getDashboardStats = async (
     totalCustomers: toCount(stats.totalCustomers),
     totalFranchises: toCount(stats.totalFranchises),
     recentAccounts,
-    franchiseCustomerTotal:
-      franchiseCustomersResult.status === "fulfilled" && franchiseCustomersResult.value
-        ? franchiseCustomersResult.value.total
-        : 0,
+    franchiseCustomerTotal: hasFranchiseStats && rawFranchiseStats
+      ? toCount(rawFranchiseStats.total)
+      : 0,
     franchiseCustomerLoans,
-    franchiseCustomersError:
-      franchiseCustomersResult.status === "rejected"
-        ? getApiErrorMessage(
-            franchiseCustomersResult.reason,
-            "Could not load franchise customer statistics."
-          )
-        : undefined,
+    franchiseCustomersError: stats.franchiseCustomerStatsError || undefined,
   };
 };

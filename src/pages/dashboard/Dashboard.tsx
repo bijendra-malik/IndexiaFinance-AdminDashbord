@@ -347,14 +347,8 @@ const AdminDashboard = () => {
   // once the request resolves.
   useEffect(() => {
     let cancelled = false;
-    /*
-    Assigned admin ko franchise-customer loans bhi chahiye — wo stats alag
-    endpoint se aate hain. Franchises module + koi assigned loan product ho tabhi
-    fetch karte hain; super admin ke accounts wale call me pehle hi aa jaate hain.
-    */
-    getDashboardStats({
-      includeFranchiseStats: isSuperAdmin || (canSeeFranchises && accessibleLoanTypes.length > 0),
-    })
+    /* Franchise stats backend dashboard response ke saath hi aate hain. */
+    getDashboardStats()
       .then((data) => {
         if (!cancelled) setRawStats(data);
       })
@@ -367,7 +361,7 @@ const AdminDashboard = () => {
     return () => {
       cancelled = true;
     };
-  }, [reloadToken, isSuperAdmin, canSeeFranchises, accessibleLoanTypes.length]);
+  }, [reloadToken]);
 
   useEffect(() => {
     if (!franchiseOnlyAdmin || !loanSlugKey) return;
