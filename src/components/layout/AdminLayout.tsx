@@ -51,7 +51,8 @@ const isFranchiseSection = (path: string) =>
 
 // Careers — jobs and applications, gated by `careers.manage`.
 const CAREER_LINKS = [
-  { to: "/careers/jobs", label: "Jobs", icon: Briefcase, match: (path: string) => path.startsWith("/careers/jobs") || path === "/careers" },
+  { to: "/careers", label: "Overview", icon: BarChart3, match: (path: string) => path === "/careers" },
+  { to: "/careers/jobs", label: "Jobs", icon: Briefcase, match: (path: string) => path.startsWith("/careers/jobs") },
   { to: "/careers/applications", label: "Applications", icon: FileText, match: (path: string) => path.startsWith("/careers/applications") },
 ];
 
@@ -293,21 +294,28 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           {/* Careers — super admin, ya jise `careers.manage` permission mili ho. */}
           {(isSuperAdmin || can("careers.manage")) && (
             <div>
-              <button type="button" onClick={() => setCareersOpenChoice(!careersOpen)}
-                aria-expanded={careersOpen}
-                title="Careers — jobs and applications"
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all"
+              <div
+                className="flex items-center rounded-xl transition-all"
                 style={isOnCareers
                   ? { background: activeBg, color: "#fff", boxShadow: "0 2px 8px rgba(0,0,0,0.2)" }
                   : { color: "rgba(255,255,255,0.75)" }}
                 onMouseEnter={e => hoverOn(e, isOnCareers)}
                 onMouseLeave={e => hoverOff(e, isOnCareers)}>
-                <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${isOnCareers ? "bg-white/20" : "bg-white/10"}`}>
-                  <Briefcase size={15} />
-                </div>
-                <span className="flex-1 text-left">Careers</span>
-                <ChevronRight size={14} className={`transition-transform duration-200 opacity-60 ${careersOpen ? "rotate-90" : ""}`} />
-              </button>
+                <Link to="/careers" title="Careers overview"
+                  className="flex flex-1 items-center gap-3 px-3 py-2.5 rounded-l-xl text-sm font-medium">
+                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${isOnCareers ? "bg-white/20" : "bg-white/10"}`}>
+                    <Briefcase size={15} />
+                  </div>
+                  <span className="flex-1 text-left">Careers</span>
+                </Link>
+                <button type="button" onClick={() => setCareersOpenChoice(!careersOpen)}
+                  aria-expanded={careersOpen}
+                  aria-label="Toggle careers menu"
+                  title="Careers menu"
+                  className="px-2.5 py-2.5 rounded-r-xl">
+                  <ChevronRight size={14} className={`transition-transform duration-200 opacity-60 ${careersOpen ? "rotate-90" : ""}`} />
+                </button>
+              </div>
               {careersOpen && (
                 <div className="ml-4 mt-0.5 pl-3 border-l border-white/10 space-y-0.5">
                   {CAREER_LINKS.map(({ to, label, icon: Icon, match }) => {

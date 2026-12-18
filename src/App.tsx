@@ -33,6 +33,7 @@ import FranchiseDetail from "./pages/franchises/FranchiseDetail";
 import FranchiseCustomers from "./pages/franchises/FranchiseCustomers";
 import FranchisePlans from "./pages/franchises/FranchisePlans";
 import ContactEnquiries from "./pages/contact/ContactEnquiries";
+import CareerOverview from "./pages/careers/CareerOverview";
 import CareerJobs from "./pages/careers/CareerJobs";
 import CareerApplications from "./pages/careers/CareerApplications";
 import NotificationsPage from "./pages/notifications/NotificationsPage";
@@ -352,7 +353,15 @@ function App() {
                 }
               />
 
-              {/* Careers — jobs and applications (permission: careers.manage). */}
+              {/* Careers — overview, jobs and applications (permission: careers.manage). */}
+              <Route
+                path="careers"
+                element={
+                  <ProtectedRoute requirePermission="careers.manage">
+                    <CareerOverview />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="careers/jobs"
                 element={
@@ -408,7 +417,7 @@ function App() {
             <Route path="/activity" element={<ScopedRedirect to="/activity" />} />
             <Route path="/review" element={<ScopedRedirect to="/review" />} />
             <Route path="/contact" element={<ScopedRedirect to="/contact" />} />
-            <Route path="/careers" element={<ScopedRedirect to="/careers/jobs" />} />
+            <Route path="/careers" element={<ScopedRedirect to="/careers" />} />
             <Route path="/careers/jobs" element={<ScopedRedirect to="/careers/jobs" />} />
             <Route
               path="/careers/applications"

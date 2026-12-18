@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, FileText } from "lucide-react";
+import { ArrowRight, FileText, RefreshCw } from "lucide-react";
+import AdminLayout from "../../components/layout/AdminLayout";
 import {
   APPLICATION_STATUSES,
   getCareerApplicationsSummary,
@@ -10,17 +11,13 @@ import {
   type CareerApplicationStatus,
 } from "../../api/careers";
 import { getApiErrorMessage } from "../../utils/apiError";
-import { APPLICATION_STATUS_META, dateTime } from "../careers/careerUi";
-import { Panel, SummaryCard } from "./components/DashboardCards";
+import { APPLICATION_STATUS_META, dateTime } from "./careerUi";
+import { Panel, SummaryCard } from "../dashboard/components/DashboardCards";
 
 /*
-==========================================
-Dashboard — Careers overview card
-
-Sirf un admins ko dikhta hai jinke paas careers.manage hai (ya super admin).
-Jobs ke counts jobs endpoint se aur applications ke counts ek summary endpoint
-se aate hain. Data fail ho to baaki dashboard par koi asar nahi padta.
-==========================================
+Careers overview page (/careers) — jobs aur applications ka summary.
+Sidebar me Careers par click karne se ye page khulta hai. Sirf un admins ko
+dikhta hai jinke paas careers.manage hai (ya super admin).
 */
 
 interface CareerCounts {
@@ -42,11 +39,12 @@ const STATUS_ACCENT: Record<CareerApplicationStatus, string> = {
   hired: "bg-emerald-500",
 };
 
-const CareersOverview = ({ reloadToken = 0 }: { reloadToken?: number }) => {
+const CareerOverview = () => {
   const [counts, setCounts] = useState<CareerCounts | null>(null);
   const [recent, setRecent] = useState<CareerApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,26 +81,43 @@ const CareersOverview = ({ reloadToken = 0 }: { reloadToken?: number }) => {
     };
   }, [reloadToken]);
 
+  const refresh = () => {
+    setLoading(true);
+    setError("");
+    setReloadToken((token) => token + 1);
+  };
+
   return (
-    <section className="mb-5">
-      <div className="mb-3 flex items-end justify-between gap-3">
+    <AdminLayout>
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-slate-800">Careers overview</h2>
+          <h1 className="text-xl font-bold tracking-tight text-slate-800">Careers overview</h1>
           <p className="text-sm text-slate-500">Job posts and candidate applications at a glance.</p>
         </div>
-        <Link
-          to="/careers/jobs"
-          className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-sky-700 hover:underline"
-        >
-          Manage careers <ArrowRight size={14} />
-        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-60"
+          >
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+            Refresh
+          </button>
+          <Link
+            to="/careers/jobs"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[rgb(6,106,156)] px-3 py-2 text-sm font-semibold text-white transition hover:opacity-90"
+          >
+            Manage careers <ArrowRight size={14} />
+          </Link>
+        </div>
       </div>
 
       {error ? (
         <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           {error}
         </p>
-      ) : loading ? (
+      ) : loading && !counts ? (
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, index) => (
             <div key={index} className="h-24 animate-pulse rounded-xl bg-slate-100" />
@@ -219,8 +234,8 @@ const CareersOverview = ({ reloadToken = 0 }: { reloadToken?: number }) => {
           </Panel>
         </>
       ) : null}
-    </section>
+    </AdminLayout>
   );
 };
 
-export default CareersOverview;
+export default CareerOverview;
