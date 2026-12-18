@@ -32,7 +32,7 @@ const INPUT_CLASS =
 const splitList = (value: string): string[] => {
   const seen = new Set<string>();
   const out: string[] = [];
-  value.split(/[\r\n,]+/).forEach((part) => {
+  value.split(/[\r\n]+/).forEach((part) => {
     const item = part.trim();
     if (!item) return;
     const key = item.toLowerCase();
@@ -66,7 +66,7 @@ const CareerJobFormModal = ({
   );
   const [workMode, setWorkMode] = useState<string>(job?.workMode ?? "Work from Office");
   const [workingDays, setWorkingDays] = useState(job?.workingDays ?? "6 Days");
-  const [workTiming, setWorkTiming] = useState(job?.workTiming ?? "10:00 AM to 07:00 PM");
+  const [workTiming, setWorkTiming] = useState(job?.workTiming ?? "09:30 AM to 06:30 PM");
   const [genderPreference, setGenderPreference] = useState<string>(
     genderPreferenceValue(job?.genderPreferenceLabel)
   );
@@ -294,7 +294,7 @@ const CareerJobFormModal = ({
                 id="career-job-work-timing"
                 value={workTiming}
                 onChange={(event) => setWorkTiming(event.target.value)}
-                placeholder="10:00 AM to 07:00 PM"
+                placeholder="09:30 AM to 06:30 PM"
                 maxLength={60}
                 className={INPUT_CLASS}
               />
@@ -495,7 +495,7 @@ const CareerJobFormModal = ({
                 placeholder={"Graduate\n1+ year experience"}
                 className={INPUT_CLASS}
               />
-              <p className="mt-1 text-[11px] text-slate-400">One item per line, or comma separated.</p>
+              <p className="mt-1 text-[11px] text-slate-400">One item per line.</p>
             </div>
 
             <div>
@@ -510,7 +510,7 @@ const CareerJobFormModal = ({
                 placeholder={"Excel\nCommunication"}
                 className={INPUT_CLASS}
               />
-              <p className="mt-1 text-[11px] text-slate-400">One item per line, or comma separated.</p>
+              <p className="mt-1 text-[11px] text-slate-400">One item per line.</p>
             </div>
           </div>
         </div>

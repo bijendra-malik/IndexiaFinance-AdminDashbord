@@ -257,7 +257,7 @@ const toJob = (value: unknown): CareerJob => {
     employmentType: asText(item.employmentType) || "Full-time",
     workMode: asText(item.workMode) || "Work from Office",
     workingDays: asText(item.workingDays) || "6 Days",
-    workTiming: asText(item.workTiming) || "10:00 AM to 07:00 PM",
+    workTiming: asText(item.workTiming) || "09:30 AM to 06:30 PM",
     experience: asText(item.experience),
     salaryMin: asNullableNumber(item.salaryMin),
     salaryMax: asNullableNumber(item.salaryMax),
