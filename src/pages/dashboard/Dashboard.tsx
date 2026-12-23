@@ -623,13 +623,13 @@ const AdminDashboard = () => {
     !!stats &&
     !modeBlocked;
 
-  const franchiseLoanRows = (stats?.franchiseCustomerLoans?.products ?? []).filter((product) =>
+  const franchiseLoanRows = (stats?.franchiseCustomerLoans.products ?? []).filter((product) =>
     canAccessLoan(product.slug)
   );
   const franchiseLoanTotal = franchiseLoanRows.length
     ? franchiseLoanRows.reduce((total, product) => total + product.count, 0)
     : loanAccess === "all"
-      ? stats?.franchiseCustomerLoans?.total ?? 0
+      ? stats?.franchiseCustomerLoans.total ?? 0
       : 0;
 
   const franchiseLoansPanel = showFranchiseLoans ? (

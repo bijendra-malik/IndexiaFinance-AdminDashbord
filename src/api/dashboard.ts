@@ -293,7 +293,7 @@ export interface DashboardOverviewAccount {
  * Super admin ka decision queue — jin customers/franchises par regular admin ne
  * final decision suggest kiya hai aur abhi decision nahi hua.
  */
-export interface PendingDecision {
+interface PendingDecision {
   entity: AdminActivityEntity;
   id: string;
   name: string;
@@ -397,7 +397,7 @@ export interface DashboardStats {
    * `franchiseCustomerStats` se. Assigned admin ke dashboard par bhi aate hain,
    * uske assigned products tak filter karke (`canAccessLoan`).
    */
-  franchiseCustomerLoans?: {
+  franchiseCustomerLoans: {
     total: number;
     products: { slug?: string; label: string; count: number }[];
   };
