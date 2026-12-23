@@ -1,308 +1,37 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  AlertTriangle, ArrowRight, CheckCircle2, Clock, FileText, MessageSquare, RefreshCw, ShieldCheck,
-  UserRound,
-} from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import { useAuth } from "../../context/AuthContext";
 import { getApiErrorMessage } from "../../utils/apiError";
 import { isFranchiseOnlyScope } from "../../utils/adminAccess";
 import {
   getDashboardStats,
-  type AdminActivityUpdate,
   type DashboardStats,
   type ProductStat,
   type RecentApplication,
 } from "../../api/dashboard";
 import { getLoansBySlug, isFranchiseCustomerLoan, type PersonalLoan } from "../../api/personalLoans";
-import { getLoanTypeLabel, LOAN_TYPES } from "../../constants/loanTypes";
+import { getLoanTypeLabel } from "../../constants/loanTypes";
+import { approvalRateOf, type Bucket } from "./dashboardUtils";
+import { fetchReceivedReviews, type ReviewRecord } from "../../api/adminReviews";
+import { DataWarning } from "./components/DashboardCards";
+import DashboardHero from "./components/DashboardHero";
+import HeadlineCards from "./components/HeadlineCards";
+import DashboardCharts from "./components/DashboardCharts";
+import FranchiseLoansPanel from "./components/FranchiseLoansPanel";
+import PendingDecisionsPanel from "./components/PendingDecisionsPanel";
+import SuperAdminUpdatesPanel from "./components/SuperAdminUpdatesPanel";
+import RegularAdminUpdatesPanel from "./components/RegularAdminUpdatesPanel";
+import DashboardDetailsTabs from "./components/DashboardDetailsTabs";
 import {
-  adminLabel, applicationDetailPath, approvalRateOf, formatApprovalRate, formatCompactCurrency,
-  formatCurrency, formatDateTime, roleLabel, shortDateTime, type Bucket,
-} from "./dashboardUtils";
-import { updateTagLabel } from "../../api/adminUpdates";
-import {
-  REVIEW_STATE_META,
-  fetchReceivedReviews,
-  type ReviewRecord,
-} from "../../api/adminReviews";
-import { avatarGradient, initialsOf } from "../../utils/auditFormat";
-import { ContextStrip, DataWarning, Panel, SummaryCard } from "./components/DashboardCards";
-import ProductBars from "./components/ProductBars";
-import StatusDonut from "./components/StatusDonut";
-import { AdminUpdatesTable } from "./components/AdminUpdatesTable";
-import { RecentAccountsTable } from "./components/RecentAccountsTable";
-import { RecentApplicationsTable } from "./components/RecentApplicationsTable";
-import ProductExplorer from "./components/ProductExplorer";
+  DashboardAccessBlocked,
+  DashboardErrorState,
+  DashboardLoadingState,
+  DashboardNoProductsState,
+} from "./components/DashboardStates";
+import SupervisorFeedbackPanel from "./components/SupervisorFeedbackPanel";
 import ModuleDashboardOverview from "./ModuleDashboardOverview";
 import SupervisorDashboard from "./SupervisorDashboard";
-
-/** Product rows have no dependable slug, so fall back to matching the label. */
-const productSlug = (row: { slug?: string; label?: string }): string | undefined =>
-  row.slug ??
-  LOAN_TYPES.find((loan) => loan.label.toLowerCase() === (row.label ?? "").toLowerCase())?.slug;
-
-type TabId = "products" | "applications" | "updates" | "accounts";
-
-/** Rows shown in the two summary cards; the header "View all" opens the rest. */
-const CARD_ROWS = 5;
-
-const TABS: { id: TabId; label: string }[] = [
-  { id: "products", label: "By Product" },
-  { id: "applications", label: "Recent Applications" },
-  { id: "updates", label: "Admin Updates" },
-  { id: "accounts", label: "Recent Accounts" },
-];
-
-/**
- * One admin update, read like a sentence: who (role) → on which product /
- * applicant → what they wrote → when. The stored name can be an email and the
- * role arrives as "SuperAdmin", so both are humanised here.
- */
-/*
-Super admin aur regular admin ka dashboard ek jaisa nahi dikhna chahiye — role
-ke hisaab se hero, tab accent aur highlight colour badalte hain, layout same
-rehta hai.
-*/
-const ROLE_THEME = {
-  super: {
-    label: "Super admin view",
-    icon: ShieldCheck,
-    gradient: "linear-gradient(135deg, rgb(6,106,156) 0%, rgb(17,146,138) 58%, rgb(38,174,144) 100%)",
-    accent: "rgb(6,106,156)",
-    soft: "rgba(6,106,156,0.1)",
-  },
-  admin: {
-    label: "Admin view",
-    icon: UserRound,
-    gradient: "linear-gradient(135deg, rgb(49,46,129) 0%, rgb(67,56,202) 52%, rgb(14,165,233) 100%)",
-    accent: "rgb(67,56,202)",
-    soft: "rgba(67,56,202,0.1)",
-  },
-} as const;
-
-/* Customer/franchise rows apne record par jaate hain, loans apne application par. */
-const updateTargetPath = (update: AdminActivityUpdate): string | null | undefined => {
-  if (update.entity === "customer") {
-    return `/customers?customer=${encodeURIComponent(update.entityId || update.applicationId)}`;
-  }
-  if (update.entity === "franchise") {
-    return `/franchises/${update.entityId || update.applicationId}`;
-  }
-  return applicationDetailPath(update.slug, update.applicationId);
-};
-
-/* Review record se us record ka page — feedback card ka "Open" link. */
-const feedbackTargetPath = (record: ReviewRecord): string | null => {
-  if (record.entity === "franchise" && record.applicationId) {
-    return `/franchises/${record.applicationId}`;
-  }
-  if (record.entity === "customer" && record.applicationId) {
-    return `/customers?customer=${encodeURIComponent(record.applicationId)}`;
-  }
-  return applicationDetailPath(record.slug, record.applicationId);
-};
-
-const AdminUpdateRow = ({ update }: { update: AdminActivityUpdate }) => {
-  const detailPath = updateTargetPath(update);
-  const who = adminLabel(update.addedByName);
-  const role = roleLabel(update.addedByRole);
-  const isDecision = update.kind === "status";
-  const isRecommendation = update.kind === "recommendation";
-  const recordLabel =
-    update.entity === "customer" ? "Customer" : update.entity === "franchise" ? "Franchise" : update.label;
-
-  // Left border = kind, so the feed can be scanned without reading the chips.
-  const accent = isDecision
-    ? "border-l-emerald-400"
-    : isRecommendation
-      ? "border-l-amber-400"
-      : "border-l-slate-300";
-
-  // One chip carries the whole meaning: note, recommendation or decision.
-  const kindChip = isDecision
-    ? {
-        text: update.suggestedStatus ? `Decision: ${update.suggestedStatus}` : "Decision",
-        className: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-      }
-    : isRecommendation
-      ? {
-          text: update.suggestedStatus
-            ? `Recommends ${update.suggestedStatus}`
-            : "Recommendation",
-          className: "bg-amber-50 text-amber-800 ring-amber-200",
-        }
-      : { text: "Note", className: "bg-slate-50 text-slate-600 ring-slate-200" };
-
-  const statusTone =
-    update.loanStatus === "Approved"
-      ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-      : update.loanStatus === "Rejected"
-        ? "bg-red-50 text-red-700 ring-red-200"
-        : "bg-amber-50 text-amber-700 ring-amber-200";
-
-  return (
-    <li
-      className={`flex items-start gap-3 border-l-[3px] px-5 py-3 transition hover:bg-slate-50/70 ${accent}`}
-    >
-      <span
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-        style={{ background: avatarGradient(who) }}
-        title={update.addedByName}
-        aria-hidden
-      >
-        {initialsOf(who)}
-      </span>
-
-      <div className="min-w-0 flex-1">
-        {/* kaun + kab, ek line me */}
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0 truncate text-sm font-semibold text-slate-800" title={update.addedByName}>
-            {who}
-          </span>
-          {role && (
-            <span
-              className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                isDecision || /super/i.test(update.addedByRole)
-                  ? "bg-amber-50 text-amber-700"
-                  : "bg-slate-100 text-slate-600"
-              }`}
-            >
-              {role}
-            </span>
-          )}
-          <span className="ml-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[10px] text-slate-400">
-            <Clock size={11} /> {shortDateTime(update.addedAt)}
-          </span>
-        </div>
-
-        {/* kis record par + open */}
-        <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
-          <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-            {recordLabel}
-          </span>
-          <span className="min-w-0 truncate text-xs font-medium text-slate-700" title={update.fullName}>
-            {update.fullName || "Applicant"}
-          </span>
-          {update.applicationNo && (
-            <span className="hidden shrink-0 font-mono text-[10px] text-slate-400 sm:inline">
-              {update.applicationNo}
-            </span>
-          )}
-          {detailPath && (
-            <Link to={detailPath} className="ml-auto shrink-0 text-[10px] font-semibold whitespace-nowrap text-sky-700 hover:underline">
-              Open
-            </Link>
-          )}
-        </div>
-
-        <p
-          className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700"
-          title={update.text}
-        >
-          {update.text || "—"}
-        </p>
-
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ring-1 ${kindChip.className}`}
-          >
-            {isDecision ? (
-              <CheckCircle2 size={11} />
-            ) : isRecommendation ? (
-              <Clock size={11} />
-            ) : (
-              <MessageSquare size={11} />
-            )}
-            {kindChip.text}
-          </span>
-          <span className={`rounded-full px-2 py-0.5 font-semibold ring-1 ${statusTone}`}>
-            {update.loanStatus}
-          </span>
-          {update.tag && update.tag !== "general" && (
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">
-              {updateTagLabel(update.tag)}
-            </span>
-          )}
-        </div>
-      </div>
-    </li>
-  );
-};
-
-/*
-Super admin / sub admin ka feedback — loan dashboard aur module dashboard dono
-par same card. Pehle ye sirf loan branch ke andar tha, isliye customers /
-franchises wale admins ko review ka note dikhta hi nahi tha.
-*/
-const SupervisorFeedbackPanel = ({ records }: { records: ReviewRecord[] }) => {
-  if (records.length === 0) return null;
-
-  return (
-    <Panel
-      className="mb-4"
-      title="Supervisor feedback"
-      subtitle="What the super admin or sub admin decided on your updates"
-    >
-      <ul className="divide-y divide-slate-100">
-        {records.slice(0, 5).map((record) => {
-          const meta = REVIEW_STATE_META[record.state];
-          const path = feedbackTargetPath(record);
-          return (
-            <li key={record.key} className="flex items-start gap-3 px-5 py-3">
-              <span
-                className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500"
-                aria-hidden
-              >
-                <MessageSquare size={14} />
-              </span>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ring-1 ${meta.chip}`}
-                  >
-                    {meta.label}
-                  </span>
-                  <span className="text-xs font-semibold text-slate-700">
-                    {adminLabel(record.reviewedByName)}
-                  </span>
-                  <span className="text-[10px] text-slate-400">
-                    {formatDateTime(record.reviewedAt)}
-                  </span>
-                </div>
-
-                {/* Normal admin ko sirf action tag — reviewer ka note nahi. */}
-
-                <div className="mt-1 flex items-center gap-2">
-                  {record.applicationId && (
-                    <span className="font-mono text-[10px] text-slate-400">
-                      {record.applicationId}
-                    </span>
-                  )}
-                  {path && (
-                    <Link
-                      to={path}
-                      className="ml-auto text-[11px] font-semibold text-sky-700 hover:underline"
-                    >
-                      Open record
-                    </Link>
-                  )}
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      {records.length > 5 && (
-        <p className="border-t border-slate-100 px-5 py-2.5 text-[11px] text-slate-400">
-          Showing 5 of {records.length} reviews.
-        </p>
-      )}
-    </Panel>
-  );
-};
+import { ROLE_THEME, TABS, productSlug, type TabId } from "./dashboardView";
 
 const AdminDashboard = () => {
   const {
@@ -340,9 +69,8 @@ const AdminDashboard = () => {
     franchiseOnlyAdmin && Boolean(loanSlugKey) && !currentFranchiseLoans;
   const franchiseLoansError = currentFranchiseLoans?.error ?? "";
 
-  // No synchronous setState in the effect body — the previous version needed an
-  // eslint-disable comment to get away with exactly that. State only settles
-  // once the request resolves.
+  // No synchronous setState in the effect body — state only settles when the
+  // request resolves.
   useEffect(() => {
     let cancelled = false;
     /* Franchise stats backend dashboard response ke saath hi aate hain. */
@@ -516,8 +244,6 @@ const AdminDashboard = () => {
           /*
           Approval rate ka matlab decided applications me se approved — backend
           bhi yahi formula use karta hai (approved / (approved + rejected)).
-          Pehle yahan approved / total tha, isliye restricted admin ka rate super
-          admin se different dikhta tha.
           */
           return {
             ...rawStats,
@@ -628,39 +354,6 @@ const AdminDashboard = () => {
       ? stats?.franchiseCustomerLoans.total ?? 0
       : 0;
 
-  const franchiseLoansPanel = showFranchiseLoans ? (
-    <Panel
-      className="mb-5"
-      title="Franchise customer loans"
-      subtitle="Applications filed by franchise customers for the products assigned to you"
-      action={
-        <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold tabular-nums text-slate-700">
-          {franchiseLoanTotal.toLocaleString("en-IN")}
-        </span>
-      }
-    >
-      {franchiseLoanRows.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-slate-400">
-          No franchise-customer loans in your assigned products yet.
-        </p>
-      ) : (
-        <ul className="divide-y divide-slate-100">
-          {franchiseLoanRows.map((product) => (
-            <li
-              key={product.slug ?? product.label}
-              className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm"
-            >
-              <span className="truncate text-slate-600">{product.label}</span>
-              <span className="shrink-0 font-semibold tabular-nums text-slate-800">
-                {product.count.toLocaleString("en-IN")}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Panel>
-  ) : null;
-
   // The dashboard aggregates four endpoints separately, so a partial failure is
   // reported without hiding the numbers that did load.
   const warnings = stats
@@ -689,96 +382,21 @@ const AdminDashboard = () => {
 
   return (
     <AdminLayout>
-      {/* ── Hero — role ke hisaab se rang ────────────────────────────────── */}
-      <div
-        className="relative mb-5 overflow-hidden rounded-3xl px-5 py-6 text-white shadow-lg shadow-slate-900/10 ring-1 ring-inset ring-white/10 sm:px-7 sm:py-7"
-        style={{ background: theme.gradient }}
-      >
-        <span aria-hidden="true" className="pointer-events-none absolute -right-20 -top-28 h-64 w-64 rounded-full bg-white/10 blur-2xl" />
-        <span aria-hidden="true" className="pointer-events-none absolute -bottom-28 left-1/4 h-56 w-56 rounded-full bg-white/5 blur-2xl" />
-        {/* Halka dot grid — gradient ko flat hone se bachata hai. */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.16]"
-          style={{
-            backgroundImage: "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.6) 1px, transparent 0)",
-            backgroundSize: "18px 18px",
-          }}
-        />
-
-        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-stretch lg:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] ring-1 ring-inset ring-white/25">
-                <theme.icon size={11} /> {theme.label}
-              </span>
-            </div>
-
-            <h1 className="mt-3 text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
-              Welcome back, {admin?.name}
-            </h1>
-            <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-white/80">{welcomeLine}</p>
-
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-medium text-white/75">
-              {stats && (
-                <span className="inline-flex items-center gap-1">
-                  <Clock size={11} /> Updated {formatDateTime(stats.generatedAt)}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="flex shrink-0 flex-col items-stretch gap-2.5 lg:w-44">
-            <button
-              onClick={refresh}
-              disabled={loading}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2 text-sm font-semibold ring-1 ring-inset ring-white/30 backdrop-blur transition hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:opacity-60"
-            >
-              <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-              Refresh
-            </button>
-          </div>
-        </div>
-      </div>
+      <DashboardHero
+        theme={theme}
+        adminName={admin?.name}
+        welcomeLine={welcomeLine}
+        generatedAt={stats?.generatedAt}
+        loading={loading}
+        onRefresh={refresh}
+      />
 
       {blockingError && !stats ? (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-50">
-            <AlertTriangle size={22} className="text-red-400" />
-          </div>
-          <p className="text-sm font-medium text-red-600">{blockingError}</p>
-          <button
-            onClick={refresh}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium transition hover:bg-slate-50"
-          >
-            <RefreshCw size={14} /> Retry
-          </button>
-        </div>
+        <DashboardErrorState message={blockingError} onRetry={refresh} />
       ) : (loading || franchiseScopeLoading) && !stats ? (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="h-28 animate-pulse rounded-2xl bg-slate-100" />
-            ))}
-          </div>
-          <div className="h-24 animate-pulse rounded-2xl bg-slate-100" />
-          <div className="grid gap-4 xl:grid-cols-5">
-            <div className="h-80 animate-pulse rounded-2xl bg-slate-100 xl:col-span-3" />
-            <div className="h-80 animate-pulse rounded-2xl bg-slate-100 xl:col-span-2" />
-          </div>
-          <div className="h-72 animate-pulse rounded-2xl bg-slate-100" />
-        </div>
+        <DashboardLoadingState />
       ) : franchiseOnlyAdmin && !loanSlugKey ? (
-        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center">
-          <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-            <FileText size={22} />
-          </span>
-          <p className="text-sm font-semibold text-slate-800">No loan products assigned</p>
-          <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-500">
-            The super admin has not assigned any loan product to you, so franchise customer
-            applications cannot load. Refresh the dashboard after you get access.
-          </p>
-        </div>
+        <DashboardNoProductsState />
       ) : stats ? (
         <>
           <DataWarning messages={error ? [error, ...warnings] : warnings} />
@@ -786,423 +404,49 @@ const AdminDashboard = () => {
           {dashboardMode && !franchiseOnlyAdmin ? (
             <>
               <ModuleDashboardOverview stats={{ ...stats, dashboardMode }} />
-              {franchiseLoansPanel}
+              {showFranchiseLoans && (
+                <FranchiseLoansPanel rows={franchiseLoanRows} total={franchiseLoanTotal} />
+              )}
             </>
           ) : modeBlocked ? (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-6 py-14 text-center">
-              <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-600">
-                <AlertTriangle size={22} />
-              </span>
-              <p className="text-sm font-semibold text-amber-900">
-                You do not have access to this overview
-              </p>
-              <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-amber-700">
-                The dashboard response is a{" "}
-                <span className="font-semibold">
-                  {backendMode === "franchises"
-                    ? "franchises"
-                    : backendMode === "customers"
-                      ? "customers"
-                      : "accounts"}
-                </span>{" "}
-                overview, which is not included in your module access. Ask the super admin for
-                this access, then refresh the dashboard.
-              </p>
-            </div>
+            <DashboardAccessBlocked backendMode={backendMode} />
           ) : (
             <>
-
-          {/* ── Headline numbers ─────────────────────────────────────────── */}
-          <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <SummaryCard
-              label="Total Applications"
-              value={stats.totalApplications.toLocaleString("en-IN")}
-              sub={`${stats.submitted.toLocaleString("en-IN")} Submitted · ${stats.pending.toLocaleString("en-IN")} Pending`}
-              sparkline={applicationTrend}
-            />
-            <SummaryCard
-              label="Approval Rate"
-              value={formatApprovalRate(approvalRateOf(stats.approved, stats.rejected))}
-              sub={`${stats.approved.toLocaleString("en-IN")} Approved · ${stats.rejected.toLocaleString("en-IN")} Rejected`}
-              badge={
-                stats.approved + stats.rejected > 0
-                  ? `${(stats.approved + stats.rejected).toLocaleString("en-IN")} decided`
-                  : undefined
-              }
-            />
-            <SummaryCard
-              label="Sanctioned Value"
-              value={formatCompactCurrency(stats.approvedAmount)}
-              sub={`of ${formatCompactCurrency(stats.requestedAmount)} Requested · ${stats.products.length} Product${stats.products.length === 1 ? "" : "s"}`}
-            />
-            <SummaryCard
-              label={isSuperAdmin ? "Network & Customers" : "Franchise Customers"}
-              value={
-                isSuperAdmin
-                  ? `${stats.totalCustomers.toLocaleString("en-IN")} Customers`
-                  : stats.franchiseCustomerTotal.toLocaleString("en-IN")
-              }
-              sub={
-                isSuperAdmin
-                  ? `${stats.totalFranchises.toLocaleString("en-IN")} Franchises · ${stats.franchiseCustomerTotal.toLocaleString("en-IN")} Clients`
-                  : `${stats.totalFranchises.toLocaleString("en-IN")} Franchises · Through franchise network`
-              }
-            />
-          </div>
-
-          {/* ── Context numbers ──────────────────────────────────────────── */}
-          <div className="mb-4">
-            <ContextStrip
-              items={[
-                // Customers / franchises are super-admin context only.
-                ...(isSuperAdmin
-                  ? [
-                      {
-                        label: "Customers",
-                        value: stats.totalCustomers.toLocaleString("en-IN"),
-                        title: "Accounts with the Customer role",
-                      },
-                      {
-                        label: "Franchises",
-                        value: stats.totalFranchises.toLocaleString("en-IN"),
-                        title: "Franchise login accounts",
-                      },
-                      {
-                        label: "Franchise Customers",
-                        value: stats.franchiseCustomerTotal.toLocaleString("en-IN"),
-                        title: "Customers referred by franchises",
-                      },
-                    ]
-                  : []),
-                /* Franchise admin ka poora dashboard hi franchise customers ke loans hai. */
-                ...(franchiseOnlyAdmin
-                  ? [
-                      {
-                        label: "Franchise customers",
-                        value: stats.franchiseCustomerTotal.toLocaleString("en-IN"),
-                        title: "Customers registered through franchises",
-                      },
-                    ]
-                  : []),
-                /* Franchise-only admin ka Total Applications hi franchise loans hai. */
-                ...(showFranchiseLoans && !franchiseOnlyAdmin
-                  ? [
-                      {
-                        label: "Franchise customer loans",
-                        value: franchiseLoanTotal.toLocaleString("en-IN"),
-                        title: "Loans filed by franchise customers for your assigned products",
-                      },
-                    ]
-                  : []),
-                {
-                  label: "Requested Value",
-                  value: formatCompactCurrency(stats.requestedAmount),
-                  title: formatCurrency(stats.requestedAmount),
-                },
-                {
-                  label: "Sanctioned Value",
-                  value: formatCompactCurrency(stats.approvedAmount),
-                  title: formatCurrency(stats.approvedAmount),
-                },
-              ]}
-            />
-          </div>
-
-          {/* ── Charts ───────────────────────────────────────────────────── */}
-          <div className="mb-5 grid items-stretch gap-4 xl:grid-cols-5">
-            <Panel
-              className="xl:col-span-3"
-              title="Applications by Product"
-              subtitle={
-                isSuperAdmin
-                  ? "Volume and decision split for every loan product"
-                  : "Volume and decision split for the products assigned to you"
-              }
-            >
-              <ProductBars products={stats.products} />
-            </Panel>
-            <Panel
-              className="xl:col-span-2"
-              title="Application Status"
-              subtitle="Totals of applications"
-            >
-              <StatusDonut slices={buckets} total={stats.totalApplications} />
-            </Panel>
-          </div>
-
-          {franchiseLoansPanel}
-
-          {/* ── Two-column layout: Decision Pending + Admin Updates ─────────── */}
-          {isSuperAdmin && (
-            <div className="mb-4 grid gap-4 lg:grid-cols-2">
-              {/* Left: Decision Pending Table */}
-              <Panel
-                title={`Decision pending (${stats.pendingDecisions?.total ?? 0})`}
-                action={
-                  <Link
-                    to="/review"
-                    className="shrink-0 text-xs font-semibold text-sky-700 hover:underline"
-                  >
-                    View all
-                  </Link>
-                }
-              >
-                {(stats.pendingDecisions?.items ?? []).length === 0 ? (
-                  <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-500">
-                      <CheckCircle2 size={20} />
-                    </span>
-                    <p className="text-sm font-semibold text-slate-700">No decisions pending</p>
-                    <p className="max-w-sm text-xs leading-relaxed text-slate-400">
-                      Admin suggestions will appear here
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="overflow-x-auto">
-                      <table className="w-full min-w-[560px] table-fixed">
-                        <thead>
-                          <tr className="border-b border-slate-200 bg-slate-50">
-                            <th className="w-[28%] px-5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Applicant</th>
-                            <th className="w-[18%] px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Product</th>
-                            <th className="w-[15%] px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Current</th>
-                            <th className="w-[15%] px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Suggested</th>
-                            <th className="w-[24%] px-5 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wide text-slate-500">Action</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {(stats.pendingDecisions?.items ?? []).slice(0, CARD_ROWS).map((item) => {
-                            const reviewPath =
-                              item.entity === "loan"
-                                ? applicationDetailPath(item.slug, item.id) ?? "/applications"
-                                : item.entity === "customer"
-                                ? `/customers?customer=${encodeURIComponent(item.id)}`
-                                : `/franchises/${item.id}`;
-                            
-                            const suggestedColor = item.suggestedStatus?.toLowerCase() === "approved"
-                              ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                              : item.suggestedStatus?.toLowerCase() === "rejected"
-                              ? "bg-red-50 text-red-700 ring-red-200"
-                              : "bg-blue-50 text-blue-700 ring-blue-200";
-
-                            return (
-                              <tr key={`${item.entity}-${item.id}`} className="hover:bg-slate-50/70">
-                                <td className="max-w-[9rem] px-5 py-2.5">
-                                  <p className="truncate text-[13px] font-semibold text-slate-800">
-                                    {item.name || "Unnamed"}
-                                  </p>
-                                  {item.referenceNo && (
-                                    <p className="truncate font-mono text-[11px] text-slate-400">
-                                      {item.referenceNo}
-                                    </p>
-                                  )}
-                                </td>
-                                <td className="px-3 py-2.5 text-[12.5px] text-slate-600">
-                                  <p className="truncate">
-                                    {item.entity === "loan"
-                                      ? item.productLabel ?? "Loan"
-                                      : item.entity === "customer"
-                                      ? "Customer"
-                                      : "Franchise"}
-                                  </p>
-                                </td>
-                                <td className="px-3 py-2.5">
-                                  <span className="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200">
-                                    {item.status || "—"}
-                                  </span>
-                                </td>
-                                <td className="px-3 py-2.5">
-                                  <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${suggestedColor}`}>
-                                    {item.suggestedStatus || "—"}
-                                  </span>
-                                </td>
-                                <td className="px-5 py-2.5 text-right">
-                                  <Link
-                                    to={reviewPath}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 transition hover:border-[rgb(6,106,156)] hover:bg-slate-50 hover:text-[rgb(6,106,156)]"
-                                  >
-                                    Review
-                                    <ArrowRight size={11} />
-                                  </Link>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  </>
-                )}
-              </Panel>
-
-              {/* Right: Admin Updates Feed */}
-              <Panel
-                title="Admin updates"
-                action={
-                  <Link
-                    to="/activity"
-                    className="shrink-0 text-xs font-semibold text-sky-700 hover:underline"
-                  >
-                    View all
-                  </Link>
-                }
-              >
-                {stats.recentUpdates.length === 0 ? (
-                  <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                      <MessageSquare size={18} />
-                    </span>
-                    <p className="text-sm font-semibold text-slate-700">No admin updates yet</p>
-                    <p className="max-w-sm text-xs leading-relaxed text-slate-400">
-                      Team activity will appear here
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <div>
-                      <ul className="divide-y divide-slate-100">
-                        {stats.recentUpdates.slice(0, CARD_ROWS).map((update) => {
-                          const who = adminLabel(update.addedByName);
-                          const isDecision = update.kind === "status";
-                          const isRecommendation = update.kind === "recommendation";
-                          
-                          return (
-                            <li key={update._id} className="flex items-start gap-3 px-5 py-3 hover:bg-slate-50/70">
-                              <span
-                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                                style={{ background: avatarGradient(who) }}
-                              >
-                                {initialsOf(who)}
-                              </span>
-                              <div className="min-w-0 flex-1">
-                                {/* Ek line ki sentence: kaun, kis record par, kya hua. */}
-                                <p className="text-[13px] leading-5 text-slate-700">
-                                  <span className="font-semibold text-slate-800">{who}</span>{" "}
-                                  {isDecision
-                                    ? "updated"
-                                    : isRecommendation
-                                      ? "suggested a decision on"
-                                      : "added a note on"}{" "}
-                                  <span className="font-semibold text-slate-800">
-                                    {update.fullName || "Applicant"}
-                                  </span>
-                                  {update.applicationNo && (
-                                    <span className="ml-1 font-mono text-[11px] text-slate-400">
-                                      {update.applicationNo}
-                                    </span>
-                                  )}
-                                  {isDecision && (
-                                    <span className="text-slate-500">
-                                      {": "}
-                                      {update.text || "Status changed"}
-                                    </span>
-                                  )}
-                                </p>
-                                
-                                {!isDecision && update.text && (
-                                  <p className="mt-1 line-clamp-2 text-[12px] leading-5 text-slate-600">
-                                    {update.text}
-                                  </p>
-                                )}
-
-                                <p className="mt-0.5 text-[11px] text-slate-400">
-                                  {shortDateTime(update.addedAt)}
-                                </p>
-                                
-
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                    {stats.recentUpdates.length > CARD_ROWS && (
-                      <div className="border-t border-slate-100 px-5 py-2.5">
-                        <p className="text-[11px] text-slate-400">
-                          Showing {CARD_ROWS} of {stats.recentUpdates.length} updates
-                        </p>
-                      </div>
-                    )}
-                  </>
-                )}
-              </Panel>
-            </div>
-          )}
-
-          {/* ── Regular admin ka admin updates panel ─────────────────────── */}
-          {!isSuperAdmin && stats.recentUpdates.length > 0 && (
-            <Panel
-              className="mb-4"
-              title="Admin updates"
-              subtitle="Latest notes and recommendations on the products assigned to you"
-            >
-              <ul className="divide-y divide-slate-100">
-                {stats.recentUpdates.slice(0, 4).map((update) => (
-                  <AdminUpdateRow key={update._id} update={update} />
-                ))}
-              </ul>
-              {stats.recentUpdates.length > 4 && (
-                <p className="border-t border-slate-100 px-5 py-2.5 text-[11px] text-slate-400">
-                  Showing the 5 most recent of {stats.recentUpdates.length} updates.
-                </p>
+              <HeadlineCards
+                stats={stats}
+                isSuperAdmin={isSuperAdmin}
+                applicationTrend={applicationTrend}
+                franchiseOnlyAdmin={franchiseOnlyAdmin}
+                showFranchiseLoans={showFranchiseLoans}
+                franchiseLoanTotal={franchiseLoanTotal}
+              />
+              <DashboardCharts
+                products={stats.products}
+                buckets={buckets}
+                totalApplications={stats.totalApplications}
+                isSuperAdmin={isSuperAdmin}
+              />
+              {showFranchiseLoans && (
+                <FranchiseLoansPanel rows={franchiseLoanRows} total={franchiseLoanTotal} />
               )}
-            </Panel>
-          )}
-
-          {/* ── Detail tables ────────────────────────────────────────────── */}
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div
-              role="tablist"
-              aria-label="Dashboard detail tables"
-              className="scrollbar-hidden flex gap-1 overflow-x-auto border-b border-slate-100 bg-slate-50/60 px-3 pt-3"
-            >
-              {tabs.map(({ id, label }) => {
-                const active = tab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    id={`dashboard-tab-${id}`}
-                    aria-selected={active}
-                    aria-controls={`dashboard-panel-${id}`}
-                    onClick={() => setTab(id)}
-                    className={`relative shrink-0 rounded-t-xl px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 ${
-                      active ? "bg-white shadow-sm" : "text-slate-500 hover:bg-white/70 hover:text-slate-700"
-                    }`}
-                    style={active ? { color: theme.accent } : undefined}
-                  >
-                    {active && (
-                      <span
-                        className="absolute inset-x-0 top-0 h-[2px] rounded-t"
-                        style={{ background: theme.gradient }}
-                      />
-                    )}
-                    {label}
-                    <span
-                      className={`ml-2 rounded-full px-2 py-0.5 text-[11px] tabular-nums ${
-                        active ? "" : "bg-slate-200/70 text-slate-500"
-                      }`}
-                      style={active ? { background: theme.soft, color: theme.accent } : undefined}
-                    >
-                      {tabCount(id)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div
-              id={`dashboard-panel-${tab}`}
-              role="tabpanel"
-              aria-labelledby={`dashboard-tab-${tab}`}
-            >
-              {tab === "products" && <ProductExplorer products={stats.products} />}
-              {tab === "applications" && <RecentApplicationsTable applications={stats.recent} />}
-              {tab === "updates" && <AdminUpdatesTable updates={stats.recentUpdates} />}
-              {tab === "accounts" && <RecentAccountsTable accounts={stats.recentAccounts} />}
-            </div>
-          </section>
+              {isSuperAdmin && (
+                <div className="mb-4 grid gap-4 lg:grid-cols-2">
+                  <PendingDecisionsPanel pendingDecisions={stats.pendingDecisions} />
+                  <SuperAdminUpdatesPanel updates={stats.recentUpdates} />
+                </div>
+              )}
+              {!isSuperAdmin && <RegularAdminUpdatesPanel updates={stats.recentUpdates} />}
+              <DashboardDetailsTabs
+                tabs={tabs}
+                activeTab={tab}
+                onTabChange={setTab}
+                tabCount={tabCount}
+                theme={theme}
+                products={stats.products}
+                recent={stats.recent}
+                recentUpdates={stats.recentUpdates}
+                recentAccounts={stats.recentAccounts}
+              />
             </>
           )}
         </>
@@ -1214,7 +458,7 @@ const AdminDashboard = () => {
 /**
  * Role ke hisaab se do dashboard:
  *   sub admin -> supervision console (review queue, escalations, admins)
- *   baaki sab -> yahi purana loan/application dashboard
+ *   baaki sab -> loan/application dashboard
  */
 const Dashboard = () => {
   const { isSubAdmin } = useAuth();
