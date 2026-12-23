@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import type { DashboardAccount } from "../../../api/dashboard";
 import { BRAND, formatDate, formatDateTime } from "../dashboardUtils";
-import { EMPTY, THEAD } from "./tableUi";
+import { EMPTY, THEAD, chipToneClass } from "./tableUi";
 
 /**
  * Account records. Contact / location / activity pairs share a cell so the
@@ -34,10 +34,10 @@ export const RecentAccountsTable = ({ accounts }: { accounts: DashboardAccount[]
             const key = statusText.trim().toLowerCase();
             const statusTone =
               key === "active" || key === "approved"
-                ? "bg-emerald-50 text-emerald-700"
+                ? chipToneClass("success")
                 : key === "rejected" || key === "inactive"
-                  ? "bg-red-50 text-red-700"
-                  : "bg-amber-50 text-amber-700";
+                  ? chipToneClass("danger")
+                  : chipToneClass("warning");
 
             return (
               <tr key={`${account.role}:${account.id}`} className="transition hover:bg-slate-50">

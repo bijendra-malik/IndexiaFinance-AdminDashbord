@@ -3,7 +3,8 @@ import { ArrowRight, CheckCircle2 } from "lucide-react";
 import type { DashboardStats } from "../../../api/dashboard";
 import { applicationDetailPath } from "../dashboardUtils";
 import { CARD_ROWS } from "../dashboardView";
-import { Panel } from "./DashboardCards";
+import { EmptyState, Panel } from "./DashboardCards";
+import { chipToneClass, statusChipClass } from "./tableUi";
 
 const PendingDecisionsPanel = ({
   pendingDecisions,
@@ -25,15 +26,12 @@ const PendingDecisionsPanel = ({
       }
     >
       {items.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-500">
-            <CheckCircle2 size={20} />
-          </span>
-          <p className="text-sm font-semibold text-slate-700">No decisions pending</p>
-          <p className="max-w-sm text-xs leading-relaxed text-slate-400">
-            Admin suggestions will appear here
-          </p>
-        </div>
+        <EmptyState
+          icon={<CheckCircle2 size={20} />}
+          title="No decisions pending"
+          text="Admin suggestions will appear here"
+          tone="success"
+        />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] table-fixed">
@@ -54,12 +52,6 @@ const PendingDecisionsPanel = ({
                     : item.entity === "customer"
                     ? `/customers?customer=${encodeURIComponent(item.id)}`
                     : `/franchises/${item.id}`;
-
-                const suggestedColor = item.suggestedStatus?.toLowerCase() === "approved"
-                  ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                  : item.suggestedStatus?.toLowerCase() === "rejected"
-                  ? "bg-red-50 text-red-700 ring-red-200"
-                  : "bg-blue-50 text-blue-700 ring-blue-200";
 
                 return (
                   <tr key={`${item.entity}-${item.id}`} className="hover:bg-slate-50/70">
@@ -83,12 +75,12 @@ const PendingDecisionsPanel = ({
                       </p>
                     </td>
                     <td className="px-3 py-2.5">
-                      <span className="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200">
+                      <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${chipToneClass("neutral")}`}>
                         {item.status || "—"}
                       </span>
                     </td>
                     <td className="px-3 py-2.5">
-                      <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${suggestedColor}`}>
+                      <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${statusChipClass(item.suggestedStatus ?? undefined)}`}>
                         {item.suggestedStatus || "—"}
                       </span>
                     </td>

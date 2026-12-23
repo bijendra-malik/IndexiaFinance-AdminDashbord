@@ -17,7 +17,7 @@ import {
   Pagination,
   StatusPill,
   THEAD,
-  initialsOf,
+  UserAvatar,
   parseStatusChange,
   roleTone,
 } from "./tableUi";
@@ -166,9 +166,7 @@ export const AdminUpdatesTable = ({ updates }: { updates: AdminActivityUpdate[] 
                     <tr key={update._id} className="align-top transition-colors hover:bg-slate-50/80">
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-2.5">
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">
-                            {initialsOf(adminName)}
-                          </span>
+                          <UserAvatar name={adminName} size="sm" gradient={false} />
                           <span className="min-w-0">
                             <span className="block max-w-[12rem] truncate text-xs font-semibold text-slate-800">
                               {adminName}
@@ -286,9 +284,7 @@ export const AdminUpdatesTable = ({ updates }: { updates: AdminActivityUpdate[] 
               const detailPath = applicationDetailPath(update.slug, update.applicationId);
               const card = (
                 <>
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">
-                    {initialsOf(adminName)}
-                  </span>
+                  <UserAvatar name={adminName} gradient={false} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
                       <span className="truncate text-[13px] font-semibold text-slate-800">

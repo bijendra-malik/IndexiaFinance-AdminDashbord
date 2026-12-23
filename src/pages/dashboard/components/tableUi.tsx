@@ -1,8 +1,33 @@
-import { STATUS, asBucket } from "../dashboardUtils";
+import { STATUS, asBucket, type Bucket } from "../dashboardUtils";
+import { avatarGradient, initialsOf } from "../../../utils/auditFormat";
 
 const THEAD =
   "border-y border-slate-100 bg-slate-50/60 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500";
 const EMPTY = "px-5 py-8 text-center text-sm italic text-slate-400";
+
+export type ChipTone = "success" | "warning" | "danger" | "info" | "neutral";
+
+const CHIP_TONE_CLASS: Record<ChipTone, string> = {
+  success: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  warning: "bg-amber-50 text-amber-700 ring-amber-200",
+  danger: "bg-red-50 text-red-700 ring-red-200",
+  info: "bg-sky-50 text-sky-700 ring-sky-200",
+  neutral: "bg-slate-100 text-slate-600 ring-slate-200",
+};
+
+/** Shared chip classes so every status badge uses the same colours. */
+export const chipToneClass = (tone: ChipTone) => CHIP_TONE_CLASS[tone];
+
+const BUCKET_TONE: Record<Bucket, ChipTone> = {
+  Approved: "success",
+  Pending: "warning",
+  Rejected: "danger",
+  Submitted: "info",
+  Other: "neutral",
+};
+
+export const statusChipClass = (status?: string) =>
+  CHIP_TONE_CLASS[BUCKET_TONE[asBucket(status)]];
 
 /** One status pill for both tables, so colour and dot always match. */
 const StatusPill = ({ status, small = false }: { status?: string; small?: boolean }) => {
@@ -22,6 +47,35 @@ const StatusPill = ({ status, small = false }: { status?: string; small?: boolea
     </span>
   );
 };
+
+const AVATAR_SIZES = {
+  sm: "h-7 w-7 text-[10px]",
+  md: "h-8 w-8 text-[10px]",
+  lg: "h-9 w-9 text-[11px]",
+} as const;
+
+/** Initials circle used across update rows, tables and supervisor cards. */
+export const UserAvatar = ({
+  name,
+  size = "md",
+  gradient = true,
+  className = "",
+}: {
+  name?: string;
+  size?: keyof typeof AVATAR_SIZES;
+  gradient?: boolean;
+  className?: string;
+}) => (
+  <span
+    className={`flex shrink-0 items-center justify-center rounded-full font-bold ${AVATAR_SIZES[size]} ${
+      gradient ? "text-white shadow-sm" : "bg-slate-100 text-slate-600"
+    } ${className}`}
+    style={gradient ? { background: avatarGradient(name ?? "") } : undefined}
+    aria-hidden="true"
+  >
+    {initialsOf(name ?? "")}
+  </span>
+);
 
 const roleTone = (role: string) =>
   /super/i.test(role)
@@ -43,15 +97,6 @@ const parseStatusChange = (text: string) => {
     note: (match[3] ?? "").trim(),
   };
 };
-
-const initialsOf = (name?: string) =>
-  (name ?? "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("") || "?";
 
 /** Rows per page for both dashboard tables. */
 export const PAGE_SIZE = 8;
@@ -127,4 +172,4 @@ export const Pagination = ({ page, pageCount, from, to, total, onPage }: Paginat
   </div>
 );
 
-export { THEAD, EMPTY, StatusPill, roleTone, parseStatusChange, initialsOf };
+export { THEAD, EMPTY, StatusPill, roleTone, parseStatusChange };

@@ -2,9 +2,9 @@ import { Link } from "react-router-dom";
 import { MessageSquare } from "lucide-react";
 import type { AdminActivityUpdate } from "../../../api/dashboard";
 import { adminLabel, shortDateTime } from "../dashboardUtils";
-import { avatarGradient, initialsOf } from "../../../utils/auditFormat";
 import { CARD_ROWS } from "../dashboardView";
-import { Panel } from "./DashboardCards";
+import { EmptyState, Panel } from "./DashboardCards";
+import { UserAvatar } from "./tableUi";
 
 const SuperAdminUpdatesPanel = ({ updates }: { updates: AdminActivityUpdate[] }) => (
   <Panel
@@ -19,15 +19,11 @@ const SuperAdminUpdatesPanel = ({ updates }: { updates: AdminActivityUpdate[] })
     }
   >
     {updates.length === 0 ? (
-      <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
-        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-          <MessageSquare size={18} />
-        </span>
-        <p className="text-sm font-semibold text-slate-700">No admin updates yet</p>
-        <p className="max-w-sm text-xs leading-relaxed text-slate-400">
-          Team activity will appear here
-        </p>
-      </div>
+      <EmptyState
+        icon={<MessageSquare size={18} />}
+        title="No admin updates yet"
+        text="Team activity will appear here"
+      />
     ) : (
       <>
         <ul className="divide-y divide-slate-100">
@@ -38,12 +34,7 @@ const SuperAdminUpdatesPanel = ({ updates }: { updates: AdminActivityUpdate[] })
 
             return (
               <li key={update._id} className="flex items-start gap-3 px-5 py-3 hover:bg-slate-50/70">
-                <span
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                  style={{ background: avatarGradient(who) }}
-                >
-                  {initialsOf(who)}
-                </span>
+                <UserAvatar name={who} />
                 <div className="min-w-0 flex-1">
                   {/* Ek line ki sentence: kaun, kis record par, kya hua. */}
                   <p className="text-[13px] leading-5 text-slate-700">

@@ -71,8 +71,8 @@ export const avatarGradient = (name: string) => {
 };
 
 /** Pehle do words ke initials; khaali naam par "A". */
-export const initialsOf = (name: string) =>
-  name
+export const initialsOf = (name?: string) =>
+  (name ?? "")
     .split(/[\s._-]+/)
     .filter(Boolean)
     .slice(0, 2)

@@ -26,11 +26,11 @@ import { getSupervisorStats, type SupervisorStats } from "../../api/supervisorDa
 import type { AdminActivityUpdate } from "../../api/adminActivity";
 import {
   adminLabel,
-  avatarGradient,
   formatDateTime,
-  initialsOf,
   roleLabel,
 } from "../../utils/auditFormat";
+import { EmptyState } from "./components/DashboardCards";
+import { UserAvatar } from "./components/tableUi";
 import ReviewDialog from "../review/components/ReviewDialog";
 
 /*
@@ -336,15 +336,13 @@ const SupervisorDashboard = () => {
                 <RefreshCw size={16} className="animate-spin" /> Loading supervision data…
               </div>
             ) : pending.length === 0 ? (
-              <div className="px-4 py-16 text-center">
-                <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-500">
-                  <CheckCircle2 size={22} />
-                </span>
-                <p className="text-sm font-semibold text-slate-600">Queue is clear</p>
-                <p className="mt-1 text-xs text-slate-400">
-                  New admin notes and recommendations will appear here.
-                </p>
-              </div>
+              <EmptyState
+                icon={<CheckCircle2 size={22} />}
+                title="Queue is clear"
+                text="New admin notes and recommendations will appear here."
+                tone="success"
+                className="px-4 py-16"
+              />
             ) : (
               <ul className="divide-y divide-slate-100">
                 {pending.map((update) => {
@@ -352,13 +350,7 @@ const SupervisorDashboard = () => {
                   const age = ageChip(update.addedAt);
                   return (
                     <li key={key} className="flex gap-3 border-l-[3px] border-l-amber-400 p-3.5 transition hover:bg-sky-50/30">
-                      <span
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white shadow-sm ring-2 ring-white"
-                        style={{ background: avatarGradient(update.adminName) }}
-                        aria-hidden
-                      >
-                        {initialsOf(update.adminName)}
-                      </span>
+                      <UserAvatar name={update.adminName} size="lg" className="ring-2 ring-white" />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                           <span className="text-sm font-semibold text-slate-800">
@@ -565,13 +557,7 @@ const SupervisorDashboard = () => {
                   <div className="space-y-0.5">
                     {admins.slice(0, 5).map((entry) => (
                       <div key={entry.id || entry.name} className="flex items-center gap-2 rounded-lg px-1 py-1.5">
-                        <span
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                          style={{ background: avatarGradient(entry.name) }}
-                          aria-hidden
-                        >
-                          {initialsOf(entry.name)}
-                        </span>
+                        <UserAvatar name={entry.name} size="sm" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-medium text-slate-700">
                             {adminLabel(entry.name)}

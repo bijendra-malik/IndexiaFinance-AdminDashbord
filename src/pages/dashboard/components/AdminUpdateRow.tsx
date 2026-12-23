@@ -2,13 +2,13 @@ import { Link } from "react-router-dom";
 import { CheckCircle2, Clock, MessageSquare } from "lucide-react";
 import type { AdminActivityUpdate } from "../../../api/dashboard";
 import { updateTagLabel } from "../../../api/adminUpdates";
-import { avatarGradient, initialsOf } from "../../../utils/auditFormat";
 import {
   adminLabel,
   applicationDetailPath,
   roleLabel,
   shortDateTime,
 } from "../dashboardUtils";
+import { UserAvatar, chipToneClass, statusChipClass } from "./tableUi";
 
 /* Customer/franchise rows apne record par jaate hain, loans apne application par. */
 const updateTargetPath = (update: AdminActivityUpdate): string | null | undefined => {
@@ -46,35 +46,25 @@ const AdminUpdateRow = ({ update }: { update: AdminActivityUpdate }) => {
   const kindChip = isDecision
     ? {
         text: update.suggestedStatus ? `Decision: ${update.suggestedStatus}` : "Decision",
-        className: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+        className: chipToneClass("success"),
       }
     : isRecommendation
       ? {
           text: update.suggestedStatus
             ? `Recommends ${update.suggestedStatus}`
             : "Recommendation",
-          className: "bg-amber-50 text-amber-800 ring-amber-200",
+          className: chipToneClass("warning"),
         }
-      : { text: "Note", className: "bg-slate-50 text-slate-600 ring-slate-200" };
+      : { text: "Note", className: chipToneClass("neutral") };
 
-  const statusTone =
-    update.loanStatus === "Approved"
-      ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-      : update.loanStatus === "Rejected"
-        ? "bg-red-50 text-red-700 ring-red-200"
-        : "bg-amber-50 text-amber-700 ring-amber-200";
+  const statusTone = statusChipClass(update.loanStatus);
 
   return (
     <li
       className={`flex items-start gap-3 border-l-[3px] px-5 py-3 transition hover:bg-slate-50/70 ${accent}`}
     >
-      <span
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-        style={{ background: avatarGradient(who) }}
-        title={update.addedByName}
-        aria-hidden
-      >
-        {initialsOf(who)}
+      <span title={update.addedByName}>
+        <UserAvatar name={who} />
       </span>
 
       <div className="min-w-0 flex-1">

@@ -14,7 +14,8 @@ import {
   shortDate,
   type Bucket,
 } from "../dashboardUtils";
-import { EMPTY, PAGE_SIZE, Pagination, StatusPill, THEAD, initialsOf } from "./tableUi";
+import { initialsOf } from "../../../utils/auditFormat";
+import { EMPTY, PAGE_SIZE, Pagination, StatusPill, THEAD } from "./tableUi";
 
 /* Filter chips, in business order. */
 type AppFilter = "All" | Bucket;

@@ -246,6 +246,33 @@ export const ContextStrip = ({
   </div>
 );
 
+/** Shared centered empty state for panels and queues. */
+export const EmptyState = ({
+  icon,
+  title,
+  text,
+  tone = "neutral",
+  className = "px-5 py-10",
+}: {
+  icon: ReactNode;
+  title: string;
+  text?: string;
+  tone?: "neutral" | "success";
+  className?: string;
+}) => (
+  <div className={`flex flex-col items-center gap-2 text-center ${className}`}>
+    <span
+      className={`flex h-11 w-11 items-center justify-center rounded-full ${
+        tone === "success" ? "bg-emerald-50 text-emerald-500" : "bg-slate-100 text-slate-400"
+      }`}
+    >
+      {icon}
+    </span>
+    <p className="text-sm font-semibold text-slate-700">{title}</p>
+    {text && <p className="max-w-sm text-xs leading-relaxed text-slate-400">{text}</p>}
+  </div>
+);
+
 /**
  * Partial-failure notice. The dashboard aggregates four endpoints, so one of
  * them can fail while the rest still render — that is worth saying out loud
