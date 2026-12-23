@@ -4,9 +4,9 @@ import {
   Activity, ArrowLeftRight, BarChart3, Bell, Briefcase,
   Building2, Car, ChevronDown, ChevronRight, ClipboardList, CreditCard,
   Database, FileText, Globe, GraduationCap,
-  Home, Landmark, LayoutDashboard, LogOut, MessageSquare,
+  Home, Landmark, LayoutDashboard, LogOut, Menu, MessageSquare,
   Settings, ShieldCheck, TrendingUp, UserCircle, Users,
-  Wallet, Coins, XCircle,
+  Wallet, Coins, X, XCircle,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { loanRouteName, loanSlugFromRouteParam } from "../../constants/loanTypes";
@@ -222,6 +222,9 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
   const [careersOpenChoice,      setCareersOpenChoice]      = useState<boolean | null>(null);
   /* Bell ka unread count — profile menu ka badge isi se sync rehta hai. */
   const [unreadNotifications,   setUnreadNotifications]     = useState(0);
+  /* Mobile drawer: path store karte hain, isliye route badalne par apne aap band. */
+  const [sidebarPath,           setSidebarPath]             = useState<string | null>(null);
+  const sidebarOpen = sidebarPath === location.pathname;
 
   const mastersOpen      = mastersOpenChoice      ?? isOnMasters;
   const applicationsOpen = applicationsOpenChoice ?? isOnApplications;
@@ -236,8 +239,24 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     <div className="flex h-screen overflow-hidden" style={{ background: "#f1f5f9" }}>
 
       {/* ══════════════ SIDEBAR ══════════════ */}
-      <aside className="h-full w-64 shrink-0 flex flex-col shadow-xl z-20"
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-sm lg:hidden"
+          onClick={() => setSidebarPath(null)}
+          aria-hidden="true"
+        />
+      )}
+      <aside className={`fixed inset-y-0 left-0 z-40 h-full w-64 shrink-0 flex flex-col shadow-xl transition-transform duration-200 lg:static lg:z-20 lg:translate-x-0 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
         style={{ background: "linear-gradient(180deg,#03405e 0%,#055a84 60%,#066a9c 100%)" }}>
+
+        <button
+          type="button"
+          onClick={() => setSidebarPath(null)}
+          aria-label="Close navigation menu"
+          className="absolute right-3 top-4 z-10 rounded-lg bg-white/10 p-1.5 text-white/80 transition hover:bg-white/20 lg:hidden"
+        >
+          <X size={16} />
+        </button>
 
         {/* Logo */}
         <div className="px-5 pt-5 pb-4">
@@ -253,7 +272,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         </div>
 
         {/* Nav */}
-        <nav className="scrollbar-hidden flex-1 px-3 space-y-0.5 overflow-y-auto pb-4">
+        <nav
+          onClick={(event) => {
+            if ((event.target as HTMLElement).closest("a")) setSidebarPath(null);
+          }}
+          className="scrollbar-hidden flex-1 px-3 space-y-0.5 overflow-y-auto pb-4"
+        >
 
           {/* Flat links */}
           {[
@@ -664,13 +688,24 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
 
         {/* Topbar */}
         <header className="bg-white/80 backdrop-blur-sm sticky top-0 z-10 border-b border-slate-200/70">
-          <div className="h-16 flex items-center justify-between px-6 gap-4">
+          <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6">
             {/* Left */}
-            <div>
-              <h1 className="text-base font-bold" style={{ color: "rgb(0,102,153)" }}>
-                Admin Panel
-              </h1>
-              <p className="text-[11px] text-slate-400 leading-none">Indexia Finance</p>
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setSidebarPath(sidebarOpen ? null : location.pathname)}
+                aria-label="Open navigation menu"
+                aria-expanded={sidebarOpen}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 lg:hidden"
+              >
+                <Menu size={18} />
+              </button>
+              <div className="min-w-0">
+                <h1 className="truncate text-base font-bold" style={{ color: "rgb(0,102,153)" }}>
+                  Admin Panel
+                </h1>
+                <p className="truncate text-[11px] leading-none text-slate-400">Indexia Finance</p>
+              </div>
             </div>
 
             {/* Right */}
@@ -695,7 +730,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
           <div style={{ height: "2px", background: "linear-gradient(90deg,#066a9c,#26ae90,#f2f231)" }} />
         </header>
 
-        <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-6">{children}</main>
+        <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6">{children}</main>
       </div>
     </div>
   );

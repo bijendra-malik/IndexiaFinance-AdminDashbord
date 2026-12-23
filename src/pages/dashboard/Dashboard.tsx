@@ -18,8 +18,8 @@ import {
 import { getLoansBySlug, isFranchiseCustomerLoan, type PersonalLoan } from "../../api/personalLoans";
 import { getLoanTypeLabel, LOAN_TYPES } from "../../constants/loanTypes";
 import {
-  adminLabel, applicationDetailPath, formatCompactCurrency, formatCurrency, formatDateTime,
-  roleLabel, shortDateTime, type Bucket,
+  adminLabel, applicationDetailPath, approvalRateOf, formatApprovalRate, formatCompactCurrency,
+  formatCurrency, formatDateTime, roleLabel, shortDateTime, type Bucket,
 } from "./dashboardUtils";
 import { updateTagLabel } from "../../api/adminUpdates";
 import {
@@ -37,7 +37,6 @@ import { RecentApplicationsTable } from "./components/RecentApplicationsTable";
 import ProductExplorer from "./components/ProductExplorer";
 import ModuleDashboardOverview from "./ModuleDashboardOverview";
 import SupervisorDashboard from "./SupervisorDashboard";
-import { DASHBOARD_SCOPE_META } from "../../utils/dashboardScope";
 
 /** Product rows have no dependable slug, so fall back to matching the label. */
 const productSlug = (row: { slug?: string; label?: string }): string | undefined =>
@@ -308,7 +307,6 @@ const SupervisorFeedbackPanel = ({ records }: { records: ReviewRecord[] }) => {
 const AdminDashboard = () => {
   const {
     admin, loanAccess, canAccessLoan, accessibleLoanTypes, isSuperAdmin, canAccessModule, moduleAccess,
-    dashboardScope, dashboardPath,
   } =
     useAuth();
 
@@ -474,7 +472,6 @@ const AdminDashboard = () => {
     const visible = scopedGroups.flatMap(({ slug, rows }) => rows.map((loan) => ({ slug, loan })));
     const approved = products.reduce((total, product) => total + product.approved, 0);
     const rejected = products.reduce((total, product) => total + product.rejected, 0);
-    const decided = approved + rejected;
     const recent: RecentApplication[] = [...visible]
       .sort((a, b) => new Date(b.loan.createdAt).getTime() - new Date(a.loan.createdAt).getTime())
       .slice(0, 10)
@@ -501,7 +498,7 @@ const AdminDashboard = () => {
       rejected,
       requestedAmount: products.reduce((total, product) => total + product.requestedAmount, 0),
       approvedAmount: products.reduce((total, product) => total + product.approvedAmount, 0),
-      approvalRate: decided > 0 ? (approved / decided) * 100 : 0,
+      approvalRate: approvalRateOf(approved, rejected) ?? 0,
     };
   }, [franchiseOnlyAdmin, currentFranchiseLoans]);
 
@@ -522,7 +519,6 @@ const AdminDashboard = () => {
           Pehle yahan approved / total tha, isliye restricted admin ka rate super
           admin se different dikhta tha.
           */
-          const decided = approved + rejected;
           return {
             ...rawStats,
             products,
@@ -534,7 +530,7 @@ const AdminDashboard = () => {
             rejected,
             requestedAmount: sum((product) => product.requestedAmount),
             approvedAmount: sum((product) => product.approvedAmount),
-            approvalRate: decided > 0 ? (approved / decided) * 100 : 0,
+            approvalRate: approvalRateOf(approved, rejected) ?? 0,
           };
         })()
     : null;
@@ -716,9 +712,6 @@ const AdminDashboard = () => {
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] ring-1 ring-inset ring-white/25">
                 <theme.icon size={11} /> {theme.label}
               </span>
-              <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-white/85 ring-1 ring-inset ring-white/20">
-                {DASHBOARD_SCOPE_META[dashboardScope].label}
-              </span>
             </div>
 
             <h1 className="mt-3 text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
@@ -727,15 +720,6 @@ const AdminDashboard = () => {
             <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-white/80">{welcomeLine}</p>
 
             <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-medium text-white/75">
-              <span className="rounded-full bg-white/10 px-2 py-0.5 ring-1 ring-inset ring-white/20">
-                {isSuperAdmin
-                  ? "Full organisation access"
-                  : `${stats?.products.length ?? 0} assigned product(s)`}
-              </span>
-              {/* URL bhi dikhta hai — path se hi pata chale ki dashboard kiska hai. */}
-              <span className="rounded-full bg-white/10 px-2 py-0.5 font-mono ring-1 ring-inset ring-white/20">
-                {dashboardPath}
-              </span>
               {stats && (
                 <span className="inline-flex items-center gap-1">
                   <Clock size={11} /> Updated {formatDateTime(stats.generatedAt)}
@@ -744,7 +728,7 @@ const AdminDashboard = () => {
             </div>
           </div>
 
-          <div className="flex shrink-0 flex-col items-stretch gap-2.5 lg:w-60">
+          <div className="flex shrink-0 flex-col items-stretch gap-2.5 lg:w-44">
             <button
               onClick={refresh}
               disabled={loading}
@@ -753,23 +737,6 @@ const AdminDashboard = () => {
               <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
               Refresh
             </button>
-
-            {stats && (
-              <div className="rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-inset ring-white/20 backdrop-blur-sm">
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/70">
-                  Applications
-                </p>
-                <p className="mt-0.5 text-2xl font-bold leading-tight tabular-nums">
-                  {stats.totalApplications.toLocaleString("en-IN")}
-                </p>
-                <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-white/15 pt-2 text-[11px] text-white/75">
-                  <span>Sanctioned</span>
-                  <span className="font-semibold tabular-nums text-white">
-                    {formatCompactCurrency(stats.approvedAmount)}
-                  </span>
-                </div>
-              </div>
-            )}
           </div>
         </div>
       </div>
@@ -808,8 +775,8 @@ const AdminDashboard = () => {
           </span>
           <p className="text-sm font-semibold text-slate-800">No loan products assigned</p>
           <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-500">
-            Super admin ne aapko koi loan product assign nahi kiya, isliye franchise customers
-            ki applications load nahi ho sakti. Access milne par dashboard refresh karein.
+            The super admin has not assigned any loan product to you, so franchise customer
+            applications cannot load. Refresh the dashboard after you get access.
           </p>
         </div>
       ) : stats ? (
@@ -827,20 +794,19 @@ const AdminDashboard = () => {
                 <AlertTriangle size={22} />
               </span>
               <p className="text-sm font-semibold text-amber-900">
-                Aapke paas is overview ka access nahi hai
+                You do not have access to this overview
               </p>
               <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-amber-700">
-                Dashboard response ek module overview{" "}
+                The dashboard response is a{" "}
                 <span className="font-semibold">
-                  {" "}
                   {backendMode === "franchises"
                     ? "franchises"
                     : backendMode === "customers"
                       ? "customers"
                       : "accounts"}
                 </span>{" "}
-                ka hai, jo aapke module access me shamil nahi. Super admin se ye access
-                mangwayein, phir dashboard refresh karein.
+                overview, which is not included in your module access. Ask the super admin for
+                this access, then refresh the dashboard.
               </p>
             </div>
           ) : (
@@ -856,7 +822,7 @@ const AdminDashboard = () => {
             />
             <SummaryCard
               label="Approval Rate"
-              value={`${stats.approvalRate.toFixed(1)}%`}
+              value={formatApprovalRate(approvalRateOf(stats.approved, stats.rejected))}
               sub={`${stats.approved.toLocaleString("en-IN")} Approved · ${stats.rejected.toLocaleString("en-IN")} Rejected`}
               badge={
                 stats.approved + stats.rejected > 0
@@ -993,14 +959,15 @@ const AdminDashboard = () => {
                   </div>
                 ) : (
                   <>
-                    <div>
-                      <table className="w-full table-fixed">
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[560px] table-fixed">
                         <thead>
                           <tr className="border-b border-slate-200 bg-slate-50">
-                            <th className="w-[34%] px-5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Applicant</th>
-                            <th className="w-[24%] px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Product</th>
-                            <th className="w-[19%] px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Status</th>
-                            <th className="w-[23%] px-5 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wide text-slate-500">Action</th>
+                            <th className="w-[28%] px-5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Applicant</th>
+                            <th className="w-[18%] px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Product</th>
+                            <th className="w-[15%] px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Current</th>
+                            <th className="w-[15%] px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Suggested</th>
+                            <th className="w-[24%] px-5 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wide text-slate-500">Action</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -1012,7 +979,7 @@ const AdminDashboard = () => {
                                 ? `/customers?customer=${encodeURIComponent(item.id)}`
                                 : `/franchises/${item.id}`;
                             
-                            const statusColor = item.suggestedStatus?.toLowerCase() === "approved"
+                            const suggestedColor = item.suggestedStatus?.toLowerCase() === "approved"
                               ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
                               : item.suggestedStatus?.toLowerCase() === "rejected"
                               ? "bg-red-50 text-red-700 ring-red-200"
@@ -1040,8 +1007,13 @@ const AdminDashboard = () => {
                                   </p>
                                 </td>
                                 <td className="px-3 py-2.5">
-                                  <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${statusColor}`}>
-                                    {item.suggestedStatus || item.status || "Pending"}
+                                  <span className="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200">
+                                    {item.status || "—"}
+                                  </span>
+                                </td>
+                                <td className="px-3 py-2.5">
+                                  <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${suggestedColor}`}>
+                                    {item.suggestedStatus || "—"}
                                   </span>
                                 </td>
                                 <td className="px-5 py-2.5 text-right">
@@ -1119,10 +1091,10 @@ const AdminDashboard = () => {
                                       {update.applicationNo}
                                     </span>
                                   )}
-                                  {isDecision && update.suggestedStatus && (
+                                  {isDecision && (
                                     <span className="text-slate-500">
                                       {": "}
-                                      {update.loanStatus} → {update.suggestedStatus}
+                                      {update.text || "Status changed"}
                                     </span>
                                   )}
                                 </p>

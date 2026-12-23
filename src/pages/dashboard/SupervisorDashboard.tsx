@@ -112,16 +112,16 @@ const ageChip = (iso: string) => {
 };
 
 const scopeText = (stats: SupervisorStats | null): string => {
-  if (!stats) return "Scope load ho raha hai";
+  if (!stats) return "Loading scope";
   if (stats.scope === "both") return "Loans + Modules";
   if (stats.scope === "modules") return "Customers & Franchises";
   if (stats.scope === "loans") return "Loan products";
   if (stats.scope === "all") return "All areas";
-  return "Koi area assign nahi";
+  return "No area assigned";
 };
 
 const SupervisorDashboard = () => {
-  const { admin, can, permissions, dashboardPath } = useAuth();
+  const { admin, can, permissions } = useAuth();
 
   const [stats, setStats] = useState<SupervisorStats | null>(null);
   const [reviews, setReviews] = useState<Record<string, ReviewRecord>>({});
@@ -214,8 +214,8 @@ const SupervisorDashboard = () => {
               </span>
               <h1 className="mt-2 text-2xl font-bold leading-tight">Supervision Dashboard</h1>
               <p className="mt-1 max-w-xl text-xs leading-relaxed text-white/80">
-                Namaste {admin?.name ?? "Supervisor"} — regular admins ka kaam verify karo, galat
-                kaam correction ke liye wapas bhejo, aur risky cases super admin ko escalate karo.
+                Hello {admin?.name ?? "Supervisor"} — verify the work of regular admins, send
+                incorrect work back for correction, and escalate risky cases to the super admin.
               </p>
               <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
                 <span className="rounded-lg bg-white/15 px-2.5 py-1 font-semibold backdrop-blur">
@@ -223,9 +223,6 @@ const SupervisorDashboard = () => {
                 </span>
                 <span className="rounded-lg bg-white/15 px-2.5 py-1 font-semibold backdrop-blur">
                   {scopeText(stats)}
-                </span>
-                <span className="rounded-lg bg-white/10 px-2.5 py-1 font-mono text-white/85 backdrop-blur">
-                  {dashboardPath}
                 </span>
                 <span className="rounded-lg bg-white/10 px-2.5 py-1 text-white/85 backdrop-blur">
                   Last {stats?.windowDays || 30} days
@@ -263,35 +260,35 @@ const SupervisorDashboard = () => {
             icon={Clock3}
             label="Needs review"
             value={counts.pending}
-            hint="Aapke areas me jo abhi verify nahi hue"
+            hint="Work in your areas not verified yet"
             tile="bg-amber-50 text-amber-600"
           />
           <StatCard
             icon={CheckCircle2}
             label="Verified"
             value={counts.verified}
-            hint="Aage badh chuke — decision ke liye ready"
+            hint="Forwarded — ready for a decision"
             tile="bg-emerald-50 text-emerald-600"
           />
           <StatCard
             icon={RefreshCw}
             label="Returned"
             value={counts.returned}
-            hint="Correction ke liye admin ko wapas"
+            hint="Sent back to the admin for correction"
             tile="bg-rose-50 text-rose-600"
           />
           <StatCard
             icon={ArrowUpRight}
             label="Escalated"
             value={counts.escalated}
-            hint="Super admin ke decision ke liye bheje gaye"
+            hint="Sent to the super admin for a decision"
             tile="bg-sky-50 text-sky-600"
           />
           <StatCard
             icon={ShieldCheck}
             label="Decision recorded"
             value={counts.decided}
-            hint="Final call record ho chuka"
+            hint="Final decision recorded"
             tile="bg-indigo-50 text-indigo-600"
           />
         </div>
@@ -307,7 +304,7 @@ const SupervisorDashboard = () => {
                 <div>
                   <h2 className="text-sm font-semibold text-slate-700">Needs your review</h2>
                   <p className="text-[11px] text-slate-400">
-                    Purana kaam pehle — 5 din se zyada pending laal dikhta hai.
+                    Oldest work first — items pending over 5 days show in red.
                   </p>
                 </div>
               </div>
@@ -343,9 +340,9 @@ const SupervisorDashboard = () => {
                 <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-500">
                   <CheckCircle2 size={22} />
                 </span>
-                <p className="text-sm font-semibold text-slate-600">Queue clear hai</p>
+                <p className="text-sm font-semibold text-slate-600">Queue is clear</p>
                 <p className="mt-1 text-xs text-slate-400">
-                  Naya admin note ya recommendation aate hi yahan dikhega.
+                  New admin notes and recommendations will appear here.
                 </p>
               </div>
             ) : (
@@ -467,7 +464,7 @@ const SupervisorDashboard = () => {
 
               {products.length === 0 && modules.length === 0 && (
                 <p className="px-1 py-2 text-xs text-slate-400">
-                  Super admin ne abhi koi area assign nahi kiya.
+                  The super admin has not assigned any area yet.
                 </p>
               )}
             </section>
@@ -482,7 +479,7 @@ const SupervisorDashboard = () => {
               </div>
               {myReviews.length === 0 ? (
                 <p className="px-1 py-2 text-xs text-slate-400">
-                  Abhi tak koi review nahi kiya. Queue se pehla update uthao.
+                  No reviews yet. Pick the first update from the queue.
                 </p>
               ) : (
                 <ul className="space-y-1.5 px-1 py-1">
@@ -536,7 +533,7 @@ const SupervisorDashboard = () => {
                           </span>
                         </div>
                         <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-slate-600">
-                          {record.note || "Koi note nahi likha."}
+                          {record.note || "No note added."}
                         </p>
                         {path && (
                           <Link
@@ -603,7 +600,7 @@ const SupervisorDashboard = () => {
                 <ShieldCheck size={13} className="text-slate-300" />
               </div>
               {granted.length === 0 ? (
-                <p className="px-1 py-2 text-xs text-slate-400">Koi permission nahi mili.</p>
+                <p className="px-1 py-2 text-xs text-slate-400">No permissions granted.</p>
               ) : (
                 <ul className="space-y-1 px-1 py-1">
                   {granted.map((permission) => (
@@ -618,9 +615,9 @@ const SupervisorDashboard = () => {
 
             <p className="flex items-start gap-1.5 rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-400">
               <Info size={13} className="mt-0.5 shrink-0" />
-              Sirf regular admins ka kaam queue me aata hai — apne updates aur super admin ke
-              decisions yahan nahi dikhte. Permissions aur areas super admin Team &amp; Access se
-              badalta hai.
+              Only regular admins' work appears in the queue — your own updates and super admin
+              decisions do not show here. The super admin changes permissions and areas from
+              Team &amp; Access.
             </p>
           </aside>
         </div>

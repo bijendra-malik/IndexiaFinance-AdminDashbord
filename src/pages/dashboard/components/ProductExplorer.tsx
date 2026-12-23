@@ -6,6 +6,8 @@ import {
   BUCKET_ORDER,
   STATUS,
   applicationPath,
+  approvalRateOf,
+  formatApprovalRate,
   formatCurrency,
   percentOf,
   productCount,
@@ -214,7 +216,9 @@ const ProductExplorer = ({ products }: { products: ProductStat[] }) => {
                 { label: "Sanctioned", value: formatCurrency(current.product.approvedAmount) },
                 {
                   label: "Approval rate",
-                  value: `${percentOf(current.product.approved, current.product.total).toFixed(1)}%`,
+                  value: formatApprovalRate(
+                    approvalRateOf(current.product.approved, current.product.rejected)
+                  ),
                 },
               ].map(({ label, value }) => (
                 <div key={label} className="rounded-xl border border-slate-200 p-3">

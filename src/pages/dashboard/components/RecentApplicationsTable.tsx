@@ -67,6 +67,9 @@ export const RecentApplicationsTable = ({
     return <p className={EMPTY}>No applications yet.</p>;
   }
 
+  const filters: AppFilter[] = counts.Other
+    ? [...APP_FILTERS, "Other"]
+    : APP_FILTERS;
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const current = Math.min(page, pageCount);
   const pageRows = visible.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
@@ -76,7 +79,7 @@ export const RecentApplicationsTable = ({
       {/* ── Toolbar: status filter + search ── */}
       <div className="flex flex-col gap-2.5 border-b border-slate-100 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="scrollbar-hidden -mx-1 flex items-center gap-1.5 overflow-x-auto px-1">
-          {APP_FILTERS.map((key) => {
+          {filters.map((key) => {
             const active = filter === key;
             const count = key === "All" ? applications.length : counts[key] ?? 0;
             return (
@@ -189,7 +192,7 @@ export const RecentApplicationsTable = ({
                       </td>
                       <td className="px-4 py-3 text-slate-600">{application.label}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-slate-800">
-                        {formatCurrency(amountOf(application))}
+                        {amountOf(application) === null ? "—" : formatCurrency(amountOf(application)!)}
                       </td>
                       <td className="px-4 py-3">
                         <StatusPill status={application.status} />
@@ -242,7 +245,7 @@ export const RecentApplicationsTable = ({
                   </span>
                   <span className="shrink-0 text-right">
                     <span className="block whitespace-nowrap text-[13px] font-semibold tabular-nums text-slate-800">
-                      {formatCurrency(amountOf(application))}
+                      {amountOf(application) === null ? "—" : formatCurrency(amountOf(application)!)}
                     </span>
                     <span
                       className="mt-0.5 block text-[11px] text-slate-400"

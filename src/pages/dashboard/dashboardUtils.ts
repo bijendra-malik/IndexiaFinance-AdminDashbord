@@ -10,7 +10,9 @@
 import type { ProductStat } from "../../api/dashboard";
 
 /** The four application states the dashboard reports on. */
-export type Bucket = "Submitted" | "Pending" | "Approved" | "Rejected";
+export type CoreBucket = "Submitted" | "Pending" | "Approved" | "Rejected";
+/** Unknown backend statuses render as Other instead of being counted as Submitted. */
+export type Bucket = CoreBucket | "Other";
 
 interface BucketStyle {
   /** Used for the donut arc and the bar segment. */
@@ -25,14 +27,17 @@ export const STATUS: Record<Bucket, BucketStyle> = {
   Pending: { hex: "#f59e0b", bg: "bg-amber-50", text: "text-amber-700" },
   Submitted: { hex: "#0ea5e9", bg: "bg-sky-50", text: "text-sky-700" },
   Rejected: { hex: "#ef4444", bg: "bg-red-50", text: "text-red-700" },
+  Other: { hex: "#64748b", bg: "bg-slate-100", text: "text-slate-600" },
 };
 
 /** Donut/bar segment order — biggest business meaning first. */
-export const BUCKET_ORDER: Bucket[] = ["Approved", "Pending", "Submitted", "Rejected"];
+export const BUCKET_ORDER: CoreBucket[] = ["Approved", "Pending", "Submitted", "Rejected"];
 
-/** Any unknown status falls back to Submitted so the UI never renders blank. */
-export const asBucket = (status?: string): Bucket =>
-  (BUCKET_ORDER as readonly string[]).includes(status ?? "") ? (status as Bucket) : "Submitted";
+/** Known statuses map to their bucket; anything unknown goes to Other. */
+export const asBucket = (status?: string): Bucket => {
+  const normalized = (status ?? "").trim().toLowerCase();
+  return BUCKET_ORDER.find((bucket) => bucket.toLowerCase() === normalized) ?? "Other";
+};
 
 export const BRAND = {
   gradient: "linear-gradient(135deg, rgb(6, 106, 156), rgb(38, 174, 144))",
@@ -92,11 +97,20 @@ export const percentOf = (count: number, total: number) =>
   total > 0 ? (count / total) * 100 : 0;
 
 /** Loan amount that tolerates a missing/invalid backend value. */
-export const amountOf = (loan: { loanAmount?: number }) =>
-  typeof loan.loanAmount === "number" && Number.isFinite(loan.loanAmount) ? loan.loanAmount : 0;
+export const amountOf = (loan: { loanAmount?: number | null }): number | null =>
+  typeof loan.loanAmount === "number" && Number.isFinite(loan.loanAmount) ? loan.loanAmount : null;
+
+/** One approval-rate formula: approved / (approved + rejected). Null when nothing is decided. */
+export const approvalRateOf = (approved: number, rejected: number): number | null => {
+  const decided = approved + rejected;
+  return decided > 0 ? (approved / decided) * 100 : null;
+};
+
+export const formatApprovalRate = (rate: number | null): string =>
+  rate === null ? "—" : `${rate.toFixed(1)}%`;
 
 /** Reads the per-product count for one application state without string keys. */
-export const productCount = (product: ProductStat, bucket: Bucket): number => {
+export const productCount = (product: ProductStat, bucket: CoreBucket): number => {
   switch (bucket) {
     case "Approved":
       return product.approved;
