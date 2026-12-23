@@ -14,8 +14,7 @@ import {
   shortDate,
   type Bucket,
 } from "../dashboardUtils";
-import { initialsOf } from "../../../utils/auditFormat";
-import { EMPTY, PAGE_SIZE, Pagination, StatusPill, THEAD } from "./tableUi";
+import { EMPTY, PAGE_SIZE, Pagination, StatusPill, THEAD, UserAvatar } from "./tableUi";
 
 /* Filter chips, in business order. */
 type AppFilter = "All" | Bucket;
@@ -157,12 +156,7 @@ export const RecentApplicationsTable = ({
                     : undefined;
                   const applicant = (
                     <>
-                      <span
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white shadow-sm"
-                        style={{ background: BRAND.gradient }}
-                      >
-                        {initialsOf(application.fullName)}
-                      </span>
+                      <UserAvatar name={application.fullName} background={BRAND.gradient} />
                       <span className="min-w-0">
                         <span className="block truncate font-semibold text-slate-800 transition group-hover:text-[rgb(6,106,156)] group-hover:underline">
                           {application.fullName ?? "—"}
@@ -229,12 +223,7 @@ export const RecentApplicationsTable = ({
               const detailPath = applicationDetailPath(application.slug, application._id);
               const card = (
                 <>
-                  <span
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white shadow-sm"
-                    style={{ background: BRAND.gradient }}
-                  >
-                    {initialsOf(application.fullName)}
-                  </span>
+                  <UserAvatar name={application.fullName} background={BRAND.gradient} size="lg" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-semibold text-slate-800">
                       {application.fullName ?? "—"}

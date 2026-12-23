@@ -5,6 +5,7 @@ import type {
   RecentApplication,
 } from "../../../api/dashboard";
 import type { RoleTheme, TabId } from "../dashboardView";
+import { CARD_SURFACE } from "./DashboardCards";
 import { AdminUpdatesTable } from "./AdminUpdatesTable";
 import { RecentAccountsTable } from "./RecentAccountsTable";
 import { RecentApplicationsTable } from "./RecentApplicationsTable";
@@ -31,7 +32,7 @@ const DashboardDetailsTabs = ({
   recentUpdates: AdminActivityUpdate[];
   recentAccounts: DashboardAccount[];
 }) => (
-  <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+  <section className={`overflow-hidden ${CARD_SURFACE}`}>
     <div
       role="tablist"
       aria-label="Dashboard detail tables"

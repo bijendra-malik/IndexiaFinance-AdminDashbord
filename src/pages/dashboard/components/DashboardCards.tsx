@@ -41,14 +41,10 @@ export const Panel = ({
   </section>
 );
 
-/**
- * One of the four headline numbers.
- *
- * `progress` optional hai (0–100): number ke neeche patli patti batati hai ki
- * ye count poore total ka kitna hissa hai — isse chaar cards ek doosre se
- * compare ho jaate hain bina kisi extra chart ke. Purane callers bina iske bhi
- * chalte hain.
- */
+/** Shared surface for dashboard cards and sections. */
+export const CARD_SURFACE = "rounded-2xl border border-slate-200 bg-white shadow-sm";
+
+/** One of the four headline numbers. */
 export const KpiCard = ({
   label,
   value,
@@ -56,7 +52,6 @@ export const KpiCard = ({
   icon: Icon,
   color,
   tint,
-  progress,
 }: {
   label: string;
   value: string;
@@ -66,8 +61,6 @@ export const KpiCard = ({
   color: string;
   /** Icon tile background. */
   tint: string;
-  /** Share of the headline total, 0–100. */
-  progress?: number;
 }) => (
   <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md sm:p-5">
     {/* Halki roshni icon ke rang me — card ka pehchan bina shor ke. */}
@@ -102,20 +95,6 @@ export const KpiCard = ({
         />
         <span className="line-clamp-2">{sub}</span>
       </p>
-    )}
-
-    {progress !== undefined && (
-      <div className="relative mt-auto pt-3" aria-hidden>
-        <div className="h-1 w-full overflow-hidden rounded-full bg-slate-100">
-          <span
-            className="block h-full rounded-full"
-            style={{
-              width: `${Math.min(100, Math.max(0, progress))}%`,
-              background: color,
-            }}
-          />
-        </div>
-      </div>
     )}
   </div>
 );

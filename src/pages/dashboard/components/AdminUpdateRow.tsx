@@ -8,7 +8,7 @@ import {
   roleLabel,
   shortDateTime,
 } from "../dashboardUtils";
-import { UserAvatar, chipToneClass, statusChipClass } from "./tableUi";
+import { Chip, StatusChip, UserAvatar, type ChipTone } from "./tableUi";
 
 /* Customer/franchise rows apne record par jaate hain, loans apne application par. */
 const updateTargetPath = (update: AdminActivityUpdate): string | null | undefined => {
@@ -43,21 +43,19 @@ const AdminUpdateRow = ({ update }: { update: AdminActivityUpdate }) => {
       : "border-l-slate-300";
 
   // One chip carries the whole meaning: note, recommendation or decision.
-  const kindChip = isDecision
+  const kindChip: { text: string; tone: ChipTone } = isDecision
     ? {
         text: update.suggestedStatus ? `Decision: ${update.suggestedStatus}` : "Decision",
-        className: chipToneClass("success"),
+        tone: "success",
       }
     : isRecommendation
       ? {
           text: update.suggestedStatus
             ? `Recommends ${update.suggestedStatus}`
             : "Recommendation",
-          className: chipToneClass("warning"),
+          tone: "warning",
         }
-      : { text: "Note", className: chipToneClass("neutral") };
-
-  const statusTone = statusChipClass(update.loanStatus);
+      : { text: "Note", tone: "neutral" };
 
   return (
     <li
@@ -117,9 +115,7 @@ const AdminUpdateRow = ({ update }: { update: AdminActivityUpdate }) => {
         </p>
 
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ring-1 ${kindChip.className}`}
-          >
+          <Chip tone={kindChip.tone} size="sm" className="gap-1">
             {isDecision ? (
               <CheckCircle2 size={11} />
             ) : isRecommendation ? (
@@ -128,10 +124,8 @@ const AdminUpdateRow = ({ update }: { update: AdminActivityUpdate }) => {
               <MessageSquare size={11} />
             )}
             {kindChip.text}
-          </span>
-          <span className={`rounded-full px-2 py-0.5 font-semibold ring-1 ${statusTone}`}>
-            {update.loanStatus}
-          </span>
+          </Chip>
+          <StatusChip status={update.loanStatus} size="sm" />
           {update.tag && update.tag !== "general" && (
             <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">
               {updateTagLabel(update.tag)}

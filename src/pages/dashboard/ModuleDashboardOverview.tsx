@@ -12,7 +12,7 @@ import {
 import type { DashboardOverviewAccount, DashboardStats } from "../../api/dashboard";
 import { formatDate } from "./dashboardUtils";
 import { KpiCard, Panel } from "./components/DashboardCards";
-import { EMPTY, THEAD, statusChipClass } from "./components/tableUi";
+import { EMPTY, StatusChip, THEAD } from "./components/tableUi";
 
 const count = (value: number | undefined) => (value ?? 0).toLocaleString("en-IN");
 
@@ -79,11 +79,7 @@ const AccountRows = ({
                 <p className="mt-0.5 text-xs text-slate-400">{account.email || "—"}</p>
               </td>
               <td className="px-5 py-3">
-                <span
-                  className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${statusChipClass(account.status)}`}
-                >
-                  {account.status}
-                </span>
+                <StatusChip status={account.status} size="md" />
               </td>
               <td className="px-5 py-3 text-slate-500">{formatDate(account.createdAt)}</td>
               <td className="px-5 py-3 text-right">

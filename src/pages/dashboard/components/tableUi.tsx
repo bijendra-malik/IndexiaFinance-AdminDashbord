@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { STATUS, asBucket, type Bucket } from "../dashboardUtils";
 import { avatarGradient, initialsOf } from "../../../utils/auditFormat";
 
@@ -15,8 +16,30 @@ const CHIP_TONE_CLASS: Record<ChipTone, string> = {
   neutral: "bg-slate-100 text-slate-600 ring-slate-200",
 };
 
-/** Shared chip classes so every status badge uses the same colours. */
-export const chipToneClass = (tone: ChipTone) => CHIP_TONE_CLASS[tone];
+const CHIP_SIZE = {
+  xs: "px-2 py-0.5 text-[11px]",
+  sm: "px-2 py-0.5 text-[10px]",
+  md: "px-2.5 py-1 text-xs",
+} as const;
+
+/** Common pill for statuses, kinds and small labels. */
+export const Chip = ({
+  tone = "neutral",
+  size = "xs",
+  className = "",
+  children,
+}: {
+  tone?: ChipTone;
+  size?: keyof typeof CHIP_SIZE;
+  className?: string;
+  children: ReactNode;
+}) => (
+  <span
+    className={`inline-flex items-center whitespace-nowrap rounded-full font-semibold ring-1 ${CHIP_SIZE[size]} ${CHIP_TONE_CLASS[tone]} ${className}`}
+  >
+    {children}
+  </span>
+);
 
 const BUCKET_TONE: Record<Bucket, ChipTone> = {
   Approved: "success",
@@ -26,8 +49,20 @@ const BUCKET_TONE: Record<Bucket, ChipTone> = {
   Other: "neutral",
 };
 
-export const statusChipClass = (status?: string) =>
-  CHIP_TONE_CLASS[BUCKET_TONE[asBucket(status)]];
+/** Status pill with the shared bucket colour mapping. */
+export const StatusChip = ({
+  status,
+  size = "xs",
+  className = "",
+}: {
+  status?: string;
+  size?: keyof typeof CHIP_SIZE;
+  className?: string;
+}) => (
+  <Chip tone={BUCKET_TONE[asBucket(status)]} size={size} className={className}>
+    {status || "—"}
+  </Chip>
+);
 
 /** One status pill for both tables, so colour and dot always match. */
 const StatusPill = ({ status, small = false }: { status?: string; small?: boolean }) => {
@@ -59,18 +94,21 @@ export const UserAvatar = ({
   name,
   size = "md",
   gradient = true,
+  background,
   className = "",
 }: {
   name?: string;
   size?: keyof typeof AVATAR_SIZES;
   gradient?: boolean;
+  /** Fixed background instead of the name-based gradient. */
+  background?: string;
   className?: string;
 }) => (
   <span
     className={`flex shrink-0 items-center justify-center rounded-full font-bold ${AVATAR_SIZES[size]} ${
-      gradient ? "text-white shadow-sm" : "bg-slate-100 text-slate-600"
+      gradient || background ? "text-white shadow-sm" : "bg-slate-100 text-slate-600"
     } ${className}`}
-    style={gradient ? { background: avatarGradient(name ?? "") } : undefined}
+    style={background ? { background } : gradient ? { background: avatarGradient(name ?? "") } : undefined}
     aria-hidden="true"
   >
     {initialsOf(name ?? "")}

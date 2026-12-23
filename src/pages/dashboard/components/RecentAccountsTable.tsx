@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import type { DashboardAccount } from "../../../api/dashboard";
 import { BRAND, formatDate, formatDateTime } from "../dashboardUtils";
-import { EMPTY, THEAD, chipToneClass } from "./tableUi";
+import { Chip, EMPTY, THEAD, UserAvatar, type ChipTone } from "./tableUi";
 
 /**
  * Account records. Contact / location / activity pairs share a cell so the
@@ -32,23 +32,18 @@ export const RecentAccountsTable = ({ accounts }: { accounts: DashboardAccount[]
             // .toLowerCase() on it directly.
             const statusText = String(account.status ?? "—");
             const key = statusText.trim().toLowerCase();
-            const statusTone =
+            const statusTone: ChipTone =
               key === "active" || key === "approved"
-                ? chipToneClass("success")
+                ? "success"
                 : key === "rejected" || key === "inactive"
-                  ? chipToneClass("danger")
-                  : chipToneClass("warning");
+                  ? "danger"
+                  : "warning";
 
             return (
               <tr key={`${account.role}:${account.id}`} className="transition hover:bg-slate-50">
                 <td className="px-5 py-3">
                   <div className="flex items-center gap-2.5">
-                    <span
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[11px] font-bold text-white"
-                      style={{ background: BRAND.gradient }}
-                    >
-                      {account.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || "?"}
-                    </span>
+                    <UserAvatar name={account.name} background={BRAND.gradient} className="rounded-xl" />
                     <span className="min-w-0">
                       <span className="block max-w-[13rem] truncate font-medium text-slate-800">
                         {account.name}
@@ -60,20 +55,12 @@ export const RecentAccountsTable = ({ accounts }: { accounts: DashboardAccount[]
                   </div>
                 </td>
                 <td className="px-4 py-3">
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                      account.role === "Franchise"
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-sky-50 text-sky-700"
-                    }`}
-                  >
+                  <Chip tone={account.role === "Franchise" ? "success" : "info"} size="md">
                     {account.role}
-                  </span>
-                  <span
-                    className={`mt-1 block w-fit rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusTone}`}
-                  >
+                  </Chip>
+                  <Chip tone={statusTone} className="mt-1">
                     {statusText}
-                  </span>
+                  </Chip>
                 </td>
                 <td className="px-4 py-3 text-slate-600">
                   <span className="block">{account.mobile || "—"}</span>

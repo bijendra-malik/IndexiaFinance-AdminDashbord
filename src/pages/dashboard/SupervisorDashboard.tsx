@@ -29,7 +29,7 @@ import {
   formatDateTime,
   roleLabel,
 } from "../../utils/auditFormat";
-import { EmptyState } from "./components/DashboardCards";
+import { CARD_SURFACE, EmptyState } from "./components/DashboardCards";
 import { UserAvatar } from "./components/tableUi";
 import ReviewDialog from "../review/components/ReviewDialog";
 
@@ -67,7 +67,7 @@ const StatCard = ({
   hint: string;
   tile: string;
 }) => (
-  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+  <div className={`${CARD_SURFACE} p-4`}>
     <div className="flex items-start justify-between gap-2">
       <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{label}</p>
       <span className={`flex h-8 w-8 items-center justify-center rounded-xl ${tile}`}>
@@ -295,7 +295,7 @@ const SupervisorDashboard = () => {
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
           {/* Priority queue */}
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <section className={`overflow-hidden ${CARD_SURFACE}`}>
             <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
               <div className="flex items-center gap-2">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[rgba(6,106,156,0.08)] text-[rgb(6,106,156)]">
@@ -404,7 +404,7 @@ const SupervisorDashboard = () => {
           {/* Right rail */}
           <aside className="space-y-4">
             {/* Scope — dono areas */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+            <section className={`${CARD_SURFACE} p-3`}>
               <div className="mb-1.5 flex items-center justify-between px-1">
                 <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   Your areas
@@ -462,7 +462,7 @@ const SupervisorDashboard = () => {
             </section>
 
             {/* Aapka apna review kaam */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+            <section className={`${CARD_SURFACE} p-3`}>
               <div className="mb-1.5 flex items-center justify-between px-1">
                 <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   Your recent reviews
@@ -501,7 +501,7 @@ const SupervisorDashboard = () => {
 
             {/* Super admin ka feedback mere updates par */}
             {received.length > 0 && (
-              <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+              <section className={`${CARD_SURFACE} p-3`}>
                 <div className="mb-1.5 flex items-center justify-between px-1">
                   <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                     Feedback from super admin
@@ -544,7 +544,7 @@ const SupervisorDashboard = () => {
 
             {/* Team workload — sirf regular admins */}
             {can("admins.view") && (
-              <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+              <section className={`${CARD_SURFACE} p-3`}>
                 <div className="mb-1.5 flex items-center justify-between px-1">
                   <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                     Admins in scope
@@ -578,7 +578,7 @@ const SupervisorDashboard = () => {
             )}
 
             {/* Permissions — server truth */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+            <section className={`${CARD_SURFACE} p-3`}>
               <div className="mb-1.5 flex items-center justify-between px-1">
                 <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   Your permissions

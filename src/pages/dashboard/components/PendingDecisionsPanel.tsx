@@ -4,7 +4,7 @@ import type { DashboardStats } from "../../../api/dashboard";
 import { applicationDetailPath } from "../dashboardUtils";
 import { CARD_ROWS } from "../dashboardView";
 import { EmptyState, Panel } from "./DashboardCards";
-import { chipToneClass, statusChipClass } from "./tableUi";
+import { Chip, StatusChip } from "./tableUi";
 
 const PendingDecisionsPanel = ({
   pendingDecisions,
@@ -75,14 +75,10 @@ const PendingDecisionsPanel = ({
                       </p>
                     </td>
                     <td className="px-3 py-2.5">
-                      <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${chipToneClass("neutral")}`}>
-                        {item.status || "—"}
-                      </span>
+                      <Chip tone="neutral">{item.status || "—"}</Chip>
                     </td>
                     <td className="px-3 py-2.5">
-                      <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${statusChipClass(item.suggestedStatus ?? undefined)}`}>
-                        {item.suggestedStatus || "—"}
-                      </span>
+                      <StatusChip status={item.suggestedStatus ?? undefined} />
                     </td>
                     <td className="px-5 py-2.5 text-right">
                       <Link
