@@ -31,7 +31,9 @@ import {
   type ReviewRecord,
   type ReviewState,
 } from "../../api/adminReviews";
-import { adminLabel, avatarGradient, formatDateTime, initialsOf, roleLabel } from "../../utils/auditFormat";
+import { adminLabel, formatDateTime, roleLabel } from "../../utils/auditFormat";
+import { UserAvatar } from "../../components/common/UserAvatar";
+import { BRAND_GRADIENT } from "../../constants/brand";
 import ReviewDialog from "./components/ReviewDialog";
 
 /*
@@ -52,8 +54,6 @@ Review state backend (`GET /reviews`) se aata hai; browser ka
 `loan_admin_reviews_v1` cache sirf offline fallback hai.
 ==========================================
 */
-
-const BRAND_GRADIENT = "linear-gradient(135deg, rgb(6,106,156), rgb(38,174,144))";
 
 const WINDOWS = [
   { days: 7, label: "7D" },
@@ -460,13 +460,7 @@ const ReviewQueue = () => {
 
                           {/* Actor — kis admin ne kya kiya */}
                           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                            <span
-                              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white"
-                              style={{ background: avatarGradient(update.adminName) }}
-                              aria-hidden
-                            >
-                              {initialsOf(update.adminName)}
-                            </span>
+                            <UserAvatar name={update.adminName} size="xs" />
                             <span className="text-[11px] font-semibold text-slate-700">
                               {adminLabel(update.adminName)}
                             </span>
@@ -562,13 +556,7 @@ const ReviewQueue = () => {
                         key={entry.id || entry.name}
                         className="flex items-center gap-2 rounded-lg px-1.5 py-1.5 hover:bg-slate-50"
                       >
-                        <span
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                          style={{ background: avatarGradient(entry.name) }}
-                          aria-hidden
-                        >
-                          {initialsOf(entry.name)}
-                        </span>
+                        <UserAvatar name={entry.name} size="sm" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-medium text-slate-700">
                             {adminLabel(entry.name)}

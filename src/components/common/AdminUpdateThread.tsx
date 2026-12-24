@@ -9,7 +9,7 @@ import {
 } from "../../api/adminUpdates";
 import type { StatusRecommendation } from "../../types/admin.types";
 /* Naam/role/timestamp formatting shared utils me hai — wahi reuse. */
-import { adminLabel, formatDateTime, roleLabel } from "../../utils/auditFormat";
+import { adminLabel, formatDateTime, initialsOf, roleLabel } from "../../utils/auditFormat";
 
 /*
 ==========================================
@@ -50,14 +50,6 @@ const TAG_STYLES: Record<string, string> = {
   escalation: "bg-orange-50 text-orange-700 ring-orange-200",
   general: "bg-slate-100 text-slate-600 ring-slate-200",
 };
-
-const initials = (name: string) =>
-  name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("") || "A";
 
 export interface AdminUpdateComposerPayload {
   text: string;
@@ -179,7 +171,7 @@ Verification, corrections, flags and recommendations in one thread.
               >
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[rgba(6,106,156,0.12)] text-[10px] font-bold text-[rgb(6,106,156)]">
-                    {initials(name)}
+                    {initialsOf(name)}
                   </span>
                   <span className="text-xs font-semibold text-slate-800" title={update.addedByName}>
                     {name}

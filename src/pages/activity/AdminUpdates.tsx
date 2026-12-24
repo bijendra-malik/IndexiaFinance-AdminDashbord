@@ -30,13 +30,9 @@ import {
   type ReviewRecord,
 } from "../../api/adminReviews";
 import ReviewDialog from "../review/components/ReviewDialog";
-import {
-  adminLabel,
-  avatarGradient,
-  formatDateTime,
-  initialsOf,
-  roleLabel,
-} from "../../utils/auditFormat";
+import { adminLabel, avatarGradient, formatDateTime, roleLabel } from "../../utils/auditFormat";
+import { UserAvatar } from "../../components/common/UserAvatar";
+import { BRAND_GRADIENT } from "../../constants/brand";
 
 /*
 ==========================================
@@ -53,8 +49,6 @@ Layout:
   main      -> day-wise timeline  +  admins / products / 7-day rhythm
 ==========================================
 */
-
-const BRAND_GRADIENT = "linear-gradient(135deg, rgb(6,106,156), rgb(38,174,144))";
 
 const WINDOWS = [
   { days: 7, label: "7D" },
@@ -205,13 +199,7 @@ const RailRow = ({
   >
     <span className="flex items-center gap-2">
       <span className="relative shrink-0">
-        <span
-          className="flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-bold text-white"
-          style={{ background: avatar }}
-          aria-hidden
-        >
-          {initialsOf(label)}
-        </span>
+        <UserAvatar name={label} background={avatar} size="sm" />
         {rank <= 3 && (
           <span className="absolute -right-1 -top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white text-[8px] font-bold text-slate-500 shadow ring-1 ring-slate-100">
             {rank}
@@ -659,13 +647,7 @@ const AdminUpdates = () => {
                             key={update.id}
                             className={`flex gap-3 rounded-xl border border-slate-100 border-l-[3px] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:-translate-y-0.5 hover:border-slate-200 hover:shadow-md ${kind.accent}`}
                           >
-                            <span
-                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white shadow-sm ring-2 ring-white"
-                              style={{ background: avatarGradient(update.adminName) }}
-                              aria-hidden
-                            >
-                              {initialsOf(update.adminName)}
-                            </span>
+                            <UserAvatar name={update.adminName} size="lg" className="ring-2 ring-white" />
 
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
