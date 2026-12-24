@@ -15,6 +15,7 @@ import {
   type PermissionScope,
 } from "../../../constants/adminPermissions";
 import { accessSummary, roleLabel } from "../../../utils/accessSummary";
+import { BRAND_GRADIENT } from "../../../constants/brand";
 import { ADMIN_MODULES } from "../../../constants/adminModules";
 import type { AdminRole, LoanAccess, ManagedAdmin, ModuleAccess, ModuleKey } from "../../../api/adminUsers";
 
@@ -35,7 +36,6 @@ export interface AdminFormValues {
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LOGIN_ID_REGEX = /^[a-z0-9][a-z0-9._-]{2,23}$/i;
-const BRAND_GRADIENT = "linear-gradient(135deg,rgb(6,106,156),rgb(38,174,144))";
 
 /* ---------------------------------------------------------------- wizard steps */
 

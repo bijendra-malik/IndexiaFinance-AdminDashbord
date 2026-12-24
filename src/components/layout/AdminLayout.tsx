@@ -10,17 +10,13 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { loanRouteName, loanSlugFromRouteParam } from "../../constants/loanTypes";
+import { initialsOf } from "../../utils/auditFormat";
+import { BRAND_GRADIENT } from "../../constants/brand";
 import NotificationBell from "./NotificationBell";
 import logo from "../../assets/main-logo.gif";
 
 const APPLICATIONS_BASE = "/applications";
-const activeBg = "linear-gradient(135deg, rgb(6, 106, 156), rgb(38, 174, 144))";
-
-const getInitials = (name?: string) => {
-  if (!name) return "A";
-  return name.split(" ").slice(0, 2).map(w => w[0]?.toUpperCase() ?? "").join("");
-};
-
+const activeBg = BRAND_GRADIENT;
 // Rejections ka ek dropdown — kis type ka reject, ye ek hi jagah define hai.
 const REJECT_LINKS = [
   { to: "/rejected-loans",                     label: "All Rejects",              icon: XCircle,    match: (path: string) => path === "/rejected-loans" },
@@ -120,7 +116,7 @@ const ProfileDropdown = ({
         className="flex items-center gap-2.5 pl-1.5 pr-3 py-1.5 rounded-full hover:bg-slate-100 transition">
         <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-sm"
           style={{ background: activeBg }}>
-          {getInitials(name)}
+          {initialsOf(name)}
         </div>
         <div className="hidden sm:block text-left">
           <p className="text-sm font-semibold text-slate-700 leading-tight">{name}</p>
@@ -136,7 +132,7 @@ const ProfileDropdown = ({
             style={{ background: "linear-gradient(135deg,#044e7415,#26ae9015)" }}>
             <div className="w-11 h-11 rounded-full flex items-center justify-center text-white font-bold text-sm shadow"
               style={{ background: activeBg }}>
-              {getInitials(name)}
+              {initialsOf(name)}
             </div>
             <div className="min-w-0">
               <p className="text-sm font-bold text-slate-800 truncate">{name}</p>
@@ -672,7 +668,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 transition group">
             <div className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 border-2 border-white/20"
               style={{ background: "rgba(255,255,255,0.15)" }}>
-              {getInitials(admin?.name)}
+              {initialsOf(admin?.name)}
             </div>
             <div className="flex-1 min-w-0 text-left">
               <p className="text-sm font-semibold text-white truncate leading-tight">{admin?.name}</p>

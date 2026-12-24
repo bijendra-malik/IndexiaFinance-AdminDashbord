@@ -9,6 +9,8 @@ import { TableCard, TableEmpty, TableError, TableSkeleton, Th } from "../../comp
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { getApiErrorMessage } from "../../utils/apiError";
+import { initialsOf } from "../../utils/auditFormat";
+import { BRAND_GRADIENT } from "../../constants/brand";
 import { LOAN_TYPES, getLoanTypeLabel } from "../../constants/loanTypes";
 import { permissionShortLabel } from "../../constants/adminPermissions";
 import { accessSummary, roleLabel, scopeChips } from "../../utils/accessSummary";
@@ -25,11 +27,6 @@ import {
   type ManagedAdmin,
 } from "../../api/adminUsers";
 import AdminFormModal, { type AdminFormValues } from "./components/AdminFormModal";
-
-const BRAND_GRADIENT = "linear-gradient(135deg,rgb(6,106,156),rgb(38,174,144))";
-
-const getInitials = (name?: string) =>
-  name ? name.split(" ").slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") : "A";
 
 const fmtDate = (iso?: string) => {
   if (!iso) return "—";
@@ -272,7 +269,7 @@ const AdminDetailDialog = ({
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
             style={{ background: BRAND_GRADIENT }}
           >
-            {getInitials(admin.name)}
+            {initialsOf(admin.name)}
           </div>
           <div className="min-w-0 flex-1">
             <h3 className="truncate text-lg font-bold text-slate-800">{admin.name}</h3>
@@ -688,7 +685,7 @@ const TeamAccess = () => {
                             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
                             style={{ background: BRAND_GRADIENT }}
                           >
-                            {getInitials(record.name)}
+                            {initialsOf(record.name)}
                           </div>
                           <div className="min-w-0">
                             <p className="flex items-center gap-1.5 font-semibold text-slate-800">

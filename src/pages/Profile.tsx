@@ -9,13 +9,12 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { changeAdminPassword, updateAdminProfile } from "../api/auth";
 import { getApiErrorMessage } from "../utils/apiError";
+import { initialsOf } from "../utils/auditFormat";
+import { BRAND_GRADIENT } from "../constants/brand";
 
-const activeBg     = "linear-gradient(135deg, rgb(6, 106, 156), rgb(38, 174, 144))";
+const activeBg     = BRAND_GRADIENT;
 const PASSWORD_REGEX = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
 const EMAIL_REGEX    = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-const getInitials = (name?: string) =>
-  name ? name.split(" ").slice(0, 2).map(w => w[0]?.toUpperCase() ?? "").join("") : "A";
 
 // ── Tabs config ───────────────────────────────────────────────────────────────
 const TABS = [
@@ -225,7 +224,7 @@ const Profile = () => {
           {/* Avatar */}
           <div className="w-20 h-20 rounded-2xl flex items-center justify-center text-white text-3xl font-black border-2 border-white/25 shadow-xl shrink-0"
             style={{ background: "rgba(255,255,255,0.15)", backdropFilter: "blur(12px)" }}>
-            {getInitials(admin?.name)}
+            {initialsOf(admin?.name)}
           </div>
           {/* Info */}
           <div className="flex-1 min-w-0">
@@ -281,7 +280,7 @@ const Profile = () => {
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
                 style={{ background: activeBg }}>
-                {getInitials(admin?.name)}
+                {initialsOf(admin?.name)}
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-bold text-slate-700 truncate">{admin?.name}</p>
