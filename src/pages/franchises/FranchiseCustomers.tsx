@@ -12,6 +12,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { SUPPORTED_LOAN_SLUGS, findLoanByApplicationNo } from "../../api/personalLoans";
 import { resolveLoanSlug } from "../../constants/loanTypes";
+import { BRAND_GRADIENT } from "../../constants/brand";
 import {
   deleteFranchiseCustomer, getApiErrorMessage, getFranchiseCustomer, getFranchiseCustomers,
   getFranchiseCustomerStats, type FranchiseCustomerStats,
@@ -21,7 +22,7 @@ import {
 import Pagination from "../../components/common/Pagination";
 
 const PAGE_SIZE = 20;
-const ACTIVE_BACKGROUND = "linear-gradient(135deg,rgb(6,106,156),rgb(38,174,144))";
+const ACTIVE_BACKGROUND = BRAND_GRADIENT;
 
 const formatDate = (value?: string | null) => {
   if (!value) return "—";

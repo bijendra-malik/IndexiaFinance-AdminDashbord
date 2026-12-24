@@ -20,6 +20,7 @@ import {
 import AdminLayout from "../../components/layout/AdminLayout";
 import { useAuth } from "../../context/AuthContext";
 import { getApiErrorMessage } from "../../utils/apiError";
+import { initialsOf } from "../../utils/auditFormat";
 import {
   formatRupees,
   getEligibilityChecks,
@@ -33,7 +34,6 @@ import {
   dateOnly,
   dateTime,
   groupChecksByClient,
-  initialsOf,
   matchesClientKey,
   percentOf,
 } from "./eligibilityUtils";

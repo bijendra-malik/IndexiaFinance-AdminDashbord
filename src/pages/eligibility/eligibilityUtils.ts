@@ -11,7 +11,7 @@ place here. Otherwise three copies drift apart.
 ==========================================
 */
 
-export const BRAND = "linear-gradient(135deg, rgb(6,106,156), rgb(38,174,144))";
+export { BRAND_GRADIENT as BRAND } from "../../constants/brand";
 
 /* Brand text and soft background — these strings used to be copy-pasted 8-10
    times per file, so changing one hex meant hunting everywhere. */
@@ -106,14 +106,6 @@ export const dateOnly = (value?: string | null) => {
     year: "numeric",
   });
 };
-
-export const initialsOf = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("") || "?";
 
 /* Every rejected check has a rule — turn the code into a readable label. */
 export const reasonCodeLabel = (code: string) =>

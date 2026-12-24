@@ -9,10 +9,10 @@ import {
   XCircle,
 } from "lucide-react";
 import { formatRupees, type EligibilityCheck } from "../../../api/eligibilityChecks";
+import { initialsOf } from "../../../utils/auditFormat";
 import {
   compactRupees,
   dateTime,
-  initialsOf,
   loanAmountOf,
   type ClientGroup,
 } from "../eligibilityUtils";

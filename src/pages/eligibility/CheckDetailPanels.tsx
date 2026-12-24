@@ -19,13 +19,13 @@ import {
   Users,
 } from "lucide-react";
 import { formatRupees, type EligibilityCheck } from "../../api/eligibilityChecks";
+import { initialsOf } from "../../utils/auditFormat";
 import {
   checkPath,
   cityLabel,
   creditBand,
   dateOnly,
   dateTime,
-  initialsOf,
   propertyLtvBasis,
   reasonCodeLabel,
 } from "./eligibilityUtils";
