@@ -73,6 +73,19 @@ export const RecentApplicationsTable = ({
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const current = Math.min(page, pageCount);
   const pageRows = visible.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  const pageItems = pageRows.map((application) => {
+    const amount = amountOf(application);
+    return {
+      application,
+      detailPath: applicationDetailPath(application.slug, application._id),
+      updatesCount: application.adminUpdatesCount ?? 0,
+      updateTitle: application.lastUpdateAt
+        ? "Last update: " + formatDateTime(application.lastUpdateAt)
+        : undefined,
+      amountText: amount === null ? "—" : formatCurrency(amount),
+      appliedTitle: formatDate(application.createdAt),
+    };
+  });
 
   return (
     <div>
@@ -148,12 +161,7 @@ export const RecentApplicationsTable = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {pageRows.map((application) => {
-                  const detailPath = applicationDetailPath(application.slug, application._id);
-                  const updatesCount = application.adminUpdatesCount ?? 0;
-                  const updateTitle = application.lastUpdateAt
-                    ? "Last update: " + formatDateTime(application.lastUpdateAt)
-                    : undefined;
+                {pageItems.map(({ application, detailPath, updatesCount, updateTitle, amountText, appliedTitle }) => {
                   const applicant = (
                     <>
                       <UserAvatar name={application.fullName} background={BRAND.gradient} />
@@ -187,7 +195,7 @@ export const RecentApplicationsTable = ({
                       </td>
                       <td className="px-4 py-3 text-slate-600">{application.label}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-slate-800">
-                        {amountOf(application) === null ? "—" : formatCurrency(amountOf(application)!)}
+                        {amountText}
                       </td>
                       <td className="px-4 py-3">
                         <StatusPill status={application.status} />
@@ -206,7 +214,7 @@ export const RecentApplicationsTable = ({
                       </td>
                       <td
                         className="whitespace-nowrap px-5 py-3 text-right text-xs text-slate-500"
-                        title={formatDate(application.createdAt)}
+                        title={appliedTitle}
                       >
                         {shortDate(application.createdAt)}
                       </td>
@@ -219,8 +227,7 @@ export const RecentApplicationsTable = ({
 
           {/* ── Mobile cards ── */}
           <ul className="divide-y divide-slate-100 xl:hidden">
-            {pageRows.map((application) => {
-              const detailPath = applicationDetailPath(application.slug, application._id);
+            {pageItems.map(({ application, detailPath, amountText, appliedTitle }) => {
               const card = (
                 <>
                   <UserAvatar name={application.fullName} background={BRAND.gradient} size="lg" />
@@ -235,11 +242,11 @@ export const RecentApplicationsTable = ({
                   </span>
                   <span className="shrink-0 text-right">
                     <span className="block whitespace-nowrap text-[13px] font-semibold tabular-nums text-slate-800">
-                      {amountOf(application) === null ? "—" : formatCurrency(amountOf(application)!)}
+                      {amountText}
                     </span>
                     <span
                       className="mt-0.5 block text-[11px] text-slate-400"
-                      title={formatDate(application.createdAt)}
+                      title={appliedTitle}
                     >
                       {shortDate(application.createdAt)}
                     </span>

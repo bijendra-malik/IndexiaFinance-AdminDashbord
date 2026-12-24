@@ -1,13 +1,10 @@
 /**
  * Dashboard-local helpers: one source of truth for the four application states
  * (colour, pill classes) and the formatters the dashboard renders with.
- *
- * Kept inside the dashboard folder on purpose — the rest of the admin panel has
- * its own copies, and a shared module would be dead weight until those pages
- * are migrated too.
  */
 
 import type { ProductStat } from "../../api/dashboard";
+import { BRAND_GRADIENT } from "../../constants/brand";
 
 /** The four application states the dashboard reports on. */
 export type CoreBucket = "Submitted" | "Pending" | "Approved" | "Rejected";
@@ -40,7 +37,7 @@ export const asBucket = (status?: string): Bucket => {
 };
 
 export const BRAND = {
-  gradient: "linear-gradient(135deg, rgb(6, 106, 156), rgb(38, 174, 144))",
+  gradient: BRAND_GRADIENT,
   blue: "rgb(0, 102, 153)",
 };
 
