@@ -18,9 +18,6 @@ export const V = (v?: string | number | boolean | null): string | null => {
   return String(v).trim() || null;
 };
 
-export const initials = (n?: string) =>
-  n ? n.split(" ").slice(0, 2).map(w => w[0]?.toUpperCase() ?? "").join("") : "?";
-
 // Label formatter — camelCase → Title Case
 export const toLabel = (key: string) =>
   key

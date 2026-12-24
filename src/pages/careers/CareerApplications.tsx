@@ -39,8 +39,8 @@ import {
   dateOnly,
   dateTime,
   fileSize,
-  initialsOf,
 } from "./careerUi";
+import { initialsOf } from "../../utils/auditFormat";
 
 /*
 ==========================================

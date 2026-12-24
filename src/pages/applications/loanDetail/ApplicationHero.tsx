@@ -1,6 +1,7 @@
 import { Calendar, Hash, IndianRupee, LayoutList, Mail, MapPin, Phone, Send } from "lucide-react";
 import type { PersonalLoan } from "../../../api/personalLoans";
-import { DT, INR, initials, KpiTile, LOAN_ICON, STATUS_MAP, V } from "./ui";
+import { initialsOf } from "../../../utils/auditFormat";
+import { DT, INR, KpiTile, LOAN_ICON, STATUS_MAP, V } from "./ui";
 
 /* Hero card: applicant summary aur KPI tiles. */
 const ApplicationHero = ({ loan, loanType }: { loan: PersonalLoan; loanType: string }) => {
@@ -20,7 +21,7 @@ const ApplicationHero = ({ loan, loanType }: { loan: PersonalLoan; loanType: str
           <div className="relative shrink-0">
             <div className="w-20 h-20 rounded-2xl flex items-center justify-center text-3xl font-black text-white border-2 border-white/25 shadow-2xl"
               style={{ background: "rgba(255,255,255,0.12)", backdropFilter: "blur(16px)" }}>
-              {initials(loan.fullName)}
+              {initialsOf(loan.fullName)}
             </div>
             {sCfg && (
               <div className="absolute -bottom-2 -right-2 w-6 h-6 rounded-full border-[2.5px] border-white flex items-center justify-center shadow-lg"

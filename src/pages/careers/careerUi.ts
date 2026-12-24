@@ -1,4 +1,5 @@
 import type { CareerApplicationStatus, CareerJobStatus } from "../../api/careers";
+import { BRAND_GRADIENT } from "../../constants/brand";
 
 /*
 ==========================================
@@ -9,7 +10,7 @@ show the same words and colours.
 ==========================================
 */
 
-export const BRAND = "linear-gradient(135deg, rgb(6,106,156), rgb(38,174,144))";
+export const BRAND = BRAND_GRADIENT;
 
 export const JOB_STATUS_META: Record<CareerJobStatus, { label: string; badge: string }> = {
   draft: { label: "Draft", badge: "bg-slate-100 text-slate-600 ring-slate-200" },
@@ -60,11 +61,3 @@ export const fileSize = (bytes?: number | null): string => {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 };
-
-export const initialsOf = (name: string): string =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("") || "?";

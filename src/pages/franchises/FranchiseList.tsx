@@ -13,8 +13,9 @@ import { deleteFranchise, getApiErrorMessage, getFranchises, type Franchise } fr
 import { getFranchiseCustomerStats } from "../../api/franchiseCustomers";
 import {
   BRAND_GRADIENT, STATUS_FILTER_OPTIONS,
-  contactName, displayName, formatDate, initialsOf, locationOf,
+  contactName, displayName, formatDate, locationOf,
 } from "./franchiseUtils";
+import { initialsOf } from "../../utils/auditFormat";
 import SearchBar from "../../components/common/SearchBar";
 import { useToast } from "../../context/ToastContext";
 import { useAuth } from "../../context/AuthContext";
