@@ -6,6 +6,8 @@ import AdminLayout from "../../components/layout/AdminLayout";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { getApiErrorMessage } from "../../utils/apiError";
+import { initialsOf } from "../../utils/auditFormat";
+import { BRAND_GRADIENT } from "../../constants/brand";
 import {
   CONTACT_STATUSES,
   CONTACT_TOPICS,
@@ -29,7 +31,7 @@ hai aur spam enquiry delete kar sakta hai.
 ==========================================
 */
 
-const BRAND = "linear-gradient(135deg, rgb(6,106,156), rgb(38,174,144))";
+const BRAND = BRAND_GRADIENT;
 const PAGE_SIZE = 20;
 
 const STATUS_META: Record<ContactStatus, { label: string; className: string }> = {
@@ -53,14 +55,6 @@ const dateTime = (value?: string | null) => {
     minute: "2-digit",
   });
 };
-
-const initialsOf = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("") || "?";
 
 const ContactEnquiries = () => {
   const { showToast } = useToast();

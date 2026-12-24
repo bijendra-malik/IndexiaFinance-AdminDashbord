@@ -26,9 +26,10 @@ import {
   type LoanStatus, type PersonalLoan,
 } from "../../api/personalLoans";
 import { getLoanTypeLabel, resolveLoanSlug } from "../../constants/loanTypes";
+import { initialsOf } from "../../utils/auditFormat";
+import { BRAND_GRADIENT } from "../../constants/brand";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
-const BRAND_GRADIENT = "linear-gradient(135deg,rgb(6,106,156),rgb(38,174,144))";
 const PAGE_SIZE = 20;
 const OPEN_STATUSES = new Set(["Submitted", "Pending"]);
 
@@ -39,9 +40,6 @@ const fmtDate = (iso: string | null) =>
 const fmtCurrency = (n?: number) =>
   n == null ? "Amount not provided"
     : new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
-
-const initials = (name: string) =>
-  name.split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "?";
 
 /* Chips ke liye chhota naam: "Personal Loan" → "Personal", "Credit Card" waisa hi. */
 const shortLoanLabel = (slug: string) =>
@@ -391,7 +389,7 @@ const CustomersList = ({ customerOnly = false }: { customerOnly?: boolean }) => 
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-3">
                           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold text-white shadow-sm" style={{ background: BRAND_GRADIENT }}>
-                            {initials(c.name)}
+                            {initialsOf(c.name)}
                           </div>
                           <div className="min-w-0">
                             <Link
@@ -525,7 +523,7 @@ const CustomersList = ({ customerOnly = false }: { customerOnly?: boolean }) => 
               <div className="flex items-center justify-between gap-4 px-6 py-4">
                 <div className="flex items-center gap-3">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-base font-extrabold text-white shadow-sm" style={{ background: BRAND_GRADIENT }}>
-                    {initials(viewingCustomer.name)}
+                    {initialsOf(viewingCustomer.name)}
                   </div>
                   <div>
                     <h2 id="cust-drawer-title" className="text-lg font-bold text-slate-900">{viewingCustomer.name}</h2>

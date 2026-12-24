@@ -5,6 +5,7 @@ import {
 import AdminLayout from "../../components/layout/AdminLayout";
 import { useToast } from "../../context/ToastContext";
 import { getApiErrorMessage } from "../../utils/apiError";
+import { BRAND_GRADIENT } from "../../constants/brand";
 import {
   createLocationRecord,
   deleteLocationRecord,
@@ -20,7 +21,7 @@ import {
   type PincodeTableRow,
 } from "../../api/locationMasters";
 
-const ACTIVE_BG = "linear-gradient(135deg, rgb(6, 106, 156), rgb(38, 174, 144))";
+const ACTIVE_BG = BRAND_GRADIENT;
 const STATUS_OPTIONS: LocationStatus[] = ["active", "inactive", "coming_soon"];
 const EMPTY_COUNTS: LocationCounts = {
   totalContinents: 0,

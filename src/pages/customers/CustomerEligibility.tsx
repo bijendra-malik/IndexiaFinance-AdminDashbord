@@ -10,6 +10,7 @@ import { listSummary, monthlyFigureLabel } from "../eligibility/checkBreakdown";
 import { useAuth } from "../../context/AuthContext";
 import { getApiErrorMessage } from "../../utils/apiError";
 import { checkPath, dateTime } from "../eligibility/eligibilityUtils";
+import { BRAND_GRADIENT } from "../../constants/brand";
 
 /*
 ==========================================
@@ -24,8 +25,6 @@ Data wahi endpoint hai jo eligibility page use karta hai:
 GET /api/admin/eligibility-checks?search=<mobile>&limit=100
 ==========================================
 */
-
-const BRAND_GRADIENT = "linear-gradient(135deg,rgb(6,106,156),rgb(38,174,144))";
 
 const CustomerEligibility = ({ mobile, email }: { mobile: string; email: string }) => {
   const { workspacePath } = useAuth();

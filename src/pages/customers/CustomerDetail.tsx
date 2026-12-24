@@ -14,8 +14,8 @@ import {
 } from "../../api/customers";
 import { SUPPORTED_LOAN_SLUGS } from "../../api/personalLoans";
 import { resolveLoanSlug } from "../../constants/loanTypes";
-
-const BRAND_GRADIENT = "linear-gradient(135deg,rgb(6,106,156),rgb(38,174,144))";
+import { BRAND_GRADIENT } from "../../constants/brand";
+import { initialsOf } from "../../utils/auditFormat";
 
 /* Sirf supported loan types ka detail page hota hai — baaki rows plain rehti hain. */
 const canOpenApplication = (product: string) => SUPPORTED_LOAN_SLUGS.has(resolveLoanSlug(product));
@@ -36,9 +36,6 @@ const fmtCurrency = (amount?: number | null) =>
   amount == null
     ? "—"
     : new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount);
-
-const initials = (name: string) =>
-  name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
 
 const Field = ({ label, children }: { label: string; children: string }) => (
   <div>
@@ -179,7 +176,7 @@ const CustomerDetail = () => {
                 className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-xl font-extrabold text-white shadow-md"
                 style={{ background: BRAND_GRADIENT }}
               >
-                {initials(customer.name)}
+                {initialsOf(customer.name)}
               </div>
               <div>
                 <h1 className="text-xl font-bold text-slate-800">{customer.name || "Customer"}</h1>
