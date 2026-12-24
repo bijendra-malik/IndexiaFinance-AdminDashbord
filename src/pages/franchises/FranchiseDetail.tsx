@@ -33,10 +33,10 @@ import {
   formatCurrency,
   formatDate,
   formatDateTime,
-  initialsOf,
   isStatus,
   locationOf,
 } from "./franchiseUtils";
+import { initialsOf } from "../../utils/auditFormat";
 
 const EMPTY_LOANS: FranchiseLoans = { total: 0, products: [] };
 

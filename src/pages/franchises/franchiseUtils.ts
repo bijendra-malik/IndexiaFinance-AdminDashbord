@@ -7,7 +7,7 @@
 
 import type { Franchise } from "../../api/franchises";
 
-export const BRAND_GRADIENT = "linear-gradient(135deg, rgb(6, 106, 156), rgb(38, 174, 144))";
+export { BRAND_GRADIENT } from "../../constants/brand";
 
 /** Business name is the most meaningful label; fall back through the rest. */
 export const displayName = (franchise: Franchise): string =>
@@ -23,14 +23,6 @@ export const contactName = (franchise: Franchise): string =>
 
 export const locationOf = (franchise: Franchise): string =>
   [franchise.city, franchise.state, franchise.country].filter(Boolean).join(", ");
-
-export const initialsOf = (name: string): string =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase() ?? "")
-    .join("") || "F";
 
 /** "none"/empty means the account registered but never applied. */
 export const franchiseStatusLabel = (status?: string): string => {
