@@ -24,6 +24,7 @@ import { updateLoanStatusBySlug, type LoanStatus } from "../../../api/personalLo
 import { ENTITY_META, reviewEntity } from "../../../constants/entityMeta";
 import { adminLabel, formatDateTime, roleLabel } from "../../../utils/auditFormat";
 import { getApiErrorMessage } from "../../../utils/apiError";
+import { BRAND_GRADIENT } from "../../../constants/brand";
 
 /*
 ==========================================
@@ -39,8 +40,6 @@ Do safety rules yahin lagte hain:
   2. Final decision ke liye `loans.decide` chahiye.
 ==========================================
 */
-
-const BRAND_GRADIENT = "linear-gradient(135deg, rgb(6,106,156), rgb(38,174,144))";
 
 const ACTION_ICONS: Record<Exclude<ReviewState, "pending">, typeof CheckCircle2> = {
   verified: CheckCircle2,

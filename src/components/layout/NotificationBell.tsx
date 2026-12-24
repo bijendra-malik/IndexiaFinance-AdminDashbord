@@ -26,6 +26,7 @@ import {
 } from "../notifications/notificationMeta";
 import { adminLabel } from "../../utils/auditFormat";
 import { getApiErrorMessage } from "../../utils/apiError";
+import { BRAND_GRADIENT } from "../../constants/brand";
 
 /*
 ==========================================
@@ -44,8 +45,6 @@ Role split `src/api/notifications.ts` se aati hai, aur uska source server hai
 Read state server par per admin hai, isliye unread count device-independent hai.
 ==========================================
 */
-
-const BRAND_GRADIENT = "linear-gradient(135deg, rgb(6,106,156), rgb(38,174,144))";
 
 /** Dropdown me sirf top 10 — poora feed `/notifications` page par. */
 const PREVIEW_LIMIT = 10;

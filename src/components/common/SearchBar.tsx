@@ -1,7 +1,6 @@
 import { type FormEvent, type ReactNode } from "react";
 import { Search, X } from "lucide-react";
-
-const BRAND_GRADIENT = "linear-gradient(135deg,rgb(6,106,156),rgb(38,174,144))";
+import { BRAND_GRADIENT } from "../../constants/brand";
 
 interface SearchBarProps {
   value: string;

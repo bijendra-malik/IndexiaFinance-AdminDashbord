@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { BRAND_GRADIENT } from "../../constants/brand";
 
-const ACTIVE_BACKGROUND = "linear-gradient(135deg,rgb(6,106,156),rgb(38,174,144))";
+const ACTIVE_BACKGROUND = BRAND_GRADIENT;
 
 /**
  * Numbered pagination with a "showing x–y of z" summary.
