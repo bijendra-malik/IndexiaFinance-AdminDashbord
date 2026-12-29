@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, CreditCard, Loader2, RefreshCw } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import PageHeader from "../../components/common/PageHeader";
@@ -6,8 +6,10 @@ import ConfirmDialog from "../../components/common/ConfirmDialog";
 import { useToast } from "../../context/ToastContext";
 import { getApiErrorMessage } from "../../utils/apiError";
 import {
+  getCreditScoreOrderDetails,
   getCreditScoreOrderStatus,
   retryPaidReport,
+  type CreditScoreOrderDetails,
   type CreditScoreOrderStatus,
   type CreditScoreOrderStatusValue,
 } from "../../api/creditScoreOrders";
@@ -69,6 +71,16 @@ const dateTime = (value?: string | null) => {
     : date.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 };
 
+const money = (value: number) =>
+  `\u20B9${Number.isFinite(value) ? value.toLocaleString("en-IN") : 0}`;
+
+const DetailItem = ({ label, value }: { label: string; value: ReactNode }) => (
+  <div className="min-w-0">
+    <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</dt>
+    <dd className="mt-0.5 break-words text-sm text-slate-800">{value || "—"}</dd>
+  </div>
+);
+
 const CreditScoreReportRecovery = () => {
   const { showToast } = useToast();
 
@@ -81,6 +93,10 @@ const CreditScoreReportRecovery = () => {
   const [poll, setPoll] = useState<{ orderId: string; token: number } | null>(null);
   const [order, setOrder] = useState<CreditScoreOrderStatus | null>(null);
   const [pollTimedOut, setPollTimedOut] = useState(false);
+
+  /* Full admin record — customer, payment proof, failure and retry state. */
+  const [details, setDetails] = useState<CreditScoreOrderDetails | null>(null);
+  const [loadingDetails, setLoadingDetails] = useState(false);
 
   const orderId = orderInput.trim().toUpperCase();
   const orderIdValid = ORDER_ID_PATTERN.test(orderId);
@@ -102,6 +118,11 @@ const CreditScoreReportRecovery = () => {
 
         if (result.status === "ready" || result.status === "failed") {
           setPoll(null);
+          getCreditScoreOrderDetails(poll.orderId)
+            .then((fresh) => {
+              if (!cancelled) setDetails(fresh);
+            })
+            .catch(() => undefined);
           return;
         }
       } catch (pollError) {
@@ -131,10 +152,42 @@ const CreditScoreReportRecovery = () => {
     };
   }, [poll]);
 
-  const openConfirm = (event: FormEvent) => {
+  const loadDetails = async (id: string): Promise<CreditScoreOrderDetails | null> => {
+    setLoadingDetails(true);
+    try {
+      const data = await getCreditScoreOrderDetails(id);
+      setDetails(data);
+      return data;
+    } catch (detailsError) {
+      setDetails(null);
+      setOrder(null);
+      setError(
+        errorStatus(detailsError) === 404
+          ? `No order found for ${id}.`
+          : getApiErrorMessage(detailsError, "Could not load the order details.")
+      );
+      return null;
+    } finally {
+      setLoadingDetails(false);
+    }
+  };
+
+  const openConfirm = async (event: FormEvent) => {
     event.preventDefault();
     if (!orderIdValid) return;
     setError("");
+    setPollTimedOut(false);
+
+    const data = await loadDetails(orderId);
+    if (!data) return;
+
+    if (!data.canRetry) {
+      setError(
+        "This order is not eligible for a retry. A retry works once, and only for a verified paid order that failed because report credentials were missing."
+      );
+      return;
+    }
+
     setConfirmOpen(true);
   };
 
@@ -151,6 +204,18 @@ const CreditScoreReportRecovery = () => {
     try {
       const result = await retryPaidReport(orderId);
       setConfirmOpen(false);
+      setDetails((current) =>
+        current && current.orderId === result.orderId
+          ? {
+              ...current,
+              status: "processing",
+              reportRetryAt: new Date().toISOString(),
+              failureReason: "",
+              failureMessage: "",
+              canRetry: false,
+            }
+          : current
+      );
       setOrder({
         orderId: result.orderId,
         status: "processing",
@@ -198,7 +263,7 @@ const CreditScoreReportRecovery = () => {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
         <div className="xl:col-span-2">
           <form
-            onSubmit={openConfirm}
+            onSubmit={(event) => void openConfirm(event)}
             className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
           >
             <div className="border-b border-slate-100 px-5 py-4">
@@ -243,12 +308,16 @@ const CreditScoreReportRecovery = () => {
 
               <button
                 type="submit"
-                disabled={!orderIdValid || submitting || polling}
+                disabled={!orderIdValid || submitting || loadingDetails || polling}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                 style={{ background: "linear-gradient(135deg, rgb(6,106,156), rgb(38,174,144))" }}
               >
-                {submitting ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}
-                Retry paid report
+                {submitting || loadingDetails ? (
+                  <Loader2 size={15} className="animate-spin" />
+                ) : (
+                  <RefreshCw size={15} />
+                )}
+                {loadingDetails ? "Loading order…" : "Retry paid report"}
               </button>
             </div>
           </form>
@@ -367,6 +436,105 @@ const CreditScoreReportRecovery = () => {
                   ) : null}
                 </div>
               )}
+
+              {details ? (
+                <div className="mt-5 space-y-4 border-t border-slate-100 pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-slate-800">Order details</h3>
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${
+                        details.canRetry
+                          ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                          : "bg-slate-100 text-slate-600 ring-slate-200"
+                      }`}
+                    >
+                      {details.canRetry ? "Eligible for retry" : "Not eligible for retry"}
+                    </span>
+                  </div>
+
+                  <section>
+                    <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Customer
+                    </h4>
+                    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+                      <DetailItem
+                        label="Name"
+                        value={`${details.firstName} ${details.lastName}`.trim()}
+                      />
+                      <DetailItem label="Mobile" value={details.mobile} />
+                      <DetailItem label="Email" value={details.email} />
+                      <DetailItem
+                        label="Consent"
+                        value={
+                          details.consent
+                            ? `Given at ${dateTime(details.consentAt)}${details.consentIp ? ` · IP ${details.consentIp}` : ""}`
+                            : "Not recorded"
+                        }
+                      />
+                    </dl>
+                  </section>
+
+                  <section>
+                    <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Payment
+                    </h4>
+                    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+                      <DetailItem label="Amount" value={money(details.amount)} />
+                      <DetailItem
+                        label="PayU status"
+                        value={details.payuStatus || "Not received"}
+                      />
+                      <DetailItem label="Payment ID" value={details.payuPaymentId} />
+                      <DetailItem label="Mode" value={details.payuMode} />
+                      <DetailItem
+                        label="Hash verified"
+                        value={details.payuHashVerified ? "Yes" : "No"}
+                      />
+                      <DetailItem label="Paid at" value={dateTime(details.paidAt)} />
+                    </dl>
+                  </section>
+
+                  <section>
+                    <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Report
+                    </h4>
+                    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+                      <DetailItem
+                        label="Bureau"
+                        value={details.bureauLabel || details.bureau.toUpperCase()}
+                      />
+                      <DetailItem label="Provider" value={details.provider} />
+                      <DetailItem label="Score" value={details.score ?? "—"} />
+                      <DetailItem label="Band" value={details.band?.label} />
+                      <DetailItem label="Checked at" value={dateTime(details.checkedAt)} />
+                      <DetailItem label="Failure reason" value={details.failureReason} />
+                      <DetailItem
+                        label="Failure message"
+                        value={details.failureMessage}
+                      />
+                      <DetailItem label="Reference ID" value={details.referenceId} />
+                    </dl>
+                  </section>
+
+                  <section>
+                    <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Retry
+                    </h4>
+                    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+                      <DetailItem
+                        label="Retry started"
+                        value={details.reportRetryAt ? dateTime(details.reportRetryAt) : "Not yet"}
+                      />
+                      <DetailItem
+                        label="Retry by admin"
+                        value={details.reportRetryRequestedBy}
+                      />
+                      <DetailItem label="Created at" value={dateTime(details.createdAt)} />
+                      <DetailItem label="Updated at" value={dateTime(details.updatedAt)} />
+                    </dl>
+                  </section>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>

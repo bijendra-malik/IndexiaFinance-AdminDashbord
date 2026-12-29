@@ -5,6 +5,7 @@ import axiosInstance from "./axiosInstance";
 ==========================================
 Credit score orders API (super admin only)
 
+  GET  /api/admin/credit-score-orders/:orderId                (order details)
   POST /api/admin/credit-score-orders/:orderId/retry-report   { confirm: true }
   GET  /api/credit-score/status/:orderId                      (public poll)
 
@@ -36,6 +37,41 @@ export interface CreditScoreOrderStatus {
   message: string;
 }
 
+export interface CreditScoreOrderDetails {
+  orderId: string;
+  status: CreditScoreOrderStatusValue;
+  bureau: string;
+  bureauLabel: string;
+  firstName: string;
+  lastName: string;
+  mobile: string;
+  email: string;
+  amount: number;
+  consent: boolean;
+  consentAt: string | null;
+  consentIp: string;
+  payuStatus: string;
+  payuPaymentId: string;
+  payuMode: string;
+  payuHashVerified: boolean;
+  paidAt: string | null;
+  reportClaimedAt: string | null;
+  reportRetryAt: string | null;
+  reportRetryRequestedBy: string;
+  checkedAt: string | null;
+  provider: string;
+  score: number | null;
+  band: { key: string; label: string } | null;
+  referenceId: string;
+  reportTransactionId: string;
+  reportUrl: string;
+  failureReason: string;
+  failureMessage: string;
+  canRetry: boolean;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
 export interface RetryPaidReportResult {
   orderId: string;
   status: string;
@@ -58,6 +94,53 @@ const asStatus = (value: unknown): CreditScoreOrderStatusValue => {
   return text === "processing" || text === "ready" || text === "failed" || text === "pending_payment"
     ? text
     : "processing";
+};
+
+/**
+ * Full order record for the super-admin dashboard (customer, payment proof,
+ * report result, failure and retry state). 404 when the order does not exist.
+ */
+export const getCreditScoreOrderDetails = async (
+  orderId: string
+): Promise<CreditScoreOrderDetails> => {
+  const { data } = await axiosInstance.get<Record<string, unknown>>(
+    `/credit-score-orders/${encodeURIComponent(orderId)}`
+  );
+  const band = recordOf(data.band);
+  return {
+    orderId: asText(data.orderId) || orderId,
+    status: asStatus(data.status),
+    bureau: asText(data.bureau),
+    bureauLabel: asText(data.bureauLabel),
+    firstName: asText(data.firstName),
+    lastName: asText(data.lastName),
+    mobile: asText(data.mobile),
+    email: asText(data.email),
+    amount: asNumber(data.amount) ?? 0,
+    consent: data.consent === true,
+    consentAt: asText(data.consentAt) || null,
+    consentIp: asText(data.consentIp),
+    payuStatus: asText(data.payuStatus),
+    payuPaymentId: asText(data.payuPaymentId),
+    payuMode: asText(data.payuMode),
+    payuHashVerified: data.payuHashVerified === true,
+    paidAt: asText(data.paidAt) || null,
+    reportClaimedAt: asText(data.reportClaimedAt) || null,
+    reportRetryAt: asText(data.reportRetryAt) || null,
+    reportRetryRequestedBy: asText(data.reportRetryRequestedBy),
+    checkedAt: asText(data.checkedAt) || null,
+    provider: asText(data.provider),
+    score: asNumber(data.score),
+    band: band.label ? { key: asText(band.key), label: asText(band.label) } : null,
+    referenceId: asText(data.referenceId),
+    reportTransactionId: asText(data.reportTransactionId),
+    reportUrl: asText(data.reportUrl),
+    failureReason: asText(data.failureReason),
+    failureMessage: asText(data.failureMessage),
+    canRetry: data.canRetry === true,
+    createdAt: asText(data.createdAt) || null,
+    updatedAt: asText(data.updatedAt) || null,
+  };
 };
 
 /**
