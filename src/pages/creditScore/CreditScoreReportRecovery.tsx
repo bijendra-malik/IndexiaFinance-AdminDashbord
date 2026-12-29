@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, CreditCard, Loader2, RefreshCw, Search } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import PageHeader from "../../components/common/PageHeader";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
+import Pagination from "../../components/common/Pagination";
 import { useToast } from "../../context/ToastContext";
 import { getApiErrorMessage } from "../../utils/apiError";
 import {
@@ -36,9 +37,9 @@ Retry sirf verified-paid order ke liye hai jiska report
 ==========================================
 */
 
-const ORDER_ID_PATTERN = /^CS[0-9A-F]{16}$/;
 const POLL_INTERVAL_MS = 2500;
 const POLL_MAX_ATTEMPTS = 40;
+const ORDERS_PER_PAGE = 20;
 
 const STATUS_META: Record<
   CreditScoreOrderStatusValue,
@@ -129,6 +130,9 @@ const CreditScoreReportRecovery = () => {
 
   /* Orders list + filters. */
   const [orders, setOrders] = useState<CreditScoreOrderSummary[]>([]);
+  const [totalOrders, setTotalOrders] = useState(0);
+  const [pages, setPages] = useState(0);
+  const [page, setPage] = useState(1);
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [orderSearch, setOrderSearch] = useState("");
   const [search, setSearch] = useState("");
@@ -147,24 +151,35 @@ const CreditScoreReportRecovery = () => {
   const [details, setDetails] = useState<CreditScoreOrderDetails | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
 
+  /* Latest row the admin clicked — older details responses must not win. */
+  const selectedRef = useRef("");
+
   const polling = poll !== null;
 
-  /* Search input ko thoda debounce karo, phir list API call karo. */
+  /* Search input ko thoda debounce karo. Naya search page 1 se shuru hota hai. */
   useEffect(() => {
-    const timer = setTimeout(() => setSearch(orderSearch.trim()), 300);
+    const timer = setTimeout(() => {
+      setSearch(orderSearch.trim());
+      setPage(1);
+    }, 300);
     return () => clearTimeout(timer);
   }, [orderSearch]);
 
   useEffect(() => {
     let cancelled = false;
 
-    listCreditScoreOrders({ search, status: statusFilter })
-      .then((rows) => {
-        if (!cancelled) setOrders(rows);
+    listCreditScoreOrders({ search, status: statusFilter, page, limit: ORDERS_PER_PAGE })
+      .then((result) => {
+        if (cancelled) return;
+        setOrders(result.orders);
+        setTotalOrders(result.total);
+        setPages(result.pages);
       })
       .catch((loadError) => {
         if (!cancelled) {
           setOrders([]);
+          setTotalOrders(0);
+          setPages(0);
           setError(getApiErrorMessage(loadError, "Could not load the orders."));
         }
       })
@@ -175,7 +190,7 @@ const CreditScoreReportRecovery = () => {
     return () => {
       cancelled = true;
     };
-  }, [search, statusFilter, reloadKey]);
+  }, [search, statusFilter, page, reloadKey]);
 
   useEffect(() => {
     if (!poll) return;
@@ -188,18 +203,18 @@ const CreditScoreReportRecovery = () => {
       attempts += 1;
       try {
         const result = await getCreditScoreOrderStatus(poll.orderId);
-        if (cancelled) return;
+        if (cancelled || selectedRef.current !== poll.orderId) return;
         setOrder(result);
 
         if (result.status === "ready" || result.status === "failed") {
           setPoll(null);
           getCreditScoreOrderDetails(poll.orderId)
             .then((fresh) => {
-              if (!cancelled) {
+              if (!cancelled && selectedRef.current === poll.orderId) {
                 setDetails(fresh);
                 setOrder(detailsToStatus(fresh));
-                setReloadKey((key) => key + 1);
               }
+              if (!cancelled) setReloadKey((key) => key + 1);
             })
             .catch(() => undefined);
           return;
@@ -232,16 +247,30 @@ const CreditScoreReportRecovery = () => {
   }, [poll]);
 
   const loadDetails = async (id: string): Promise<CreditScoreOrderDetails | null> => {
-    setLoadingDetails(true);
+    const switched = selectedRef.current !== id;
+    selectedRef.current = id;
     setSelectedId(id);
     setError("");
     setPollTimedOut(false);
+
+    /* Selecting another order stops the old order's poll, so its result
+       cannot overwrite the newly selected order. The details jump too: old
+       order details under a new row would look like the wrong record. */
+    if (switched) {
+      setPoll(null);
+      setDetails(null);
+      setOrder(null);
+    }
+    setLoadingDetails(true);
+
     try {
       const data = await getCreditScoreOrderDetails(id);
+      if (selectedRef.current !== id) return null;
       setDetails(data);
       setOrder(detailsToStatus(data));
       return data;
     } catch (detailsError) {
+      if (selectedRef.current !== id) return null;
       setDetails(null);
       setOrder(null);
       setError(
@@ -251,7 +280,7 @@ const CreditScoreReportRecovery = () => {
       );
       return null;
     } finally {
-      setLoadingDetails(false);
+      if (selectedRef.current === id) setLoadingDetails(false);
     }
   };
 
@@ -268,7 +297,7 @@ const CreditScoreReportRecovery = () => {
 
   const handleConfirm = async () => {
     const targetId = details?.orderId || "";
-    if (!ORDER_ID_PATTERN.test(targetId)) return;
+    if (!targetId) return;
     setSubmitting(true);
     setError("");
 
@@ -358,7 +387,10 @@ const CreditScoreReportRecovery = () => {
               </div>
               <select
                 value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value)}
+                onChange={(event) => {
+                  setStatusFilter(event.target.value);
+                  setPage(1);
+                }}
                 aria-label="Filter by status"
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[rgba(0,102,153,0.4)]"
               >
@@ -419,6 +451,16 @@ const CreditScoreReportRecovery = () => {
                 </ul>
               )}
             </div>
+
+            <Pagination
+              page={page}
+              totalPages={pages}
+              total={totalOrders}
+              pageSize={ORDERS_PER_PAGE}
+              onPage={setPage}
+              disabled={loadingOrders}
+              itemLabel="orders"
+            />
           </div>
         </div>
 

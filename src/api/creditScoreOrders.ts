@@ -5,7 +5,7 @@ import axiosInstance from "./axiosInstance";
 ==========================================
 Credit score orders API (super admin only)
 
-  GET  /api/admin/credit-score-orders                          (list + search/status filter)
+  GET  /api/admin/credit-score-orders                          (paginated list + search/status filter)
   GET  /api/admin/credit-score-orders/:orderId                (order details)
   POST /api/admin/credit-score-orders/:orderId/retry-report   { confirm: true }
   GET  /api/credit-score/status/:orderId                      (public poll)
@@ -57,6 +57,14 @@ export interface CreditScoreOrderSummary {
   reportRetryAt: string | null;
   canRetry: boolean;
   createdAt: string | null;
+}
+
+export interface CreditScoreOrderList {
+  orders: CreditScoreOrderSummary[];
+  total: number;
+  page: number;
+  limit: number;
+  pages: number;
 }
 
 export interface CreditScoreOrderDetails {
@@ -115,22 +123,26 @@ const asStatus = (value: unknown): CreditScoreOrderStatusValue => {
     : "processing";
 };
 
-/** Recent credit score orders with an optional search text and status filter. */
+/** Paginated credit score orders with an optional search text and status filter. */
 export const listCreditScoreOrders = async (params: {
   search?: string;
   status?: string;
-} = {}): Promise<CreditScoreOrderSummary[]> => {
+  page?: number;
+  limit?: number;
+} = {}): Promise<CreditScoreOrderList> => {
   const { data } = await axiosInstance.get<Record<string, unknown>>(
     "/credit-score-orders",
     {
       params: {
         ...(params.search?.trim() ? { search: params.search.trim() } : {}),
         ...(params.status ? { status: params.status } : {}),
+        ...(params.page ? { page: params.page } : {}),
+        ...(params.limit ? { limit: params.limit } : {}),
       },
     }
   );
   const rows = Array.isArray(data.orders) ? data.orders : [];
-  return rows.map((raw) => {
+  const orders = rows.map((raw) => {
     const row = recordOf(raw);
     return {
       orderId: asText(row.orderId),
@@ -153,6 +165,16 @@ export const listCreditScoreOrders = async (params: {
       createdAt: asText(row.createdAt) || null,
     };
   });
+  const page = asNumber(data.page) ?? params.page ?? 1;
+  const limit = asNumber(data.limit) ?? params.limit ?? 20;
+  const total = asNumber(data.total) ?? orders.length;
+  return {
+    orders,
+    total,
+    page,
+    limit,
+    pages: asNumber(data.pages) ?? Math.ceil(total / limit),
+  };
 };
 
 /**
