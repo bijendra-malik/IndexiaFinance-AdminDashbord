@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { AlertTriangle, CheckCircle2, CreditCard, Loader2, RefreshCw } from "lucide-react";
+import { AlertTriangle, CreditCard, Loader2, RefreshCw } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import PageHeader from "../../components/common/PageHeader";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
@@ -358,7 +358,7 @@ const CreditScoreReportRecovery = () => {
 
               {!order ? (
                 <div className="py-10 text-center text-sm text-slate-400">
-                  Enter an order ID and start a retry to see the result here.
+                  Enter an order ID to see the order here.
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -392,48 +392,6 @@ const CreditScoreReportRecovery = () => {
                     </p>
                   ) : null}
 
-                  {order.status === "ready" ? (
-                    <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-4">
-                      <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
-                        <CheckCircle2 size={16} /> Report ready
-                      </div>
-                      <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                        <div>
-                          <dt className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700/70">
-                            Score
-                          </dt>
-                          <dd className="mt-0.5 text-2xl font-bold tabular-nums text-emerald-900">
-                            {order.score ?? "—"}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700/70">
-                            Band
-                          </dt>
-                          <dd className="mt-0.5 text-sm font-semibold text-emerald-900">
-                            {order.band?.label || "—"}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700/70">
-                            Bureau
-                          </dt>
-                          <dd className="mt-0.5 text-sm font-semibold text-emerald-900">
-                            {order.provider || order.bureau.toUpperCase() || "—"}
-                          </dd>
-                        </div>
-                      </dl>
-                      <p className="mt-3 text-xs text-emerald-700/80">
-                        Checked at {dateTime(order.checkedAt)}
-                      </p>
-                    </div>
-                  ) : null}
-
-                  {order.status === "failed" ? (
-                    <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-                      {order.message || "The report could not be fetched."}
-                    </div>
-                  ) : null}
                 </div>
               )}
 

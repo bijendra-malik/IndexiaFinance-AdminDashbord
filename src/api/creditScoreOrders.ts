@@ -55,7 +55,6 @@ export interface CreditScoreOrderDetails {
   payuMode: string;
   payuHashVerified: boolean;
   paidAt: string | null;
-  reportClaimedAt: string | null;
   reportRetryAt: string | null;
   reportRetryRequestedBy: string;
   checkedAt: string | null;
@@ -63,8 +62,6 @@ export interface CreditScoreOrderDetails {
   score: number | null;
   band: { key: string; label: string } | null;
   referenceId: string;
-  reportTransactionId: string;
-  reportUrl: string;
   failureReason: string;
   failureMessage: string;
   canRetry: boolean;
@@ -125,7 +122,6 @@ export const getCreditScoreOrderDetails = async (
     payuMode: asText(data.payuMode),
     payuHashVerified: data.payuHashVerified === true,
     paidAt: asText(data.paidAt) || null,
-    reportClaimedAt: asText(data.reportClaimedAt) || null,
     reportRetryAt: asText(data.reportRetryAt) || null,
     reportRetryRequestedBy: asText(data.reportRetryRequestedBy),
     checkedAt: asText(data.checkedAt) || null,
@@ -133,8 +129,6 @@ export const getCreditScoreOrderDetails = async (
     score: asNumber(data.score),
     band: band.label ? { key: asText(band.key), label: asText(band.label) } : null,
     referenceId: asText(data.referenceId),
-    reportTransactionId: asText(data.reportTransactionId),
-    reportUrl: asText(data.reportUrl),
     failureReason: asText(data.failureReason),
     failureMessage: asText(data.failureMessage),
     canRetry: data.canRetry === true,
