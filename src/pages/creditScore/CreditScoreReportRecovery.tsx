@@ -392,6 +392,20 @@ const CreditScoreReportRecovery = () => {
                     </p>
                   ) : null}
 
+                  <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+                    <DetailItem label="Bureau" value={order.bureau ? order.bureau.toUpperCase() : ""} />
+                    <DetailItem
+                      label="Amount"
+                      value={order.amount > 0 ? money(order.amount) : ""}
+                    />
+                    <DetailItem label="Score" value={order.score ?? "—"} />
+                    <DetailItem label="Band" value={order.band?.label} />
+                    <DetailItem label="Provider" value={order.provider} />
+                    <DetailItem label="Checked at" value={dateTime(order.checkedAt)} />
+                    <div className="sm:col-span-2">
+                      <DetailItem label="Message" value={order.message} />
+                    </div>
+                  </dl>
                 </div>
               )}
 
