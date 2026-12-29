@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, CreditCard, Loader2, RefreshCw, Search, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  CreditCard,
+  Loader2,
+  RefreshCw,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import PageHeader from "../../components/common/PageHeader";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
@@ -22,19 +30,16 @@ import {
 ==========================================
 Credit Score Orders — all orders + "Retry paid report" (super admin only)
 
-Page khulte hi saare orders ki list aati hai (GET /api/admin/credit-score-orders).
-Search (order ID / naam / mobile / email) aur status se filter hota hai.
-Row par click -> order details load hote hain.
+Page khulte hi orders ki table aati hai (GET /api/admin/credit-score-orders).
+Search (order ID / naam / mobile / email), status filter aur pagination hai.
+Row par click -> order details ka popup khulta hai (customer, payment, report,
+retry state, aur bureau ka poora report section-wise).
 
-Retry eligible order par "Retry paid report" dabao -> confirm (provider charge
-ho sakti hai) -> POST /api/admin/credit-score-orders/:orderId/retry-report.
-
+Retry eligible order par "Retry paid report" -> confirm (provider charge ho
+sakti hai) -> POST /api/admin/credit-score-orders/:orderId/retry-report.
   202 -> retry shuru, /api/credit-score/status/:orderId poll karo (2.5 s)
   409 -> order eligible nahi hai ya retry pehle ho chuka hai
-  400 / 403 / 404 -> server ka message dikhata hai
-
-Retry sirf verified-paid order ke liye hai jiska report
-`REPORT_NOT_CONFIGURED` se fail hua tha, aur sirf ek baar.
+Delete -> order DB se permanently delete.
 ==========================================
 */
 
@@ -82,8 +87,24 @@ const dateTime = (value?: string | null) => {
 const money = (value: number) =>
   `\u20B9${Number.isFinite(value) ? value.toLocaleString("en-IN") : 0}`;
 
-/* Saved order details → same shape as the public status API, so the
-   Retry result panel shows the saved record before and after a retry. */
+const titleCase = (key: string) =>
+  key
+    .replace(/[-_]+/g, " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+
+const displayValue = (value: unknown): string => {
+  if (value == null || value === "") return "—";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+};
+
+const isPrimitive = (value: unknown) =>
+  value == null || typeof value !== "object";
+
+/* Saved order details → same shape as the public status API, so the popup
+   shows the saved record before and after a retry. */
 const detailsToStatus = (details: CreditScoreOrderDetails): CreditScoreOrderStatus => ({
   orderId: details.orderId,
   status: details.status,
@@ -122,6 +143,105 @@ const StatusBadge = ({
   );
 };
 
+/*
+Bureau raw response (CIBIL / CRIF) ko readable sections me dikhata hai —
+raw JSON nahi. Object = key-value grid, object ki array = alag cards.
+*/
+const ReportBlock = ({ label, value }: { label: string; value: unknown }) => {
+  if (Array.isArray(value)) {
+    if (value.length === 0) return null;
+    if (value.every(isPrimitive)) {
+      return (
+        <div className="flex flex-wrap gap-1.5">
+          {value.map((item, index) => (
+            <span
+              key={index}
+              className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700"
+            >
+              {displayValue(item)}
+            </span>
+          ))}
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-3">
+        {value.map((item, index) => (
+          <div key={index} className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              {titleCase(label)} {index + 1}
+            </p>
+            <ReportBlock label={label} value={item} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>);
+    const simple = entries.filter(([, item]) => isPrimitive(item) && item !== "");
+    const nested = entries.filter(([, item]) => !isPrimitive(item) && item !== "");
+
+    return (
+      <div className="space-y-3">
+        {simple.length > 0 ? (
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+            {simple.map(([key, item]) => (
+              <DetailItem key={key} label={titleCase(key)} value={displayValue(item)} />
+            ))}
+          </dl>
+        ) : null}
+        {nested.map(([key, item]) => (
+          <div key={key}>
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              {titleCase(key)}
+            </p>
+            <ReportBlock label={key} value={item} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return <p className="text-sm break-words text-slate-800">{displayValue(value)}</p>;
+};
+
+const BureauReport = ({ data }: { data: Record<string, unknown> }) => {
+  const dataNode = data.data as Record<string, unknown> | undefined;
+  const root =
+    (dataNode?.credit_report as Record<string, unknown> | undefined) ??
+    dataNode ??
+    data;
+  const sections = Object.entries(root).filter(
+    ([, value]) => value !== null && value !== "" && !(Array.isArray(value) && value.length === 0)
+  );
+
+  if (sections.length === 0) return null;
+
+  return (
+    <div className="mt-5 border-t border-slate-100 pt-5">
+      <h4 className="mb-3 text-sm font-bold text-slate-800">Bureau report</h4>
+      <div className="space-y-2">
+        {sections.map(([key, value]) => (
+          <details
+            key={key}
+            open
+            className="rounded-lg border border-slate-200 bg-slate-50/60"
+          >
+            <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-slate-700">
+              {titleCase(key)}
+            </summary>
+            <div className="border-t border-slate-200 px-3 py-3">
+              <ReportBlock label={key} value={value} />
+            </div>
+          </details>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 const CreditScoreReportRecovery = () => {
   const { showToast } = useToast();
 
@@ -131,7 +251,7 @@ const CreditScoreReportRecovery = () => {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
 
-  /* Orders list + filters. */
+  /* Orders table + filters. */
   const [orders, setOrders] = useState<CreditScoreOrderSummary[]>([]);
   const [totalOrders, setTotalOrders] = useState(0);
   const [pages, setPages] = useState(0);
@@ -142,8 +262,9 @@ const CreditScoreReportRecovery = () => {
   const [statusFilter, setStatusFilter] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  /* Selected order. */
+  /* Selected order + details popup. */
   const [selectedId, setSelectedId] = useState("");
+  const [popupOpen, setPopupOpen] = useState(false);
 
   /* Poll state — `token` har naye run par badhta hai (same order dobaara poll ho sake). */
   const [poll, setPoll] = useState<{ orderId: string; token: number } | null>(null);
@@ -249,10 +370,25 @@ const CreditScoreReportRecovery = () => {
     };
   }, [poll]);
 
+  const stopPoll = () => {
+    setPoll(null);
+    setPollTimedOut(false);
+  };
+
+  const clearSelection = () => {
+    selectedRef.current = "";
+    setSelectedId("");
+    setPopupOpen(false);
+    setDetails(null);
+    setOrder(null);
+    stopPoll();
+  };
+
   const loadDetails = async (id: string): Promise<CreditScoreOrderDetails | null> => {
     const switched = selectedRef.current !== id;
     selectedRef.current = id;
     setSelectedId(id);
+    setPopupOpen(true);
     setError("");
     setPollTimedOut(false);
 
@@ -362,12 +498,7 @@ const CreditScoreReportRecovery = () => {
     try {
       await deleteCreditScoreOrder(targetId);
       setDeleteOpen(false);
-      selectedRef.current = "";
-      setSelectedId("");
-      setDetails(null);
-      setOrder(null);
-      setPoll(null);
-      setPollTimedOut(false);
+      clearSelection();
       showToast(`Order ${targetId} deleted permanently.`, "success");
       /* Agar is page ka last order tha to pichhle page par jao. */
       if (orders.length === 1 && page > 1) setPage((current) => current - 1);
@@ -390,130 +521,185 @@ const CreditScoreReportRecovery = () => {
         subtitle="See all paid orders and retry a report that failed because the report provider was not configured."
       />
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <div className="xl:col-span-2">
-          <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="border-b border-slate-100 px-5 py-4">
-              <h2 className="text-sm font-bold text-slate-800">Orders</h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Super admin only. One retry per verified paid order.
-              </p>
+      <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h2 className="text-sm font-bold text-slate-800">Orders</h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Super admin only. Click an order to see full details.
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="relative">
+              <Search
+                size={14}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                id="credit-score-order-search"
+                value={orderSearch}
+                onChange={(event) => setOrderSearch(event.target.value)}
+                placeholder="Search order ID, name, mobile or email"
+                autoComplete="off"
+                spellCheck={false}
+                aria-label="Filter orders"
+                className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[rgba(0,102,153,0.4)] sm:w-72"
+              />
             </div>
-
-            <div className="space-y-3 border-b border-slate-100 px-5 py-4">
-              <div className="relative">
-                <Search
-                  size={14}
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-                <input
-                  id="credit-score-order-search"
-                  value={orderSearch}
-                  onChange={(event) => setOrderSearch(event.target.value)}
-                  placeholder="Search order ID, name, mobile or email"
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-label="Filter orders"
-                  className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[rgba(0,102,153,0.4)]"
-                />
-              </div>
-              <select
-                value={statusFilter}
-                onChange={(event) => {
-                  setStatusFilter(event.target.value);
-                  setPage(1);
-                }}
-                aria-label="Filter by status"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[rgba(0,102,153,0.4)]"
-              >
-                <option value="">All statuses</option>
-                <option value="failed">Failed</option>
-                <option value="processing">Processing</option>
-                <option value="ready">Ready</option>
-                <option value="pending_payment">Pending payment</option>
-              </select>
-            </div>
-
-            <div className="max-h-[560px] overflow-y-auto">
-              {loadingOrders && orders.length === 0 ? (
-                <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-400">
-                  <Loader2 size={14} className="animate-spin" /> Loading orders…
-                </div>
-              ) : orders.length === 0 ? (
-                <div className="px-5 py-10 text-center text-sm text-slate-400">
-                  No orders match this filter.
-                </div>
-              ) : (
-                <ul className="divide-y divide-slate-100">
-                  {orders.map((item) => (
-                    <li key={item.orderId}>
-                      <button
-                        type="button"
-                        onClick={() => void loadDetails(item.orderId)}
-                        className={`w-full px-5 py-3 text-left transition hover:bg-slate-50 ${
-                          selectedId === item.orderId ? "bg-[rgba(0,102,153,0.06)]" : ""
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="truncate font-mono text-xs font-semibold text-slate-800">
-                            {item.orderId}
-                          </span>
-                          <StatusBadge
-                            status={item.status}
-                            spinning={polling && poll?.orderId === item.orderId}
-                          />
-                        </div>
-                        <div className="mt-1 flex items-center justify-between gap-2 text-xs text-slate-500">
-                          <span className="truncate">
-                            {`${item.firstName} ${item.lastName}`.trim()} · {item.mobile}
-                          </span>
-                          <span className="shrink-0">{dateTime(item.createdAt)}</span>
-                        </div>
-                        <div className="mt-0.5 flex items-center justify-between gap-2 text-xs text-slate-400">
-                          <span>
-                            {item.bureauLabel || item.bureau.toUpperCase()} · {money(item.amount)}
-                          </span>
-                          {item.canRetry ? (
-                            <span className="font-semibold text-emerald-700">Retry eligible</span>
-                          ) : null}
-                        </div>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <Pagination
-              page={page}
-              totalPages={pages}
-              total={totalOrders}
-              pageSize={ORDERS_PER_PAGE}
-              onPage={setPage}
-              disabled={loadingOrders}
-              itemLabel="orders"
-            />
+            <select
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.target.value);
+                setPage(1);
+              }}
+              aria-label="Filter by status"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[rgba(0,102,153,0.4)]"
+            >
+              <option value="">All statuses</option>
+              <option value="failed">Failed</option>
+              <option value="processing">Processing</option>
+              <option value="ready">Ready</option>
+              <option value="pending_payment">Pending payment</option>
+            </select>
           </div>
         </div>
 
-        <div className="xl:col-span-3">
-          <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-              <div>
-                <h2 className="text-sm font-bold text-slate-800">Retry result</h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Pick an order from the list. Status updates automatically after a retry starts.
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] text-left text-sm">
+            <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="px-5 py-2.5 font-semibold">Order ID</th>
+                <th className="px-3 py-2.5 font-semibold">Customer</th>
+                <th className="px-3 py-2.5 font-semibold">Bureau</th>
+                <th className="px-3 py-2.5 font-semibold">Amount</th>
+                <th className="px-3 py-2.5 font-semibold">Status</th>
+                <th className="px-3 py-2.5 font-semibold">Score</th>
+                <th className="px-3 py-2.5 font-semibold">Created</th>
+                <th className="px-5 py-2.5 font-semibold">Retry</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loadingOrders && orders.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-5 py-10 text-center text-slate-400">
+                    <span className="inline-flex items-center gap-2">
+                      <Loader2 size={14} className="animate-spin" /> Loading orders…
+                    </span>
+                  </td>
+                </tr>
+              ) : orders.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-5 py-10 text-center text-slate-400">
+                    No orders match this filter.
+                  </td>
+                </tr>
+              ) : (
+                orders.map((item) => (
+                  <tr
+                    key={item.orderId}
+                    onClick={() => void loadDetails(item.orderId)}
+                    className={`cursor-pointer transition hover:bg-slate-50 ${
+                      selectedId === item.orderId ? "bg-[rgba(0,102,153,0.06)]" : ""
+                    }`}
+                  >
+                    <td className="px-5 py-3 font-mono text-xs font-semibold text-slate-800">
+                      {item.orderId}
+                    </td>
+                    <td className="px-3 py-3">
+                      <p className="text-slate-800">
+                        {`${item.firstName} ${item.lastName}`.trim()}
+                      </p>
+                      <p className="text-xs text-slate-400">{item.mobile}</p>
+                    </td>
+                    <td className="px-3 py-3 text-slate-600">
+                      {item.bureauLabel || item.bureau.toUpperCase()}
+                    </td>
+                    <td className="px-3 py-3 text-slate-600">{money(item.amount)}</td>
+                    <td className="px-3 py-3">
+                      <StatusBadge
+                        status={item.status}
+                        spinning={polling && poll?.orderId === item.orderId}
+                      />
+                    </td>
+                    <td className="px-3 py-3 text-slate-600">{item.score ?? "—"}</td>
+                    <td className="px-3 py-3 text-xs text-slate-500">
+                      {dateTime(item.createdAt)}
+                    </td>
+                    <td className="px-5 py-3">
+                      {item.canRetry ? (
+                        <span className="text-xs font-semibold text-emerald-700">
+                          Eligible
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-400">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <Pagination
+          page={page}
+          totalPages={pages}
+          total={totalOrders}
+          pageSize={ORDERS_PER_PAGE}
+          onPage={setPage}
+          disabled={loadingOrders}
+          itemLabel="orders"
+        />
+      </div>
+
+      {popupOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Order details"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !submitting && !deleting) {
+              clearSelection();
+            }
+          }}
+        >
+          <div className="w-full max-w-4xl rounded-xl bg-white shadow-xl">
+            <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-xl border-b border-slate-200 bg-white px-5 py-4">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  Order
+                </p>
+                <p className="truncate font-mono text-sm font-semibold text-slate-800">
+                  {selectedId}
                 </p>
               </div>
-              {order && !polling && (
+              <div className="flex items-center gap-2">
+                {order ? (
+                  <StatusBadge
+                    status={order.status}
+                    spinning={polling && order.status === "processing"}
+                  />
+                ) : null}
+                {order && !polling ? (
+                  <button
+                    type="button"
+                    onClick={checkStatusAgain}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                  >
+                    <RefreshCw size={12} /> Check status
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  onClick={checkStatusAgain}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                  onClick={clearSelection}
+                  aria-label="Close order details"
+                  disabled={submitting || deleting}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 disabled:opacity-50"
                 >
-                  <RefreshCw size={12} /> Check status
+                  <X size={16} />
                 </button>
-              )}
+              </div>
             </div>
 
             <div className="px-5 py-5">
@@ -533,56 +719,21 @@ const CreditScoreReportRecovery = () => {
                 <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-400">
                   <Loader2 size={14} className="animate-spin" /> Loading order details…
                 </div>
-              ) : !order ? (
+              ) : !details ? (
                 <div className="py-10 text-center text-sm text-slate-400">
-                  Select an order from the list to see the details here.
+                  No order details available.
                 </div>
               ) : (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                        Order ID
-                      </p>
-                      <p className="truncate font-mono text-sm font-semibold text-slate-800">
-                        {order.orderId}
-                      </p>
-                    </div>
-                    <StatusBadge
-                      status={order.status}
-                      spinning={polling && order.status === "processing"}
-                    />
-                  </div>
-
-                  {order.status === "processing" || order.status === "pending_payment" ? (
+                <div className="space-y-5">
+                  {details.status === "processing" || details.status === "pending_payment" ? (
                     <p className="text-sm text-slate-600">
                       {polling
-                        ? "Report request is running. This page checks the status every few seconds."
+                        ? "Report request is running. This popup checks the status every few seconds."
                         : "No final status is recorded yet. Use Check status to look again."}
                     </p>
                   ) : null}
 
-                  <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
-                    <DetailItem label="Bureau" value={order.bureau ? order.bureau.toUpperCase() : ""} />
-                    <DetailItem
-                      label="Amount"
-                      value={order.amount > 0 ? money(order.amount) : ""}
-                    />
-                    <DetailItem label="Score" value={order.score ?? "—"} />
-                    <DetailItem label="Band" value={order.band?.label} />
-                    <DetailItem label="Provider" value={order.provider} />
-                    <DetailItem label="Checked at" value={dateTime(order.checkedAt)} />
-                    <div className="sm:col-span-2">
-                      <DetailItem label="Message" value={order.message} />
-                    </div>
-                  </dl>
-                </div>
-              )}
-
-              {details ? (
-                <div className="mt-5 space-y-4 border-t border-slate-100 pt-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-slate-800">Order details</h3>
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${
@@ -598,7 +749,7 @@ const CreditScoreReportRecovery = () => {
                           type="button"
                           onClick={openRetryConfirm}
                           disabled={submitting || loadingDetails || polling || deleting}
-                          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-80"
+                          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                           style={{
                             background: "linear-gradient(135deg, rgb(6,106,156), rgb(38,174,144))",
                           }}
@@ -606,15 +757,15 @@ const CreditScoreReportRecovery = () => {
                           <RefreshCw size={12} /> Retry paid report
                         </button>
                       ) : null}
-                      <button
-                        type="button"
-                        onClick={() => setDeleteOpen(true)}
-                        disabled={submitting || loadingDetails || polling || deleting}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <Trash2 size={12} /> Delete order
-                      </button>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteOpen(true)}
+                      disabled={submitting || loadingDetails || polling || deleting}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Trash2 size={12} /> Delete order
+                    </button>
                   </div>
 
                   {details.canRetry ? (
@@ -680,15 +831,17 @@ const CreditScoreReportRecovery = () => {
                         value={details.bureauLabel || details.bureau.toUpperCase()}
                       />
                       <DetailItem label="Provider" value={details.provider} />
-                      <DetailItem label="Score" value={details.score ?? "—"} />
-                      <DetailItem label="Band" value={details.band?.label} />
+                      <DetailItem
+                        label="Score"
+                        value={
+                          details.score != null
+                            ? `${details.score}${details.band?.label ? ` (${details.band.label})` : ""}`
+                            : "—"
+                        }
+                      />
                       <DetailItem label="Checked at" value={dateTime(details.checkedAt)} />
                       <DetailItem label="Failure reason" value={details.failureReason} />
-                      <DetailItem
-                        label="Failure message"
-                        value={details.failureMessage}
-                      />
-                      <DetailItem label="Reference ID" value={details.referenceId} />
+                      <DetailItem label="Failure message" value={details.failureMessage} />
                       <DetailItem
                         label="Report PDF"
                         value={
@@ -707,16 +860,6 @@ const CreditScoreReportRecovery = () => {
                         }
                       />
                     </dl>
-                    {details.reportData ? (
-                      <details className="mt-3 rounded-lg border border-slate-200 bg-slate-50">
-                        <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-slate-600">
-                          View full bureau response
-                        </summary>
-                        <pre className="max-h-72 overflow-auto border-t border-slate-200 p-3 text-[11px] leading-relaxed text-slate-700">
-                          {JSON.stringify(details.reportData, null, 2)}
-                        </pre>
-                      </details>
-                    ) : null}
                   </section>
 
                   <section>
@@ -736,12 +879,14 @@ const CreditScoreReportRecovery = () => {
                       <DetailItem label="Updated at" value={dateTime(details.updatedAt)} />
                     </dl>
                   </section>
+
+                  {details.reportData ? <BureauReport data={details.reportData} /> : null}
                 </div>
-              ) : null}
+              )}
             </div>
           </div>
         </div>
-      </div>
+      ) : null}
 
       {confirmOpen && details && (
         <ConfirmDialog
