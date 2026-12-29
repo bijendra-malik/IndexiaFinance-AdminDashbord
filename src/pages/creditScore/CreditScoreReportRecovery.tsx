@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { AlertTriangle, CreditCard, Loader2, RefreshCw } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { AlertTriangle, CreditCard, Loader2, RefreshCw, Search } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import PageHeader from "../../components/common/PageHeader";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
@@ -8,18 +8,24 @@ import { getApiErrorMessage } from "../../utils/apiError";
 import {
   getCreditScoreOrderDetails,
   getCreditScoreOrderStatus,
+  listCreditScoreOrders,
   retryPaidReport,
   type CreditScoreOrderDetails,
   type CreditScoreOrderStatus,
   type CreditScoreOrderStatusValue,
+  type CreditScoreOrderSummary,
 } from "../../api/creditScoreOrders";
 
 /*
 ==========================================
-Credit Score Orders — "Retry paid report" (super admin only)
+Credit Score Orders — all orders + "Retry paid report" (super admin only)
 
-Order ID dalo → confirm karo (report provider ki ek request/charge ho sakti
-hai) → POST /api/admin/credit-score-orders/:orderId/retry-report.
+Page khulte hi saare orders ki list aati hai (GET /api/admin/credit-score-orders).
+Search (order ID / naam / mobile / email) aur status se filter hota hai.
+Row par click -> order details load hote hain.
+
+Retry eligible order par "Retry paid report" dabao -> confirm (provider charge
+ho sakti hai) -> POST /api/admin/credit-score-orders/:orderId/retry-report.
 
   202 -> retry shuru, /api/credit-score/status/:orderId poll karo (2.5 s)
   409 -> order eligible nahi hai ya retry pehle ho chuka hai
@@ -74,6 +80,20 @@ const dateTime = (value?: string | null) => {
 const money = (value: number) =>
   `\u20B9${Number.isFinite(value) ? value.toLocaleString("en-IN") : 0}`;
 
+/* Saved order details → same shape as the public status API, so the
+   Retry result panel shows the saved record before and after a retry. */
+const detailsToStatus = (details: CreditScoreOrderDetails): CreditScoreOrderStatus => ({
+  orderId: details.orderId,
+  status: details.status,
+  bureau: details.bureau,
+  amount: details.amount,
+  score: details.score,
+  band: details.band,
+  provider: details.provider,
+  checkedAt: details.checkedAt,
+  message: details.status === "failed" ? details.failureMessage : "",
+});
+
 const DetailItem = ({ label, value }: { label: string; value: ReactNode }) => (
   <div className="min-w-0">
     <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</dt>
@@ -81,13 +101,42 @@ const DetailItem = ({ label, value }: { label: string; value: ReactNode }) => (
   </div>
 );
 
+const StatusBadge = ({
+  status,
+  spinning = false,
+}: {
+  status: CreditScoreOrderStatusValue;
+  spinning?: boolean;
+}) => {
+  const meta = STATUS_META[status];
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${meta.badge}`}
+    >
+      <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
+      {meta.label}
+      {spinning ? <Loader2 size={12} className="animate-spin" /> : null}
+    </span>
+  );
+};
+
 const CreditScoreReportRecovery = () => {
   const { showToast } = useToast();
 
-  const [orderInput, setOrderInput] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  /* Orders list + filters. */
+  const [orders, setOrders] = useState<CreditScoreOrderSummary[]>([]);
+  const [loadingOrders, setLoadingOrders] = useState(true);
+  const [orderSearch, setOrderSearch] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  /* Selected order. */
+  const [selectedId, setSelectedId] = useState("");
 
   /* Poll state — `token` har naye run par badhta hai (same order dobaara poll ho sake). */
   const [poll, setPoll] = useState<{ orderId: string; token: number } | null>(null);
@@ -98,9 +147,35 @@ const CreditScoreReportRecovery = () => {
   const [details, setDetails] = useState<CreditScoreOrderDetails | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
 
-  const orderId = orderInput.trim().toUpperCase();
-  const orderIdValid = ORDER_ID_PATTERN.test(orderId);
   const polling = poll !== null;
+
+  /* Search input ko thoda debounce karo, phir list API call karo. */
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(orderSearch.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [orderSearch]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    listCreditScoreOrders({ search, status: statusFilter })
+      .then((rows) => {
+        if (!cancelled) setOrders(rows);
+      })
+      .catch((loadError) => {
+        if (!cancelled) {
+          setOrders([]);
+          setError(getApiErrorMessage(loadError, "Could not load the orders."));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingOrders(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [search, statusFilter, reloadKey]);
 
   useEffect(() => {
     if (!poll) return;
@@ -120,7 +195,11 @@ const CreditScoreReportRecovery = () => {
           setPoll(null);
           getCreditScoreOrderDetails(poll.orderId)
             .then((fresh) => {
-              if (!cancelled) setDetails(fresh);
+              if (!cancelled) {
+                setDetails(fresh);
+                setOrder(detailsToStatus(fresh));
+                setReloadKey((key) => key + 1);
+              }
             })
             .catch(() => undefined);
           return;
@@ -154,9 +233,13 @@ const CreditScoreReportRecovery = () => {
 
   const loadDetails = async (id: string): Promise<CreditScoreOrderDetails | null> => {
     setLoadingDetails(true);
+    setSelectedId(id);
+    setError("");
+    setPollTimedOut(false);
     try {
       const data = await getCreditScoreOrderDetails(id);
       setDetails(data);
+      setOrder(detailsToStatus(data));
       return data;
     } catch (detailsError) {
       setDetails(null);
@@ -172,37 +255,25 @@ const CreditScoreReportRecovery = () => {
     }
   };
 
-  const openConfirm = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!orderIdValid) return;
-    setError("");
-    setPollTimedOut(false);
-
-    const data = await loadDetails(orderId);
-    if (!data) return;
-
-    if (!data.canRetry) {
-      setError(
-        "This order is not eligible for a retry. A retry works once, and only for a verified paid order that failed because report credentials were missing."
-      );
-      return;
-    }
-
-    setConfirmOpen(true);
-  };
-
   const startPolling = (id: string) => {
     setPollTimedOut(false);
     setPoll((current) => ({ orderId: id, token: (current?.token ?? 0) + 1 }));
   };
 
+  const openRetryConfirm = () => {
+    if (!details || !details.canRetry) return;
+    setError("");
+    setConfirmOpen(true);
+  };
+
   const handleConfirm = async () => {
-    if (!orderIdValid) return;
+    const targetId = details?.orderId || "";
+    if (!ORDER_ID_PATTERN.test(targetId)) return;
     setSubmitting(true);
     setError("");
 
     try {
-      const result = await retryPaidReport(orderId);
+      const result = await retryPaidReport(targetId);
       setConfirmOpen(false);
       setDetails((current) =>
         current && current.orderId === result.orderId
@@ -250,77 +321,105 @@ const CreditScoreReportRecovery = () => {
     startPolling(order.orderId);
   };
 
-  const meta = order ? STATUS_META[order.status] : null;
-
   return (
     <AdminLayout>
       <PageHeader
         icon={CreditCard}
         title="Credit Score Orders"
-        subtitle="Retry a paid report that failed because the report provider was not configured."
+        subtitle="See all paid orders and retry a report that failed because the report provider was not configured."
       />
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
         <div className="xl:col-span-2">
-          <form
-            onSubmit={(event) => void openConfirm(event)}
-            className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
-          >
+          <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <div className="border-b border-slate-100 px-5 py-4">
-              <h2 className="text-sm font-bold text-slate-800">Retry paid report</h2>
+              <h2 className="text-sm font-bold text-slate-800">Orders</h2>
               <p className="mt-0.5 text-xs text-slate-500">
                 Super admin only. One retry per verified paid order.
               </p>
             </div>
 
-            <div className="space-y-4 px-5 py-4">
-              <div>
-                <label
-                  htmlFor="credit-score-order-id"
-                  className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500"
-                >
-                  Order ID
-                </label>
+            <div className="space-y-3 border-b border-slate-100 px-5 py-4">
+              <div className="relative">
+                <Search
+                  size={14}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                />
                 <input
-                  id="credit-score-order-id"
-                  value={orderInput}
-                  onChange={(event) => setOrderInput(event.target.value.toUpperCase())}
-                  placeholder="CS88A28B9458B9663F"
+                  id="credit-score-order-search"
+                  value={orderSearch}
+                  onChange={(event) => setOrderSearch(event.target.value)}
+                  placeholder="Search order ID, name, mobile or email"
                   autoComplete="off"
                   spellCheck={false}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm tracking-wide text-slate-800 focus:outline-none focus:ring-2 focus:ring-[rgba(0,102,153,0.4)]"
+                  aria-label="Filter orders"
+                  className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[rgba(0,102,153,0.4)]"
                 />
-                <p className="mt-1.5 text-xs text-slate-500">
-                  {orderInput.trim() && !orderIdValid
-                    ? "Order ID is CS + 16 hex characters (for example CS88A28B9458B9663F)."
-                    : "Enter the order ID of the paid order that needs the report again."}
-                </p>
               </div>
-
-              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
-                <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-                <span>
-                  A retry sends a new request to the report provider. The provider may charge for it.
-                  It works only once, and only when the payment is verified and the report failed
-                  because provider credentials were missing.
-                </span>
-              </div>
-
-              <button
-                type="submit"
-                disabled={!orderIdValid || submitting || loadingDetails || polling}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-                style={{ background: "linear-gradient(135deg, rgb(6,106,156), rgb(38,174,144))" }}
+              <select
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+                aria-label="Filter by status"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[rgba(0,102,153,0.4)]"
               >
-                {submitting || loadingDetails ? (
-                  <Loader2 size={15} className="animate-spin" />
-                ) : (
-                  <RefreshCw size={15} />
-                )}
-                {loadingDetails ? "Loading order…" : "Retry paid report"}
-              </button>
+                <option value="">All statuses</option>
+                <option value="failed">Failed</option>
+                <option value="processing">Processing</option>
+                <option value="ready">Ready</option>
+                <option value="pending_payment">Pending payment</option>
+              </select>
             </div>
-          </form>
+
+            <div className="max-h-[560px] overflow-y-auto">
+              {loadingOrders && orders.length === 0 ? (
+                <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-400">
+                  <Loader2 size={14} className="animate-spin" /> Loading orders…
+                </div>
+              ) : orders.length === 0 ? (
+                <div className="px-5 py-10 text-center text-sm text-slate-400">
+                  No orders match this filter.
+                </div>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {orders.map((item) => (
+                    <li key={item.orderId}>
+                      <button
+                        type="button"
+                        onClick={() => void loadDetails(item.orderId)}
+                        className={`w-full px-5 py-3 text-left transition hover:bg-slate-50 ${
+                          selectedId === item.orderId ? "bg-[rgba(0,102,153,0.06)]" : ""
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="truncate font-mono text-xs font-semibold text-slate-800">
+                            {item.orderId}
+                          </span>
+                          <StatusBadge
+                            status={item.status}
+                            spinning={polling && poll?.orderId === item.orderId}
+                          />
+                        </div>
+                        <div className="mt-1 flex items-center justify-between gap-2 text-xs text-slate-500">
+                          <span className="truncate">
+                            {`${item.firstName} ${item.lastName}`.trim()} · {item.mobile}
+                          </span>
+                          <span className="shrink-0">{dateTime(item.createdAt)}</span>
+                        </div>
+                        <div className="mt-0.5 flex items-center justify-between gap-2 text-xs text-slate-400">
+                          <span>
+                            {item.bureauLabel || item.bureau.toUpperCase()} · {money(item.amount)}
+                          </span>
+                          {item.canRetry ? (
+                            <span className="font-semibold text-emerald-700">Retry eligible</span>
+                          ) : null}
+                        </div>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
         </div>
 
         <div className="xl:col-span-3">
@@ -329,7 +428,7 @@ const CreditScoreReportRecovery = () => {
               <div>
                 <h2 className="text-sm font-bold text-slate-800">Retry result</h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Status updates automatically after a retry starts.
+                  Pick an order from the list. Status updates automatically after a retry starts.
                 </p>
               </div>
               {order && !polling && (
@@ -356,9 +455,13 @@ const CreditScoreReportRecovery = () => {
                 </div>
               ) : null}
 
-              {!order ? (
+              {loadingDetails && !details ? (
+                <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-400">
+                  <Loader2 size={14} className="animate-spin" /> Loading order details…
+                </div>
+              ) : !order ? (
                 <div className="py-10 text-center text-sm text-slate-400">
-                  Enter an order ID to see the order here.
+                  Select an order from the list to see the details here.
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -371,17 +474,10 @@ const CreditScoreReportRecovery = () => {
                         {order.orderId}
                       </p>
                     </div>
-                    {meta ? (
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${meta.badge}`}
-                      >
-                        <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
-                        {meta.label}
-                        {polling && order.status === "processing" ? (
-                          <Loader2 size={12} className="animate-spin" />
-                        ) : null}
-                      </span>
-                    ) : null}
+                    <StatusBadge
+                      status={order.status}
+                      spinning={polling && order.status === "processing"}
+                    />
                   </div>
 
                   {order.status === "processing" || order.status === "pending_payment" ? (
@@ -413,14 +509,38 @@ const CreditScoreReportRecovery = () => {
                 <div className="mt-5 space-y-4 border-t border-slate-100 pt-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-bold text-slate-800">Order details</h3>
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${
-                        details.canRetry
-                          ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                          : "bg-slate-100 text-slate-600 ring-slate-200"
-                      }`}
-                    >
-                      {details.canRetry ? "Eligible for retry" : "Not eligible for retry"}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${
+                          details.canRetry
+                            ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                            : "bg-slate-100 text-slate-600 ring-slate-200"
+                        }`}
+                      >
+                        {details.canRetry ? "Eligible for retry" : "Not eligible for retry"}
+                      </span>
+                      {details.canRetry ? (
+                        <button
+                          type="button"
+                          onClick={openRetryConfirm}
+                          disabled={submitting || loadingDetails || polling}
+                          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                          style={{
+                            background: "linear-gradient(135deg, rgb(6,106,156), rgb(38,174,144))",
+                          }}
+                        >
+                          <RefreshCw size={12} /> Retry paid report
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+                    <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+                    <span>
+                      A retry sends a new request to the report provider. The provider may charge
+                      for it. It works only once, and only when the payment is verified and the
+                      report failed because provider credentials were missing.
                     </span>
                   </div>
 
@@ -512,10 +632,10 @@ const CreditScoreReportRecovery = () => {
         </div>
       </div>
 
-      {confirmOpen && (
+      {confirmOpen && details && (
         <ConfirmDialog
           title="Retry paid report?"
-          message={`This sends a new report request to the credit bureau for order ${orderId}. The report provider may charge for this request. The retry can be used only once.`}
+          message={`This sends a new report request to the credit bureau for order ${details.orderId}. The report provider may charge for this request. The retry can be used only once.`}
           confirmLabel="Yes, retry report"
           danger
           isSubmitting={submitting}

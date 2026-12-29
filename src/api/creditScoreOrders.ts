@@ -5,6 +5,7 @@ import axiosInstance from "./axiosInstance";
 ==========================================
 Credit score orders API (super admin only)
 
+  GET  /api/admin/credit-score-orders                          (list + search/status filter)
   GET  /api/admin/credit-score-orders/:orderId                (order details)
   POST /api/admin/credit-score-orders/:orderId/retry-report   { confirm: true }
   GET  /api/credit-score/status/:orderId                      (public poll)
@@ -35,6 +36,27 @@ export interface CreditScoreOrderStatus {
   provider: string;
   checkedAt: string | null;
   message: string;
+}
+
+export interface CreditScoreOrderSummary {
+  orderId: string;
+  status: CreditScoreOrderStatusValue;
+  bureau: string;
+  bureauLabel: string;
+  firstName: string;
+  lastName: string;
+  mobile: string;
+  email: string;
+  amount: number;
+  payuStatus: string;
+  payuHashVerified: boolean;
+  paidAt: string | null;
+  score: number | null;
+  checkedAt: string | null;
+  failureReason: string;
+  reportRetryAt: string | null;
+  canRetry: boolean;
+  createdAt: string | null;
 }
 
 export interface CreditScoreOrderDetails {
@@ -91,6 +113,46 @@ const asStatus = (value: unknown): CreditScoreOrderStatusValue => {
   return text === "processing" || text === "ready" || text === "failed" || text === "pending_payment"
     ? text
     : "processing";
+};
+
+/** Recent credit score orders with an optional search text and status filter. */
+export const listCreditScoreOrders = async (params: {
+  search?: string;
+  status?: string;
+} = {}): Promise<CreditScoreOrderSummary[]> => {
+  const { data } = await axiosInstance.get<Record<string, unknown>>(
+    "/credit-score-orders",
+    {
+      params: {
+        ...(params.search?.trim() ? { search: params.search.trim() } : {}),
+        ...(params.status ? { status: params.status } : {}),
+      },
+    }
+  );
+  const rows = Array.isArray(data.orders) ? data.orders : [];
+  return rows.map((raw) => {
+    const row = recordOf(raw);
+    return {
+      orderId: asText(row.orderId),
+      status: asStatus(row.status),
+      bureau: asText(row.bureau),
+      bureauLabel: asText(row.bureauLabel),
+      firstName: asText(row.firstName),
+      lastName: asText(row.lastName),
+      mobile: asText(row.mobile),
+      email: asText(row.email),
+      amount: asNumber(row.amount) ?? 0,
+      payuStatus: asText(row.payuStatus),
+      payuHashVerified: row.payuHashVerified === true,
+      paidAt: asText(row.paidAt) || null,
+      score: asNumber(row.score),
+      checkedAt: asText(row.checkedAt) || null,
+      failureReason: asText(row.failureReason),
+      reportRetryAt: asText(row.reportRetryAt) || null,
+      canRetry: row.canRetry === true,
+      createdAt: asText(row.createdAt) || null,
+    };
+  });
 };
 
 /**
