@@ -689,7 +689,34 @@ const CreditScoreReportRecovery = () => {
                         value={details.failureMessage}
                       />
                       <DetailItem label="Reference ID" value={details.referenceId} />
+                      <DetailItem
+                        label="Report PDF"
+                        value={
+                          details.reportUrl ? (
+                            <a
+                              href={details.reportUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-semibold text-[rgb(6,106,156)] underline break-all"
+                            >
+                              Open report PDF
+                            </a>
+                          ) : (
+                            "—"
+                          )
+                        }
+                      />
                     </dl>
+                    {details.reportData ? (
+                      <details className="mt-3 rounded-lg border border-slate-200 bg-slate-50">
+                        <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-slate-600">
+                          View full bureau response
+                        </summary>
+                        <pre className="max-h-72 overflow-auto border-t border-slate-200 p-3 text-[11px] leading-relaxed text-slate-700">
+                          {JSON.stringify(details.reportData, null, 2)}
+                        </pre>
+                      </details>
+                    ) : null}
                   </section>
 
                   <section>

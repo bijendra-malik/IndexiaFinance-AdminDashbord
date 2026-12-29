@@ -93,6 +93,8 @@ export interface CreditScoreOrderDetails {
   score: number | null;
   band: { key: string; label: string } | null;
   referenceId: string;
+  reportUrl: string;
+  reportData: Record<string, unknown> | null;
   failureReason: string;
   failureMessage: string;
   canRetry: boolean;
@@ -214,6 +216,11 @@ export const getCreditScoreOrderDetails = async (
     score: asNumber(data.score),
     band: band.label ? { key: asText(band.key), label: asText(band.label) } : null,
     referenceId: asText(data.referenceId),
+    reportUrl: asText(data.reportUrl),
+    reportData:
+      data.reportData !== null && typeof data.reportData === "object"
+        ? (data.reportData as Record<string, unknown>)
+        : null,
     failureReason: asText(data.failureReason),
     failureMessage: asText(data.failureMessage),
     canRetry: data.canRetry === true,
