@@ -640,6 +640,22 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             </Link>
           )}
 
+          {/* Credit score report recovery — super admins only */}
+          {isSuperAdmin && (
+            <Link to="/credit-score-orders"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all"
+              style={workspacePath === "/credit-score-orders"
+                ? { background: activeBg, color: "#fff", boxShadow: "0 2px 8px rgba(0,0,0,0.2)" }
+                : { color: "rgba(255,255,255,0.75)" }}
+              onMouseEnter={e => hoverOn(e, workspacePath === "/credit-score-orders")}
+              onMouseLeave={e => hoverOff(e, workspacePath === "/credit-score-orders")}>
+              <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${workspacePath === "/credit-score-orders" ? "bg-white/20" : "bg-white/10"}`}>
+                <CreditCard size={15} />
+              </div>
+              <span className="flex-1">Credit Score Orders</span>
+            </Link>
+          )}
+
           {/* Team & loan access — super admins only */}
           {isSuperAdmin && (
             <Link to="/team"

@@ -40,6 +40,7 @@ import NotificationsPage from "./pages/notifications/NotificationsPage";
 import EligibilityChecks from "./pages/eligibility/EligibilityChecks";
 import EligibilityCheckDetail from "./pages/eligibility/EligibilityCheckDetail";
 import EligibilityClientDetail from "./pages/eligibility/EligibilityClientDetail";
+import CreditScoreReportRecovery from "./pages/creditScore/CreditScoreReportRecovery";
 import { loanRouteName, loanSlugFromRouteParam, resolveLoanSlug } from "./constants/loanTypes";
 
 /**
@@ -221,6 +222,16 @@ function App() {
                 element={
                   <ProtectedRoute requireModule="eligibility">
                     <EligibilityClientDetail />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Credit score report recovery (retry paid report) — super admins only. */}
+              <Route
+                path="credit-score-orders"
+                element={
+                  <ProtectedRoute requireSuperAdmin>
+                    <CreditScoreReportRecovery />
                   </ProtectedRoute>
                 }
               />
@@ -434,6 +445,10 @@ function App() {
             <Route
               path="/eligibility-checks/client/:key"
               element={<ScopedRedirect to="/eligibility-checks/client/:key" />}
+            />
+            <Route
+              path="/credit-score-orders"
+              element={<ScopedRedirect to="/credit-score-orders" />}
             />
             <Route path="/customers" element={<ScopedRedirect to="/customers" />} />
             <Route path="/customers/:id" element={<ScopedRedirect to="/customers/:id" />} />
