@@ -6,8 +6,9 @@ import axiosInstance from "./axiosInstance";
 Credit score orders API (super admin only)
 
   GET  /api/admin/credit-score-orders                          (paginated list + search/status filter)
-  GET  /api/admin/credit-score-orders/:orderId                (order details)
-  POST /api/admin/credit-score-orders/:orderId/retry-report   { confirm: true }
+  GET    /api/admin/credit-score-orders/:orderId              (order details)
+  DELETE /api/admin/credit-score-orders/:orderId              (permanent delete)
+  POST   /api/admin/credit-score-orders/:orderId/retry-report { confirm: true }
   GET  /api/credit-score/status/:orderId                      (public poll)
 
 Retry ek verified paid order ke liye hai jiska report
@@ -219,6 +220,11 @@ export const getCreditScoreOrderDetails = async (
     createdAt: asText(data.createdAt) || null,
     updatedAt: asText(data.updatedAt) || null,
   };
+};
+
+/** Permanently delete an order from the database. 409 while it is processing. */
+export const deleteCreditScoreOrder = async (orderId: string): Promise<void> => {
+  await axiosInstance.delete(`/credit-score-orders/${encodeURIComponent(orderId)}`);
 };
 
 /**

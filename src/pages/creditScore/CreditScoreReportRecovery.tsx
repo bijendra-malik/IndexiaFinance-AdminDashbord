@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, CreditCard, Loader2, RefreshCw, Search } from "lucide-react";
+import { AlertTriangle, CreditCard, Loader2, RefreshCw, Search, Trash2 } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import PageHeader from "../../components/common/PageHeader";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
@@ -7,6 +7,7 @@ import Pagination from "../../components/common/Pagination";
 import { useToast } from "../../context/ToastContext";
 import { getApiErrorMessage } from "../../utils/apiError";
 import {
+  deleteCreditScoreOrder,
   getCreditScoreOrderDetails,
   getCreditScoreOrderStatus,
   listCreditScoreOrders,
@@ -126,6 +127,8 @@ const CreditScoreReportRecovery = () => {
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
 
   /* Orders list + filters. */
@@ -350,6 +353,35 @@ const CreditScoreReportRecovery = () => {
     startPolling(order.orderId);
   };
 
+  const handleDelete = async () => {
+    const targetId = details?.orderId || "";
+    if (!targetId) return;
+    setDeleting(true);
+    setError("");
+
+    try {
+      await deleteCreditScoreOrder(targetId);
+      setDeleteOpen(false);
+      selectedRef.current = "";
+      setSelectedId("");
+      setDetails(null);
+      setOrder(null);
+      setPoll(null);
+      setPollTimedOut(false);
+      showToast(`Order ${targetId} deleted permanently.`, "success");
+      /* Agar is page ka last order tha to pichhle page par jao. */
+      if (orders.length === 1 && page > 1) setPage((current) => current - 1);
+      else setReloadKey((key) => key + 1);
+    } catch (deleteError) {
+      setDeleteOpen(false);
+      const message = getApiErrorMessage(deleteError, "Could not delete the order.");
+      setError(message);
+      showToast(message, "error");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <AdminLayout>
       <PageHeader
@@ -565,8 +597,8 @@ const CreditScoreReportRecovery = () => {
                         <button
                           type="button"
                           onClick={openRetryConfirm}
-                          disabled={submitting || loadingDetails || polling}
-                          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                          disabled={submitting || loadingDetails || polling || deleting}
+                          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-80"
                           style={{
                             background: "linear-gradient(135deg, rgb(6,106,156), rgb(38,174,144))",
                           }}
@@ -574,17 +606,27 @@ const CreditScoreReportRecovery = () => {
                           <RefreshCw size={12} /> Retry paid report
                         </button>
                       ) : null}
+                      <button
+                        type="button"
+                        onClick={() => setDeleteOpen(true)}
+                        disabled={submitting || loadingDetails || polling || deleting}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Trash2 size={12} /> Delete order
+                      </button>
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
-                    <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-                    <span>
-                      A retry sends a new request to the report provider. The provider may charge
-                      for it. It works only once, and only when the payment is verified and the
-                      report failed because provider credentials were missing.
-                    </span>
-                  </div>
+                  {details.canRetry ? (
+                    <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+                      <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+                      <span>
+                        A retry sends a new request to the report provider. The provider may charge
+                        for it. It works only once, and only when the payment is verified and the
+                        report failed because provider credentials were missing.
+                      </span>
+                    </div>
+                  ) : null}
 
                   <section>
                     <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -684,6 +726,20 @@ const CreditScoreReportRecovery = () => {
           onConfirm={() => void handleConfirm()}
           onCancel={() => {
             if (!submitting) setConfirmOpen(false);
+          }}
+        />
+      )}
+
+      {deleteOpen && details && (
+        <ConfirmDialog
+          title="Delete order permanently?"
+          message={`Order ${details.orderId} and all its customer, consent and payment details will be removed from the database. This cannot be undone.`}
+          confirmLabel="Yes, delete permanently"
+          danger
+          isSubmitting={deleting}
+          onConfirm={() => void handleDelete()}
+          onCancel={() => {
+            if (!deleting) setDeleteOpen(false);
           }}
         />
       )}
