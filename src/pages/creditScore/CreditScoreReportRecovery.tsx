@@ -93,6 +93,22 @@ const titleCase = (key: string) =>
     .toLowerCase()
     .replace(/\b\w/g, (char) => char.toUpperCase());
 
+/* Bureau keys ke readable section naam aur unka order. */
+const BUREAU_SECTIONS: { key: string; label: string }[] = [
+  { key: "SCORES", label: "Score" },
+  { key: "HEADER", label: "Report Header" },
+  { key: "REQUEST", label: "Personal Details (Bureau)" },
+  { key: "ACCOUNTS-SUMMARY", label: "Accounts Summary" },
+  { key: "RESPONSES", label: "Loan Accounts" },
+  { key: "INQUIRY-HISTORY", label: "Enquiries" },
+  { key: "EMPLOYMENT-DETAILS", label: "Employment Details" },
+  { key: "TRENDS", label: "Score History" },
+  { key: "PERSONAL-INFO-VARIATION", label: "Personal Info Variations" },
+];
+
+const bureauSectionLabel = (key: string) =>
+  BUREAU_SECTIONS.find((item) => item.key === key)?.label ?? titleCase(key);
+
 const displayValue = (value: unknown): string => {
   if (value == null || value === "") return "—";
   if (typeof value === "boolean") return value ? "Yes" : "No";
@@ -213,15 +229,23 @@ const BureauReport = ({ data }: { data: Record<string, unknown> }) => {
     (dataNode?.credit_report as Record<string, unknown> | undefined) ??
     dataNode ??
     data;
-  const sections = Object.entries(root).filter(
-    ([, value]) => value !== null && value !== "" && !(Array.isArray(value) && value.length === 0)
-  );
+  const sections = Object.entries(root)
+    .filter(
+      ([, value]) => value !== null && value !== "" && !(Array.isArray(value) && value.length === 0)
+    )
+    .sort(([a], [b]) => {
+      const order = (key: string) => {
+        const index = BUREAU_SECTIONS.findIndex((item) => item.key === key);
+        return index === -1 ? BUREAU_SECTIONS.length : index;
+      };
+      return order(a) - order(b);
+    });
 
   if (sections.length === 0) return null;
 
   return (
     <div className="mt-5 border-t border-slate-100 pt-5">
-      <h4 className="mb-3 text-sm font-bold text-slate-800">Bureau report</h4>
+      <h4 className="mb-3 text-sm font-bold text-slate-800">Bureau Report Details</h4>
       <div className="space-y-2">
         {sections.map(([key, value]) => (
           <details
@@ -230,10 +254,10 @@ const BureauReport = ({ data }: { data: Record<string, unknown> }) => {
             className="rounded-lg border border-slate-200 bg-slate-50/60"
           >
             <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-slate-700">
-              {titleCase(key)}
+              {bureauSectionLabel(key)}
             </summary>
             <div className="border-t border-slate-200 px-3 py-3">
-              <ReportBlock label={key} value={value} />
+              <ReportBlock label={bureauSectionLabel(key)} value={value} />
             </div>
           </details>
         ))}
@@ -521,6 +545,12 @@ const CreditScoreReportRecovery = () => {
         subtitle="See all paid orders and retry a report that failed because the report provider was not configured."
       />
 
+      {error && !popupOpen ? (
+        <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700">
+          {error}
+        </div>
+      ) : null}
+
       <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
@@ -654,7 +684,7 @@ const CreditScoreReportRecovery = () => {
 
       {popupOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 sm:p-6"
+          className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-label="Order details"
@@ -781,7 +811,7 @@ const CreditScoreReportRecovery = () => {
 
                   <section>
                     <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Customer
+                      Personal Details
                     </h4>
                     <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
                       <DetailItem
@@ -803,7 +833,7 @@ const CreditScoreReportRecovery = () => {
 
                   <section>
                     <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Payment
+                      Payment Details
                     </h4>
                     <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
                       <DetailItem label="Amount" value={money(details.amount)} />
@@ -823,7 +853,7 @@ const CreditScoreReportRecovery = () => {
 
                   <section>
                     <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Report
+                      Report Summary
                     </h4>
                     <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
                       <DetailItem
@@ -852,7 +882,7 @@ const CreditScoreReportRecovery = () => {
                               rel="noopener noreferrer"
                               className="font-semibold text-[rgb(6,106,156)] underline break-all"
                             >
-                              Open report PDF
+                              Download PDF report
                             </a>
                           ) : (
                             "—"
@@ -864,7 +894,7 @@ const CreditScoreReportRecovery = () => {
 
                   <section>
                     <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Retry
+                      Retry Details
                     </h4>
                     <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
                       <DetailItem
