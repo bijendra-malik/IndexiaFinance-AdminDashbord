@@ -93,6 +93,38 @@ const titleCase = (key: string) =>
     .toLowerCase()
     .replace(/\b\w/g, (char) => char.toUpperCase());
 
+/* Payment status helper: PayU status ke basis pe badge */
+const getPaymentStatus = (item: CreditScoreOrderSummary) => {
+  if (item.payuHashVerified && item.payuStatus.toLowerCase() === "success") {
+    return { label: "Paid", badge: "bg-emerald-50 text-emerald-700 ring-emerald-200", dot: "bg-emerald-500" };
+  }
+  if (item.payuStatus.toLowerCase() === "failed") {
+    return { label: "Failed", badge: "bg-rose-50 text-rose-700 ring-rose-200", dot: "bg-rose-500" };
+  }
+  return { label: "Pending", badge: "bg-amber-50 text-amber-700 ring-amber-200", dot: "bg-amber-500" };
+};
+
+/* Report status helper: payment success ke baad report processing/ready/failed */
+const getReportStatus = (item: CreditScoreOrderSummary) => {
+  const isPaid = item.payuHashVerified && item.payuStatus.toLowerCase() === "success";
+  
+  if (!isPaid) {
+    return { label: "Awaiting Payment", badge: "bg-slate-100 text-slate-600 ring-slate-200", dot: "bg-slate-400" };
+  }
+  
+  if (item.status === "processing") {
+    return { label: "Processing", badge: "bg-blue-50 text-blue-700 ring-blue-200", dot: "bg-blue-500" };
+  }
+  if (item.status === "ready") {
+    return { label: "Ready", badge: "bg-emerald-50 text-emerald-700 ring-emerald-200", dot: "bg-emerald-500" };
+  }
+  if (item.status === "failed") {
+    return { label: "Failed", badge: "bg-rose-50 text-rose-700 ring-rose-200", dot: "bg-rose-500" };
+  }
+  
+  return { label: "Processing", badge: "bg-blue-50 text-blue-700 ring-blue-200", dot: "bg-blue-500" };
+};
+
 /* Bureau keys ke readable section naam aur unka order. */
 const BUREAU_SECTIONS: { key: string; label: string }[] = [
   { key: "SCORES", label: "Score" },
@@ -541,8 +573,8 @@ const CreditScoreReportRecovery = () => {
     <AdminLayout>
       <PageHeader
         icon={CreditCard}
-        title="Credit Score Orders"
-        subtitle="See all paid orders and retry a report that failed because the report provider was not configured."
+        title="Credit Reports & Payments"
+        subtitle="Track customer credit report orders with payment verification and report delivery status. Paid orders with provider failures can be retried once."
       />
 
       {error && !popupOpen ? (
@@ -595,23 +627,24 @@ const CreditScoreReportRecovery = () => {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left text-sm">
+          <table className="w-full min-w-[1000px] text-left text-sm">
             <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-5 py-2.5 font-semibold">Order ID</th>
                 <th className="px-3 py-2.5 font-semibold">Customer</th>
                 <th className="px-3 py-2.5 font-semibold">Bureau</th>
                 <th className="px-3 py-2.5 font-semibold">Amount</th>
-                <th className="px-3 py-2.5 font-semibold">Status</th>
+                <th className="px-3 py-2.5 font-semibold">Payment</th>
+                <th className="px-3 py-2.5 font-semibold">Report</th>
                 <th className="px-3 py-2.5 font-semibold">Score</th>
-                <th className="px-3 py-2.5 font-semibold">Created</th>
-                <th className="px-5 py-2.5 font-semibold">Retry</th>
+                <th className="px-3 py-2.5 font-semibold">Failure</th>
+                <th className="px-5 py-2.5 font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loadingOrders && orders.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-5 py-10 text-center text-slate-400">
+                  <td colSpan={9} className="px-5 py-10 text-center text-slate-400">
                     <span className="inline-flex items-center gap-2">
                       <Loader2 size={14} className="animate-spin" /> Loading orders…
                     </span>
@@ -619,12 +652,15 @@ const CreditScoreReportRecovery = () => {
                 </tr>
               ) : orders.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-5 py-10 text-center text-slate-400">
+                  <td colSpan={9} className="px-5 py-10 text-center text-slate-400">
                     No orders match this filter.
                   </td>
                 </tr>
               ) : (
-                orders.map((item) => (
+                orders.map((item) => {
+                  const paymentStatus = getPaymentStatus(item);
+                  const reportStatus = getReportStatus(item);
+                  return (
                   <tr
                     key={item.orderId}
                     onClick={() => void loadDetails(item.orderId)}
@@ -632,40 +668,82 @@ const CreditScoreReportRecovery = () => {
                       selectedId === item.orderId ? "bg-[rgba(0,102,153,0.06)]" : ""
                     }`}
                   >
-                    <td className="px-5 py-3 font-mono text-xs font-semibold text-slate-800">
-                      {item.orderId}
+                    <td className="px-5 py-3">
+                      <p className="font-mono text-xs font-semibold text-slate-800">{item.orderId}</p>
+                      <p className="text-xs text-slate-400">{dateTime(item.createdAt)}</p>
                     </td>
                     <td className="px-3 py-3">
                       <p className="text-slate-800">
                         {`${item.firstName} ${item.lastName}`.trim()}
                       </p>
                       <p className="text-xs text-slate-400">{item.mobile}</p>
+                      {item.email && <p className="text-xs text-slate-400">{item.email}</p>}
                     </td>
                     <td className="px-3 py-3 text-slate-600">
                       {item.bureauLabel || item.bureau.toUpperCase()}
                     </td>
                     <td className="px-3 py-3 text-slate-600">{money(item.amount)}</td>
+                    
+                    {/* Payment Status - PayU verification */}
                     <td className="px-3 py-3">
-                      <StatusBadge
-                        status={item.status}
-                        spinning={polling && poll?.orderId === item.orderId}
-                      />
+                      <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${paymentStatus.badge}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${paymentStatus.dot}`} />
+                        {paymentStatus.label}
+                      </span>
+                      {item.payuHashVerified && (
+                        <p className="mt-1 text-[10px] text-emerald-600">✓ Verified</p>
+                      )}
                     </td>
-                    <td className="px-3 py-3 text-slate-600">{item.score ?? "—"}</td>
-                    <td className="px-3 py-3 text-xs text-slate-500">
-                      {dateTime(item.createdAt)}
+                    
+                    {/* Report Status - After payment */}
+                    <td className="px-3 py-3">
+                      <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${reportStatus.badge}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${reportStatus.dot}`} />
+                        {reportStatus.label}
+                        {polling && poll?.orderId === item.orderId && (
+                          <Loader2 size={12} className="animate-spin" />
+                        )}
+                      </span>
                     </td>
+                    
+                    {/* Score */}
+                    <td className="px-3 py-3">
+                      {item.score !== null ? (
+                        <span className="font-semibold text-slate-800">{item.score}</span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+                    
+                    {/* Failure Reason */}
+                    <td className="px-3 py-3">
+                      {item.failureReason ? (
+                        <span className="text-xs text-rose-600" title={item.failureReason}>
+                          {item.failureReason.length > 30 
+                            ? `${item.failureReason.slice(0, 30)}...` 
+                            : item.failureReason}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+                    
+                    {/* Actions */}
                     <td className="px-5 py-3">
                       {item.canRetry ? (
-                        <span className="text-xs font-semibold text-emerald-700">
-                          Eligible
+                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
+                          <RefreshCw size={11} />
+                          Retry
                         </span>
+                      ) : item.reportRetryAt ? (
+                        <span className="text-xs text-slate-400">Retried</span>
                       ) : (
                         <span className="text-xs text-slate-400">—</span>
                       )}
                     </td>
                   </tr>
-                ))
+                );
+              })
               )}
             </tbody>
           </table>
