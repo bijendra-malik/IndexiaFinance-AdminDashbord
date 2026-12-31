@@ -198,10 +198,15 @@ const CreditScoreOrderDetail = () => {
   if (loading) {
     return (
       <AdminLayout>
-        <div className="flex items-center justify-center py-20">
+        <div className="flex min-h-[60vh] items-center justify-center">
           <div className="text-center">
-            <Loader2 size={32} className="mx-auto animate-spin text-slate-400" />
-            <p className="mt-3 text-sm text-slate-600">Loading order details...</p>
+            <div className="relative mx-auto mb-6 h-20 w-20">
+              <div className="absolute inset-0 rounded-full border-4 border-slate-200"></div>
+              <div className="absolute inset-0 animate-spin rounded-full border-4 border-transparent border-t-blue-600"></div>
+              <CreditCard size={32} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-slate-400" />
+            </div>
+            <h3 className="text-lg font-semibold text-slate-800">Loading Order Details</h3>
+            <p className="mt-2 text-sm text-slate-500">Please wait while we fetch the information...</p>
           </div>
         </div>
       </AdminLayout>
@@ -211,16 +216,21 @@ const CreditScoreOrderDetail = () => {
   if (error && !details) {
     return (
       <AdminLayout>
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-center">
-          <XCircle size={32} className="mx-auto text-rose-500" />
-          <p className="mt-3 text-sm font-semibold text-rose-700">{error}</p>
-          <Link
-            to={`${workspacePath}/credit-score-orders`}
-            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
-          >
-            <ArrowLeft size={14} />
-            Back to Orders
-          </Link>
+        <div className="flex min-h-[60vh] items-center justify-center p-6">
+          <div className="w-full max-w-md rounded-2xl border-2 border-rose-200 bg-gradient-to-br from-rose-50 to-rose-100 p-8 text-center shadow-xl">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-rose-500">
+              <XCircle size={32} className="text-white" />
+            </div>
+            <h3 className="text-xl font-bold text-rose-900">Unable to Load Order</h3>
+            <p className="mt-3 text-sm font-medium text-rose-700">{error}</p>
+            <Link
+              to={`${workspacePath}/credit-score-orders`}
+              className="mt-6 inline-flex items-center gap-2 rounded-lg bg-rose-600 px-6 py-3 text-sm font-semibold text-white shadow-md transition-all hover:bg-rose-700 hover:shadow-lg"
+            >
+              <ArrowLeft size={16} />
+              Back to Orders List
+            </Link>
+          </div>
         </div>
       </AdminLayout>
     );
@@ -348,9 +358,9 @@ const CreditScoreOrderDetail = () => {
 
       {/* Status Overview */}
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="group rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:border-blue-300 hover:shadow-md">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 transition-transform group-hover:scale-110">
               <CreditCard size={20} className="text-blue-600" />
             </div>
             <div>
@@ -360,9 +370,11 @@ const CreditScoreOrderDetail = () => {
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="group rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:shadow-md" style={{
+          borderColor: paymentStatus === "paid" ? "rgb(167, 243, 208)" : paymentStatus === "failed" ? "rgb(254, 205, 211)" : "rgb(253, 230, 138)"
+        }}>
           <div className="flex items-center gap-3">
-            <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${
+            <div className={`flex h-10 w-10 items-center justify-center rounded-lg transition-transform group-hover:scale-110 ${
               paymentStatus === "paid" ? "bg-emerald-50" : paymentStatus === "failed" ? "bg-rose-50" : "bg-amber-50"
             }`}>
               {paymentStatus === "paid" ? (
@@ -385,9 +397,11 @@ const CreditScoreOrderDetail = () => {
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="group rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:shadow-md" style={{
+          borderColor: reportStatus === "ready" ? "rgb(167, 243, 208)" : reportStatus === "failed" ? "rgb(254, 205, 211)" : reportStatus === "processing" ? "rgb(191, 219, 254)" : "rgb(226, 232, 240)"
+        }}>
           <div className="flex items-center gap-3">
-            <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${
+            <div className={`flex h-10 w-10 items-center justify-center rounded-lg transition-transform group-hover:scale-110 ${
               reportStatus === "ready" ? "bg-emerald-50" : reportStatus === "failed" ? "bg-rose-50" : reportStatus === "processing" ? "bg-blue-50" : "bg-slate-50"
             }`}>
               {reportStatus === "ready" ? (
@@ -409,9 +423,9 @@ const CreditScoreOrderDetail = () => {
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="group rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:border-purple-300 hover:shadow-md">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-50">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-50 transition-transform group-hover:scale-110">
               <FileText size={20} className="text-purple-600" />
             </div>
             <div>

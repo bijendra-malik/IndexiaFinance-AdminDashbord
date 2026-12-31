@@ -631,32 +631,48 @@ const CreditScoreReportRecovery = () => {
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1000px] text-left text-sm">
-            <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-slate-200 bg-gradient-to-r from-slate-50 to-slate-100">
               <tr>
-                <th className="px-5 py-2.5 font-semibold">Order ID</th>
-                <th className="px-3 py-2.5 font-semibold">Customer</th>
-                <th className="px-3 py-2.5 font-semibold">Bureau</th>
-                <th className="px-3 py-2.5 font-semibold">Amount</th>
-                <th className="px-3 py-2.5 font-semibold">Payment</th>
-                <th className="px-3 py-2.5 font-semibold">Report</th>
-                <th className="px-3 py-2.5 font-semibold">Score</th>
-                <th className="px-3 py-2.5 font-semibold">Failure</th>
-                <th className="px-5 py-2.5 font-semibold">Actions</th>
+                <th className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-600">Order ID</th>
+                <th className="px-3 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-600">Customer</th>
+                <th className="px-3 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-600">Bureau</th>
+                <th className="px-3 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-600">Amount</th>
+                <th className="px-3 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-600">Payment</th>
+                <th className="px-3 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-600">Report</th>
+                <th className="px-3 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-600">Score</th>
+                <th className="px-3 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-600">Failure</th>
+                <th className="px-5 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-600">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loadingOrders && orders.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-5 py-10 text-center text-slate-400">
-                    <span className="inline-flex items-center gap-2">
-                      <Loader2 size={14} className="animate-spin" /> Loading orders…
-                    </span>
+                  <td colSpan={9} className="px-5 py-16 text-center">
+                    <div className="flex flex-col items-center gap-3">
+                      <div className="relative">
+                        <div className="h-12 w-12 rounded-full border-4 border-slate-200"></div>
+                        <div className="absolute inset-0 h-12 w-12 animate-spin rounded-full border-4 border-transparent border-t-blue-600"></div>
+                      </div>
+                      <p className="text-sm font-medium text-slate-600">Loading orders...</p>
+                    </div>
                   </td>
                 </tr>
               ) : orders.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-5 py-10 text-center text-slate-400">
-                    No orders match this filter.
+                  <td colSpan={9} className="px-5 py-16 text-center">
+                    <div className="flex flex-col items-center gap-3">
+                      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-100">
+                        <CreditCard size={32} className="text-slate-400" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-slate-700">No orders found</p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {search || statusFilter 
+                            ? "Try adjusting your filters" 
+                            : "Credit score orders will appear here"}
+                        </p>
+                      </div>
+                    </div>
                   </td>
                 </tr>
               ) : (
@@ -666,7 +682,7 @@ const CreditScoreReportRecovery = () => {
                   return (
                   <tr
                     key={item.orderId}
-                    className="transition hover:bg-slate-50"
+                    className="border-b border-slate-50 transition-all duration-150 hover:bg-gradient-to-r hover:from-slate-50 hover:to-transparent"
                   >
                     <td className="px-5 py-3">
                       <p className="font-mono text-xs font-semibold text-slate-800">{item.orderId}</p>
@@ -718,16 +734,21 @@ const CreditScoreReportRecovery = () => {
                     {/* Failure Reason */}
                     <td className="px-3 py-3">
                       {item.failureReason ? (
-                        <div className="flex items-start gap-1.5">
+                        <div className="group relative flex items-start gap-1.5">
                           <AlertTriangle size={14} className="mt-0.5 shrink-0 text-rose-500" />
-                          <span className="text-xs font-medium text-rose-700" title={item.failureReason}>
-                            {item.failureReason.length > 25 
-                              ? `${item.failureReason.slice(0, 25)}...` 
+                          <span className="text-xs font-medium text-rose-700">
+                            {item.failureReason.length > 35 
+                              ? `${item.failureReason.slice(0, 35)}...` 
                               : item.failureReason}
                           </span>
+                          {item.failureReason.length > 35 && (
+                            <div className="invisible absolute left-0 top-full z-10 mt-1 w-64 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700 shadow-lg group-hover:visible">
+                              {item.failureReason}
+                            </div>
+                          )}
                         </div>
                       ) : item.status === "failed" ? (
-                        <span className="text-xs text-slate-400">No reason provided</span>
+                        <span className="text-xs italic text-slate-400">No reason provided</span>
                       ) : (
                         <span className="text-slate-400">—</span>
                       )}
@@ -739,10 +760,10 @@ const CreditScoreReportRecovery = () => {
                         <Link
                           to={`${workspacePath}/credit-score-orders/${item.orderId}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
+                          className="group inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-gradient-to-br from-blue-50 to-blue-100 px-3 py-1.5 text-xs font-semibold text-blue-700 shadow-sm transition-all hover:border-blue-400 hover:shadow-md"
                           title="View details"
                         >
-                          <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="transition-transform group-hover:scale-110">
                             <path d="M1 6s3-5 5-5 5 5 5 5-3 5-5 5-5-5-5-5z"/>
                             <circle cx="6" cy="6" r="2"/>
                           </svg>
@@ -755,10 +776,10 @@ const CreditScoreReportRecovery = () => {
                             setSelectedId(item.orderId);
                             void loadDetails(item.orderId).then(() => setDeleteOpen(true));
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                          className="group inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-gradient-to-br from-rose-50 to-rose-100 px-3 py-1.5 text-xs font-semibold text-rose-700 shadow-sm transition-all hover:border-rose-400 hover:shadow-md"
                           title="Delete order"
                         >
-                          <Trash2 size={12} />
+                          <Trash2 size={12} className="transition-transform group-hover:scale-110" />
                           Delete
                         </button>
                       </div>
