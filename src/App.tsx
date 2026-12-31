@@ -41,6 +41,7 @@ import EligibilityChecks from "./pages/eligibility/EligibilityChecks";
 import EligibilityCheckDetail from "./pages/eligibility/EligibilityCheckDetail";
 import EligibilityClientDetail from "./pages/eligibility/EligibilityClientDetail";
 import CreditScoreReportRecovery from "./pages/creditScore/CreditScoreReportRecovery";
+import CreditScoreOrderDetail from "./pages/creditScore/CreditScoreOrderDetail";
 import { loanRouteName, loanSlugFromRouteParam, resolveLoanSlug } from "./constants/loanTypes";
 
 /**
@@ -232,6 +233,16 @@ function App() {
                 element={
                   <ProtectedRoute requireSuperAdmin>
                     <CreditScoreReportRecovery />
+                  </ProtectedRoute>
+                }
+              />
+              
+              {/* Credit score order detail page */}
+              <Route
+                path="credit-score-orders/:orderId"
+                element={
+                  <ProtectedRoute requireSuperAdmin>
+                    <CreditScoreOrderDetail />
                   </ProtectedRoute>
                 }
               />

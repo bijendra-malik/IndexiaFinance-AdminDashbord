@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   CreditCard,
@@ -13,6 +14,7 @@ import PageHeader from "../../components/common/PageHeader";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
 import Pagination from "../../components/common/Pagination";
 import { useToast } from "../../context/ToastContext";
+import { useAuth } from "../../context/AuthContext";
 import { getApiErrorMessage } from "../../utils/apiError";
 import {
   deleteCreditScoreOrder,
@@ -300,6 +302,7 @@ const BureauReport = ({ data }: { data: Record<string, unknown> }) => {
 
 const CreditScoreReportRecovery = () => {
   const { showToast } = useToast();
+  const { workspacePath } = useAuth();
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -663,10 +666,7 @@ const CreditScoreReportRecovery = () => {
                   return (
                   <tr
                     key={item.orderId}
-                    onClick={() => void loadDetails(item.orderId)}
-                    className={`cursor-pointer transition hover:bg-slate-50 ${
-                      selectedId === item.orderId ? "bg-[rgba(0,102,153,0.06)]" : ""
-                    }`}
+                    className="transition hover:bg-slate-50"
                   >
                     <td className="px-5 py-3">
                       <p className="font-mono text-xs font-semibold text-slate-800">{item.orderId}</p>
@@ -718,11 +718,16 @@ const CreditScoreReportRecovery = () => {
                     {/* Failure Reason */}
                     <td className="px-3 py-3">
                       {item.failureReason ? (
-                        <span className="text-xs text-rose-600" title={item.failureReason}>
-                          {item.failureReason.length > 30 
-                            ? `${item.failureReason.slice(0, 30)}...` 
-                            : item.failureReason}
-                        </span>
+                        <div className="flex items-start gap-1.5">
+                          <AlertTriangle size={14} className="mt-0.5 shrink-0 text-rose-500" />
+                          <span className="text-xs font-medium text-rose-700" title={item.failureReason}>
+                            {item.failureReason.length > 25 
+                              ? `${item.failureReason.slice(0, 25)}...` 
+                              : item.failureReason}
+                          </span>
+                        </div>
+                      ) : item.status === "failed" ? (
+                        <span className="text-xs text-slate-400">No reason provided</span>
                       ) : (
                         <span className="text-slate-400">—</span>
                       )}
@@ -730,16 +735,33 @@ const CreditScoreReportRecovery = () => {
                     
                     {/* Actions */}
                     <td className="px-5 py-3">
-                      {item.canRetry ? (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
-                          <RefreshCw size={11} />
-                          Retry
-                        </span>
-                      ) : item.reportRetryAt ? (
-                        <span className="text-xs text-slate-400">Retried</span>
-                      ) : (
-                        <span className="text-xs text-slate-400">—</span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        <Link
+                          to={`${workspacePath}/credit-score-orders/${item.orderId}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
+                          title="View details"
+                        >
+                          <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M1 6s3-5 5-5 5 5 5 5-3 5-5 5-5-5-5-5z"/>
+                            <circle cx="6" cy="6" r="2"/>
+                          </svg>
+                          View
+                        </Link>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            e.preventDefault();
+                            setSelectedId(item.orderId);
+                            void loadDetails(item.orderId).then(() => setDeleteOpen(true));
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                          title="Delete order"
+                        >
+                          <Trash2 size={12} />
+                          Delete
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
