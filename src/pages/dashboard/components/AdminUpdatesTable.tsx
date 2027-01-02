@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Search } from "lucide-react";
 import type { AdminActivityUpdate } from "../../../api/dashboard";
@@ -34,9 +34,6 @@ export const AdminUpdatesTable = ({ updates }: { updates: AdminActivityUpdate[] 
   const [filter, setFilter] = useState<UpdateFilter>("All");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
-
-  /* Naya filter ya search page 1 se shuru hona chahiye. */
-  useEffect(() => setPage(1), [filter, query]);
 
   const counts = useMemo(
     () =>
@@ -85,7 +82,10 @@ export const AdminUpdatesTable = ({ updates }: { updates: AdminActivityUpdate[] 
               <button
                 key={key}
                 type="button"
-                onClick={() => setFilter(key)}
+                onClick={() => {
+                  setFilter(key);
+                  setPage(1);
+                }}
                 aria-pressed={active}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
                   active
@@ -115,7 +115,10 @@ export const AdminUpdatesTable = ({ updates }: { updates: AdminActivityUpdate[] 
           <input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setPage(1);
+            }}
             placeholder="Search admin, applicant or note"
             className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-700 placeholder:text-slate-400 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"
           />
