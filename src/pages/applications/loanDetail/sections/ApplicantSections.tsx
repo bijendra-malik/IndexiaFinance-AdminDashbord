@@ -14,6 +14,7 @@ export const ApplicantSections = ({
         { label: "Email Address", value: loan.email, mail: true },
         { label: "Date of Birth", value: DT(loan.dob) },
         { label: "PAN Number", value: loan.panNumber, mono: true },
+        { label: "Aadhaar Number", value: loan.aadhaarNumber ?? loan.aadhaar, mono: true },
         { label: "Residence Status", value: loan.residenceStatus },
         { label: "State", value: loan.state },
         { label: "City", value: loan.city },

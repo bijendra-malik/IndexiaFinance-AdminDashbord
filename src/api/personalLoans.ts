@@ -22,6 +22,8 @@ export interface PersonalLoan {
   email?: string;
   dob?: string;
   panNumber?: string;
+  aadhaarNumber?: string;
+  aadhaar?: string;
   state?: string;
   city?: string;
   pincode?: string;

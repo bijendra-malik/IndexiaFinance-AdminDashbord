@@ -25,6 +25,8 @@ export interface Customer {
   city?: string;
   pincode?: string;
   panNumber?: string;
+  aadhaarNumber?: string;
+  aadhaar?: string;
   package?: string;
   /** Admin work trail — verification, correction, flag, escalation, status. */
   adminUpdates?: AdminUpdate[];
@@ -73,6 +75,8 @@ const toCustomer = (value: unknown): Customer => {
     city: optionalText(item.city),
     pincode: optionalText(item.pincode ?? item.pinCode),
     panNumber: optionalText(item.panNumber ?? item.pan),
+    aadhaarNumber: optionalText(item.aadhaarNumber ?? item.aadharNumber),
+    aadhaar: optionalText(item.aadhaar ?? item.aadhar),
     package: optionalText(item.package ?? item.packageName),
     adminUpdates: parseAdminUpdates(item.adminUpdates),
     statusRecommendation: toStatusRecommendation(item.statusRecommendation),

@@ -210,6 +210,7 @@ const CustomerDetail = () => {
               <dl className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
                 <Field label="Customer ID">{customer.customerId || customer._id}</Field>
                 <Field label="PAN">{customer.panNumber || "—"}</Field>
+                <Field label="Aadhaar">{customer.aadhaarNumber || customer.aadhaar || "—"}</Field>
                 <Field label="Date of birth">{fmtDate(customer.dob)}</Field>
                 <Field label="Mobile">{customer.mobile || "—"}</Field>
                 <Field label="Email">{customer.email || "—"}</Field>

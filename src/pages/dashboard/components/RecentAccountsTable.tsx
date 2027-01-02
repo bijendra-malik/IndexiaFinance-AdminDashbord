@@ -21,7 +21,7 @@ export const RecentAccountsTable = ({ accounts }: { accounts: DashboardAccount[]
             <th className="px-4 py-2.5">Role</th>
             <th className="px-4 py-2.5">Contact</th>
             <th className="px-4 py-2.5">Location</th>
-            <th className="px-4 py-2.5">PAN / Package</th>
+            <th className="px-4 py-2.5">PAN / Aadhaar / Package</th>
             <th className="px-4 py-2.5">Activity</th>
             <th className="px-5 py-2.5" />
           </tr>
@@ -72,7 +72,10 @@ export const RecentAccountsTable = ({ accounts }: { accounts: DashboardAccount[]
                   <span className="block max-w-[14rem] truncate">{account.location || "—"}</span>
                 </td>
                 <td className="px-4 py-3 text-slate-600">
-                  <span className="block">{account.panNumber || "—"}</span>
+                  <span className="block font-mono">PAN: {account.panNumber || "—"}</span>
+                  <span className="block font-mono text-xs text-slate-500">
+                    Aadhaar: {account.aadhaarNumber || "—"}
+                  </span>
                   <span className="block text-xs text-slate-400">
                     {account.packageName || "—"}
                   </span>

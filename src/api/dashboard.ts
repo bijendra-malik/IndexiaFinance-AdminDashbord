@@ -224,6 +224,7 @@ export interface DashboardAccount {
   mobile: string;
   location: string;
   panNumber: string;
+  aadhaarNumber: string;
   packageName: string;
   status: string;
   isVerified: boolean;
@@ -267,6 +268,7 @@ const toRecentAccount = (
     mobile: String(row.mobile ?? ""),
     location: [row.city, row.state, row.country].filter(Boolean).join(", "),
     panNumber: String(row.panNumber ?? ""),
+    aadhaarNumber: String(row.aadhaarNumber ?? row.aadhaar ?? row.aadharNumber ?? row.aadhar ?? ""),
     packageName: String(row.package ?? ""),
     status,
     isVerified: row.isVerified === true,
