@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
-  ArrowLeft, ArrowUpRight, BadgeCheck, Clock, FileText, LoaderCircle, RefreshCw,
-  ShieldCheck, UserCheck, UserX,
+  ArrowLeft, ArrowUpRight, BadgeCheck, CheckSquare, Clock, FileText, LoaderCircle, RefreshCw,
+  ShieldCheck, Square, Trash2, UserCheck, UserX,
 } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import StatusBadge from "../../components/common/StatusBadge";
 import { useAuth } from "../../context/AuthContext";
+import { useToast } from "../../context/ToastContext";
 import CustomerEligibility from "./CustomerEligibility";
 import {
   getApiErrorMessage, getCustomerOverview,
   type CustomerOverview, type CustomerOverviewGroup,
 } from "../../api/customers";
-import { SUPPORTED_LOAN_SLUGS } from "../../api/personalLoans";
+import { SUPPORTED_LOAN_SLUGS, deleteLoanBySlug } from "../../api/personalLoans";
 import { resolveLoanSlug } from "../../constants/loanTypes";
 import { BRAND_GRADIENT } from "../../constants/brand";
 import { initialsOf } from "../../utils/auditFormat";
@@ -52,10 +53,17 @@ const Field = ({ label, children }: { label: string; children: string }) => (
  */
 const CustomerDetail = () => {
   const { id } = useParams<{ id: string }>();
-  /* Eligibility feed super-admin endpoint hai — baaki admins ko section nahi dikhta. */
   const { isSuperAdmin } = useAuth();
+  const { showToast } = useToast();
+  
   const [data, setData] = useState<{ key: string; value: CustomerOverview | null; error: string } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  
+  /* Bulk delete state */
+  const [selectedLoans, setSelectedLoans] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [singleDeleteId, setSingleDeleteId] = useState<{ id: string; product: string } | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -82,6 +90,63 @@ const CustomerDetail = () => {
 
   const openLoans = (loans?.byStatus?.Submitted ?? 0) + (loans?.byStatus?.Pending ?? 0);
 
+  /* Checkbox handlers */
+  const toggleLoan = (loanId: string) => {
+    setSelectedLoans((prev) => {
+      const next = new Set(prev);
+      if (next.has(loanId)) next.delete(loanId);
+      else next.add(loanId);
+      return next;
+    });
+  };
+
+  /* Delete handlers */
+  const handleSingleDelete = async () => {
+    if (!singleDeleteId) return;
+    setDeleting(true);
+
+    try {
+      const slug = resolveLoanSlug(singleDeleteId.product);
+      await deleteLoanBySlug(slug, singleDeleteId.id);
+      showToast("Application deleted successfully.", "success");
+      setSingleDeleteId(null);
+      refresh();
+    } catch (error) {
+      showToast(getApiErrorMessage(error, "Could not delete application."), "error");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedLoans.size === 0) return;
+    setDeleting(true);
+
+    try {
+      const allApps = loans?.data.flatMap((g) =>
+        g.applications.map((a) => ({ id: a._id, product: g.product }))
+      ) ?? [];
+      
+      const toDelete = allApps.filter((app) => selectedLoans.has(app.id));
+      
+      await Promise.all(
+        toDelete.map((app) => {
+          const slug = resolveLoanSlug(app.product);
+          return deleteLoanBySlug(slug, app.id);
+        })
+      );
+
+      showToast(`${toDelete.length} application(s) deleted successfully.`, "success");
+      setSelectedLoans(new Set());
+      setDeleteConfirmOpen(false);
+      refresh();
+    } catch (error) {
+      showToast(getApiErrorMessage(error, "Some applications could not be deleted."), "error");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const renderGroup = (group: CustomerOverviewGroup) => (
     <div key={group.product} className="border-t border-slate-100 first:border-t-0">
       <h3 className="flex items-center justify-between bg-slate-50 px-5 py-3 text-sm font-semibold text-slate-700">
@@ -91,21 +156,55 @@ const CustomerDetail = () => {
         </span>
       </h3>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-left text-sm">
+        <table className="w-full min-w-[820px] text-left text-sm">
           <thead className="text-xs uppercase tracking-wide text-slate-500">
             <tr>
-              <th className="px-5 py-2.5">Application</th>
+              <th className="w-10 px-3 py-2.5">
+                <button
+                  onClick={() => {
+                    const groupIds = group.applications.map((a) => a._id);
+                    const allSelected = groupIds.every((id) => selectedLoans.has(id));
+                    setSelectedLoans((prev) => {
+                      const next = new Set(prev);
+                      groupIds.forEach((id) => (allSelected ? next.delete(id) : next.add(id)));
+                      return next;
+                    });
+                  }}
+                  className="text-slate-400 hover:text-slate-600"
+                  title="Select all in group"
+                >
+                  {group.applications.every((a) => selectedLoans.has(a._id)) ? (
+                    <CheckSquare size={16} />
+                  ) : (
+                    <Square size={16} />
+                  )}
+                </button>
+              </th>
+              <th className="px-4 py-2.5">Application</th>
               <th className="px-4 py-2.5">Amount</th>
               <th className="px-4 py-2.5">Applied</th>
               <th className="px-4 py-2.5">Status</th>
               <th className="px-4 py-2.5">Stage</th>
               <th className="px-4 py-2.5">Decision</th>
+              <th className="px-4 py-2.5">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {group.applications.map((application) => (
-              <tr key={application._id}>
-                <td className="px-5 py-3 font-mono text-xs text-slate-700">
+              <tr key={application._id} className="hover:bg-slate-50">
+                <td className="px-3 py-3">
+                  <button
+                    onClick={() => toggleLoan(application._id)}
+                    className="text-slate-400 hover:text-slate-600"
+                  >
+                    {selectedLoans.has(application._id) ? (
+                      <CheckSquare size={16} className="text-blue-600" />
+                    ) : (
+                      <Square size={16} />
+                    )}
+                  </button>
+                </td>
+                <td className="px-4 py-3 font-mono text-xs text-slate-700">
                   {canOpenApplication(group.product) ? (
                     <Link
                       to={`/applications/${resolveLoanSlug(group.product)}/${encodeURIComponent(application._id)}`}
@@ -132,6 +231,19 @@ const CustomerDetail = () => {
                     </p>
                   )}
                 </td>
+                <td className="px-4 py-3">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSingleDeleteId({ id: application._id, product: group.product });
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                    title="Delete this application"
+                  >
+                    <Trash2 size={12} />
+                    Delete
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -146,14 +258,26 @@ const CustomerDetail = () => {
         <Link to="/customers" className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-800">
           <ArrowLeft size={16} /> Customers
         </Link>
-        <button
-          type="button"
-          onClick={refresh}
-          disabled={!current}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-        >
-          <RefreshCw size={14} /> Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          {selectedLoans.size > 0 && (
+            <button
+              type="button"
+              onClick={() => setDeleteConfirmOpen(true)}
+              disabled={deleting}
+              className="inline-flex items-center gap-2 rounded-lg border border-rose-300 bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:opacity-50"
+            >
+              <Trash2 size={14} /> Delete Selected ({selectedLoans.size})
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={!current}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <RefreshCw size={14} /> Refresh
+          </button>
+        </div>
       </div>
 
       {!current && (
@@ -280,6 +404,65 @@ const CustomerDetail = () => {
             <CustomerEligibility mobile={customer.mobile} email={customer.email} />
           )}
         </>
+      )}
+
+      {/* Single Delete Confirmation */}
+      {singleDeleteId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <h3 className="text-lg font-bold text-slate-900">Delete Application?</h3>
+            <p className="mt-2 text-sm text-slate-600">
+              This will permanently delete the selected loan application. This action cannot be undone.
+            </p>
+            <div className="mt-6 flex gap-3">
+              <button
+                onClick={() => setSingleDeleteId(null)}
+                disabled={deleting}
+                className="flex-1 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => void handleSingleDelete()}
+                disabled={deleting}
+                className="flex-1 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
+              >
+                {deleting ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Delete Confirmation */}
+      {deleteConfirmOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <h3 className="text-lg font-bold text-slate-900">Delete {selectedLoans.size} Application(s)?</h3>
+            <p className="mt-2 text-sm text-slate-600">
+              This will permanently delete all selected loan applications. This action cannot be undone.
+            </p>
+            <div className="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-700">
+              <strong>Warning:</strong> You are about to delete {selectedLoans.size} application(s).
+            </div>
+            <div className="mt-6 flex gap-3">
+              <button
+                onClick={() => setDeleteConfirmOpen(false)}
+                disabled={deleting}
+                className="flex-1 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => void handleBulkDelete()}
+                disabled={deleting}
+                className="flex-1 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
+              >
+                {deleting ? "Deleting..." : `Delete ${selectedLoans.size}`}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </AdminLayout>
   );
